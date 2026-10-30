@@ -14,6 +14,7 @@ import { InputText } from 'tsm:primevue'
 import { Select } from 'tsm:primevue'
 import { Tag } from 'tsm:primevue'
 import { useSharedProblemsService } from '../composables/useProblemsService'
+import { csvFileName, downloadCsv, issuesToCsv } from '../composables/exportCsv'
 import type { OclValidationIssue, IssueSeverity, OclPanelFilter, IssueSource } from '../types'
 
 const emit = defineEmits<{
@@ -134,6 +135,11 @@ function getFileName(filePath: string): string {
 function clearSearch() {
   filter.value.searchText = ''
 }
+
+/** Exports what the filters leave - all pages, not just the shown one */
+function exportCsv() {
+  downloadCsv(issuesToCsv(filteredIssues.value), csvFileName())
+}
 </script>
 
 <template>
@@ -191,6 +197,18 @@ function clearSearch() {
             No issues
           </span>
         </div>
+
+        <!-- Export the listed issues as CSV -->
+        <Button
+          icon="pi pi-download"
+          text
+          rounded
+          :disabled="filteredIssues.length === 0"
+          title="Als CSV exportieren"
+          aria-label="Als CSV exportieren"
+          data-testid="problems.Panel.ExportCsv"
+          @click="exportCsv"
+        />
 
         <!-- Refresh button -->
         <Button
@@ -446,6 +464,56 @@ function clearSearch() {
 .issues-table :deep(.p-datatable-header),
 .issues-table :deep(.p-datatable-wrapper) {
   border: none;
+}
+
+/* The paginator follows the theme like the header does - PrimeVue's own
+   colors stood out against the panel's dark surface */
+.issues-table :deep(.p-paginator) {
+  background: var(--surface-section);
+  border-top: 1px solid var(--surface-border);
+  color: var(--text-color-secondary);
+  padding: 0.25rem 0.5rem;
+  font-size: 0.8125rem;
+}
+
+.issues-table :deep(.p-paginator .p-paginator-page),
+.issues-table :deep(.p-paginator .p-paginator-first),
+.issues-table :deep(.p-paginator .p-paginator-prev),
+.issues-table :deep(.p-paginator .p-paginator-next),
+.issues-table :deep(.p-paginator .p-paginator-last) {
+  color: var(--text-color-secondary);
+  background: transparent;
+  border: none;
+  min-width: 2rem;
+  height: 2rem;
+}
+
+.issues-table :deep(.p-paginator .p-paginator-page:not(.p-disabled):hover),
+.issues-table :deep(.p-paginator .p-paginator-first:not(.p-disabled):hover),
+.issues-table :deep(.p-paginator .p-paginator-prev:not(.p-disabled):hover),
+.issues-table :deep(.p-paginator .p-paginator-next:not(.p-disabled):hover),
+.issues-table :deep(.p-paginator .p-paginator-last:not(.p-disabled):hover) {
+  background: var(--surface-hover);
+  color: var(--text-color);
+}
+
+.issues-table :deep(.p-paginator .p-paginator-page.p-paginator-page-selected) {
+  background: var(--primary-color);
+  color: var(--primary-color-text);
+}
+
+.issues-table :deep(.p-paginator .p-select),
+.issues-table :deep(.p-paginator .p-dropdown) {
+  background: var(--surface-ground);
+  border-color: var(--surface-border);
+  color: var(--text-color);
+}
+
+.issues-table :deep(.p-paginator .p-select-label),
+.issues-table :deep(.p-paginator .p-select-dropdown),
+.issues-table :deep(.p-paginator .p-dropdown-label),
+.issues-table :deep(.p-paginator .p-dropdown-trigger) {
+  color: var(--text-color);
 }
 
 .severity-column {
