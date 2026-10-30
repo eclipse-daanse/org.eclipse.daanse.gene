@@ -183,10 +183,17 @@ export function setRangeBound(attribute: any, bound: 'lower' | 'upper', text: st
   else range.eSet(f, value)
 }
 
-/** Label for a classifier in a choice: its name, with its container when the name is taken twice */
-export function classifierLabel(type: any, all: any[]): string {
-  const name = String(attr(type, 'name') ?? '')
-  const twins = all.filter(o => String(attr(o, 'name') ?? '') === name).length
-  const owner = toRaw(type)?.eContainer?.()
-  return twins > 1 && owner ? `${name} · ${attr(owner, 'name') ?? ''}` : name
+/**
+ * The labels of all classifiers, in their order: the name, and the owner's
+ * name too where several share it. Names are counted once for the whole list,
+ * not once per entry - per entry, a table cost rows × types × types.
+ */
+export function classifierLabels(all: any[]): string[] {
+  const names = all.map(o => String(attr(o, 'name') ?? ''))
+  const count = new Map<string, number>()
+  for (const name of names) count.set(name, (count.get(name) ?? 0) + 1)
+  return all.map((o, i) => {
+    const owner = (count.get(names[i]) ?? 0) > 1 ? toRaw(o)?.eContainer?.() : null
+    return owner ? `${names[i]} · ${attr(owner, 'name') ?? ''}` : names[i]
+  })
 }

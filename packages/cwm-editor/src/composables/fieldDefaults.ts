@@ -70,6 +70,14 @@ export interface FieldDefaultsFile {
 /** Loaded files by path, in loading order */
 export const fieldDefaultsFiles = shallowReactive(new Map<string, FieldDefaultsFile>())
 let rules: Rule[] = []
+/*
+ * Answers per class. Every row asks for its head and its fields' rules, and
+ * each answer walked all rules and the supertypes - thousands of times for
+ * the same few classes. The rules only change through refreshFieldRules,
+ * which drops these.
+ */
+let headByClass = new WeakMap<object, string>()
+let ruleByClass = new WeakMap<object, Map<string, Rule | null>>()
 /** Bumped whenever rules change; read it to re-evaluate */
 export const fieldDefaultsVersion = ref(0)
 
@@ -171,8 +179,11 @@ export function refreshFieldRules(): void {
     }
   }
   rules = next
+  headByClass = new WeakMap()
+  ruleByClass = new WeakMap()
   fieldDefaultsVersion.value++
 }
+
 
 /** The FieldRule objects of a file */
 export function ruleObjects(file: FieldDefaultsFile): any[] {
@@ -352,6 +363,9 @@ export function fieldRule(object: any, attributeName: string): FieldRuleView | n
   void fieldDefaultsVersion.value
   const eClass = toRaw(object)?.eClass?.()
   if (!eClass) return null
+  let known = ruleByClass.get(eClass)
+  if (!known) ruleByClass.set(eClass, known = new Map())
+  if (known.has(attributeName)) return known.get(attributeName) ?? null
   let best: Rule | null = null
   let bestDistance = Infinity
   for (const rule of rules) {
@@ -359,6 +373,7 @@ export function fieldRule(object: any, attributeName: string): FieldRuleView | n
     const d = distance(eClass, rule)
     if (d >= 0 && d < bestDistance) { best = rule; bestDistance = d }
   }
+  known.set(attributeName, best)
   return best
 }
 
@@ -371,6 +386,8 @@ export function headAttributeName(object: any): string {
   void fieldDefaultsVersion.value
   const eClass = toRaw(object)?.eClass?.()
   if (!eClass) return 'name'
+  const known = headByClass.get(eClass)
+  if (known !== undefined) return known
   let best = 'name'
   let bestDistance = Infinity
   for (const rule of rules) {
@@ -382,6 +399,7 @@ export function headAttributeName(object: any): string {
     best = rule.attributeName
     bestDistance = d
   }
+  headByClass.set(eClass, best)
   return best
 }
 

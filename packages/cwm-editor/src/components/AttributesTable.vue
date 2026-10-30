@@ -6,12 +6,12 @@
  *
  * Test ids: the table carries `<testId>`, each row `<testId>.Row@<slug(name)>`.
  */
-import { computed, inject } from 'tsm:vue'
+import { computed, inject, shallowRef } from 'tsm:vue'
 import { slug } from '../composables/documentation'
 import {
   attributeRows,
   hasAssociationEnds,
-  classifierLabel,
+  classifierLabels,
   setAttributeType,
   setRangeBound,
   type AttributeRow
@@ -51,6 +51,17 @@ function onName(row: AttributeRow, event: Event): void {
   const name = value(event).trim()
   if (name) editing.change(() => setColumnName(row.attribute, name))
 }
+
+/** The labels of the type choices, worked out once for all rows */
+const typeLabels = computed(() => classifierLabels(editing.classifiers.value))
+
+/*
+ * The attribute whose type list is open. Only that select carries every
+ * classifier as an option; the others hold just their current type - with
+ * hundreds of classifiers, every row's full list made tens of thousands of
+ * DOM nodes the page had to build and style.
+ */
+const typeMenu = shallowRef<any>(null)
 
 function typeIndex(row: AttributeRow): number {
   return editing.classifiers.value.indexOf(row.typeObject)
@@ -93,11 +104,20 @@ function onDescription(row: AttributeRow, event: Event): void {
           </span>
         </td>
         <td class="col-type">
-          <select class="mono" :value="typeIndex(row)" aria-label="Typ" @change="onType(row, $event)">
+          <select
+            class="mono"
+            :value="typeIndex(row)"
+            aria-label="Typ"
+            @pointerdown="typeMenu = row.attribute"
+            @focus="typeMenu = row.attribute"
+            @blur="typeMenu = null"
+            @change="onType(row, $event)"
+          >
             <option :value="-1">{{ row.typeName || '–' }}{{ typeIndex(row) < 0 && row.typeName ? ' (fremd)' : '' }}</option>
-            <option v-for="(t, i) in editing.classifiers.value" :key="i" :value="i">
-              {{ classifierLabel(t, editing.classifiers.value) }}
-            </option>
+            <template v-if="typeMenu === row.attribute">
+              <option v-for="(label, i) in typeLabels" :key="i" :value="i">{{ label }}</option>
+            </template>
+            <option v-else-if="typeIndex(row) >= 0" :value="typeIndex(row)">{{ typeLabels[typeIndex(row)] }}</option>
           </select>
         </td>
         <td class="col-mult">
@@ -264,8 +284,9 @@ select:focus {
   white-space: nowrap;
 }
 
+/* Fixed: a closed select holds only its current type (see typeMenu) and would otherwise size to that */
 .col-type select {
-  max-width: 11rem;
+  width: 11rem;
 }
 
 .col-desc {

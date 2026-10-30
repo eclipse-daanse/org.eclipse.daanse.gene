@@ -134,43 +134,142 @@ watch(contextObject, o => {
   requestAnimationFrame(() => requestAnimationFrame(() => { rowsReady.value = true }))
 }, { immediate: true })
 
-/*
- * The rows are drawn in batches, a few per frame: the first ones show at
- * once, the rest follow while a progress line at the end says how far it got.
- * A new context starts again with the first batch.
- */
 /** Indentation of the placeholders while the view loads - like a small tree */
 const SKELETON_DEPTHS = [0, 1, 2, 2, 1, 2, 3, 1]
 
-const FIRST_BATCH = 12
-const BATCH = 10
-const renderCount = ref(FIRST_BATCH)
-const renderedRows = computed(() => shownRows.value.slice(0, renderCount.value))
-const stillRendering = computed(() => rowsReady.value && renderCount.value < shownRows.value.length)
-let growTimer = 0
+/* ── virtual rows ────────────────────────────────────────────────── */
 
-function growRows(): void {
-  if (growTimer) return
-  // A frame to paint what is there, then the next batch
-  growTimer = requestAnimationFrame(() => {
-    growTimer = window.setTimeout(() => {
-      growTimer = 0
-      if (renderCount.value >= shownRows.value.length) return
-      renderCount.value = Math.min(shownRows.value.length, renderCount.value + BATCH)
-      growRows()
-    }, 0)
-  })
+/*
+ * Only the rows near the viewport are in the DOM. A row is a small form -
+ * fields, tables, text, rail - and a large file has thousands of them; drawn
+ * in full, the page spent most of a minute building and styling them.
+ *
+ * Every row's height is measured once it is drawn and remembered by its key;
+ * until then an estimate stands in. Spacers before and after the drawn rows
+ * keep the scroll height, so the scrollbar and a jump to a row work as if
+ * all rows were there. Rows above the viewport that turn out taller or
+ * shorter than estimated shift the content; the browser's scroll anchoring
+ * keeps what is on screen in place.
+ */
+const ESTIMATED_ROW_HEIGHT = 120
+/** Rows within this distance of the viewport are drawn too, so scrolling finds them ready */
+const OVERSCAN_PX = 800
+
+/** Measured heights by row key, kept across contexts */
+const heights = new Map<string, number>()
+/** Bumped when a measurement changes, so the offsets recompute */
+const measuredVersion = ref(0)
+const scrollTop = ref(0)
+const viewportHeight = ref(0)
+/** Where the rows begin inside the scroll content - below the header */
+const rowsTop = ref(0)
+const rowsEl = ref<HTMLElement | null>(null)
+
+/** The top of every row relative to the rows container, plus the total at the end */
+const offsets = computed(() => {
+  void measuredVersion.value
+  const list = shownRows.value
+  const out = new Float64Array(list.length + 1)
+  for (let i = 0; i < list.length; i++) {
+    out[i + 1] = out[i]! + (heights.get(list[i]!.key) ?? ESTIMATED_ROW_HEIGHT)
+  }
+  return out
+})
+const totalHeight = computed(() => offsets.value[offsets.value.length - 1] ?? 0)
+
+/** The last row whose top lies at or above y - rows are in order, so a binary search */
+function indexAt(y: number): number {
+  const o = offsets.value
+  let lo = 0
+  let hi = o.length - 2
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1
+    if (o[mid]! <= y) lo = mid
+    else hi = mid - 1
+  }
+  return Math.max(0, lo)
 }
 
-/** Draws at least up to the row of o, so it can be scrolled to */
+/** The drawn rows: those in the viewport and the overscan around it */
+const range = computed(() => {
+  const count = shownRows.value.length
+  if (!count) return { start: 0, end: 0 }
+  const top = scrollTop.value - rowsTop.value
+  const start = indexAt(Math.max(0, top - OVERSCAN_PX))
+  const end = Math.min(count, indexAt(Math.max(0, top + viewportHeight.value + OVERSCAN_PX)) + 1)
+  return { start, end }
+})
+const windowRows = computed(() => shownRows.value.slice(range.value.start, range.value.end))
+
+/** Reads where the viewport is; the rows follow through `range` */
+function updateViewport(): void {
+  const root = rootEl.value
+  if (!root) return
+  scrollTop.value = root.scrollTop
+  viewportHeight.value = root.clientHeight
+  const rows = rowsEl.value
+  if (rows) rowsTop.value = rows.getBoundingClientRect().top - root.getBoundingClientRect().top + root.scrollTop
+}
+
+/* Each drawn row is measured; a change of its height moves the rows below it */
+const rowEls = new Map<string, HTMLElement>()
+const measurer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(entries => {
+  let changed = false
+  for (const entry of entries) {
+    const key = (entry.target as HTMLElement).dataset.rowKey
+    if (!key) continue
+    const height = entry.borderBoxSize?.[0]?.blockSize ?? entry.contentRect.height
+    if (height > 0 && heights.get(key) !== height) {
+      heights.set(key, height)
+      changed = true
+    }
+  }
+  if (changed) measuredVersion.value++
+})
+
+/** The ref of a drawn row: observed while it is in the DOM */
+function observeRow(key: string, instance: any): void {
+  const el = instance?.$el as HTMLElement | undefined
+  const known = rowEls.get(key)
+  if (el === known) return
+  if (known) {
+    measurer?.unobserve(known)
+    rowEls.delete(key)
+  }
+  if (el && el.nodeType === 1) {
+    rowEls.set(key, el)
+    measurer?.observe(el)
+  }
+}
+
+/* The viewport itself may change size - a resized panel, the glossary beside */
+const viewportWatcher = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => updateViewport())
+watch(rootEl, (el, old) => {
+  if (old) viewportWatcher?.unobserve(old)
+  if (el) viewportWatcher?.observe(el)
+  updateViewport()
+})
+watch(rowsEl, () => updateViewport())
+
+/** Scrolls so the row of o is drawn and lies at the top; its exact place follows once it is measured */
 function ensureRendered(o: any): void {
   const target = o ? rowObjectFor(o) : null
   const index = target ? shownRows.value.findIndex(r => r.object === target) : -1
-  if (index >= renderCount.value) renderCount.value = index + BATCH
+  if (index < 0) return
+  const { start, end } = range.value
+  if (index >= start && index < end) return
+  const root = rootEl.value
+  if (!root) return
+  root.scrollTop = rowsTop.value + offsets.value[index]!
+  updateViewport()
 }
 
-watch(contextObject, () => { renderCount.value = FIRST_BATCH })
-watch([rowsReady, shownRows], () => { if (rowsReady.value) growRows() })
+// A new context starts at the top
+watch(contextObject, () => {
+  rootEl.value?.scrollTo({ top: 0 })
+  updateViewport()
+})
+watch([rowsReady, shownRows], () => { void nextTick(updateViewport) })
 
 /** A jump asked for before the rows were there; done once they are */
 let pendingJump: { object: any; gently: boolean } | null = null
@@ -179,14 +278,15 @@ watch(rowsReady, async ready => {
   if (!ready || !pendingJump) return
   const { object, gently } = pendingJump
   pendingJump = null
+  await nextTick()
   ensureRendered(object)
   await nextTick()
   jumpTo(object, gently)
 })
 
 onBeforeUnmount(() => {
-  cancelAnimationFrame(growTimer)
-  clearTimeout(growTimer)
+  measurer?.disconnect()
+  viewportWatcher?.disconnect()
 })
 /** Context line plus one slot per level, plus one for the deepest row's toggle */
 const gutter = computed(() => rows.value.reduce((m, r) => Math.max(m, r.depth), 0) + 2)
@@ -393,7 +493,8 @@ function reportTopRow(): void {
     }
   }
   if (found < 0) return
-  const top = shownRows.value[found]?.object ?? null
+  // The drawn rows start at range.start (see "virtual rows")
+  const top = shownRows.value[range.value.start + found]?.object ?? null
   if (top === lastTop) return
   lastTop = top
   // The tree follows once scrolling rests - marking it on every frame makes scrolling heavy
@@ -402,6 +503,8 @@ function reportTopRow(): void {
 }
 
 function onScroll(): void {
+  // The viewport first: rows drawn for the new position are what reportTopRow looks at
+  updateViewport()
   if (!frame) frame = requestAnimationFrame(reportTopRow)
 }
 
@@ -522,13 +625,16 @@ defineExpose({ setContext: showAsContext, openFieldRules: () => openFieldRules()
     <div v-else-if="!rowsReady" class="rows skeletons" data-testid="cwm.Editor.ContextView.Loading" role="status" aria-label="Ansicht wird aufgebaut">
       <RowSkeleton v-for="(d, n) in SKELETON_DEPTHS" :key="n" :depth="d" :lines="n % 3 === 0 ? 3 : 2" />
     </div>
-    <div v-else class="rows" :style="{ '--cwm-kind-width': `${kindWidth}px` }">
+    <div v-else ref="rowsEl" class="rows" :style="{ '--cwm-kind-width': `${kindWidth}px` }">
+      <!-- Stands in for the rows above the drawn ones (see "virtual rows") -->
+      <div class="spacer" :style="{ height: `${offsets[range.start]}px` }" aria-hidden="true"></div>
       <ContextObjectRow
-        v-for="(row, i) in renderedRows"
+        v-for="(row, i) in windowRows"
         :key="row.key"
+        :ref="(instance: any) => observeRow(row.key, instance)"
         :row="row"
-        :prev-depth="shownRows[i - 1]?.depth ?? -1"
-        :next-depth="shownRows[i + 1]?.depth ?? -1"
+        :prev-depth="shownRows[range.start + i - 1]?.depth ?? -1"
+        :next-depth="shownRows[range.start + i + 1]?.depth ?? -1"
         :context="contextObject"
         :gutter="gutter"
         :expanded="!collapsed.has(row.object)"
@@ -545,19 +651,8 @@ defineExpose({ setContext: showAsContext, openFieldRules: () => openFieldRules()
         @toggle-shut="toggleShut(row.object)"
         @select="select"
       />
-      <!-- The next rows, while they are still being drawn -->
-      <template v-if="stillRendering">
-        <RowSkeleton
-          v-for="n in 3"
-          :key="`s${n}`"
-          :depth="shownRows[renderCount + n - 1]?.depth ?? 1"
-          :lines="2"
-        />
-      </template>
-      <div v-if="stillRendering" class="rendering" data-testid="cwm.Editor.ContextView.Rendering" role="status">
-        <span>Lade Einträge … {{ renderCount }} von {{ shownRows.length }}</span>
-        <span class="bar"><span :style="{ width: `${(renderCount / shownRows.length) * 100}%` }"></span></span>
-      </div>
+      <!-- And for the rows below -->
+      <div class="spacer" :style="{ height: `${totalHeight - offsets[range.end]}px` }" aria-hidden="true"></div>
     </div>
   </div>
 </template>
@@ -655,13 +750,11 @@ defineExpose({ setContext: showAsContext, openFieldRules: () => openFieldRules()
   padding: 5px 0.75rem 2rem calc(0.25rem + 5px);
 }
 
-/* Rows out of sight are neither laid out nor painted - with thousands of rows
-   every change of the page would otherwise lay out all of them. Their last
-   height is kept. Menus, dialogs and popups of a row are teleported to the
-   page, since a row clips what reaches outside it. */
-.rows > :deep(.object-row) {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 120px;
+/* Only the rows near the viewport are drawn (see "virtual rows"); the
+   spacers hold the place of the others. Menus, dialogs and popups of a row
+   are teleported to the page, since a row clips what reaches outside it. */
+.rows > .spacer {
+  flex: none;
 }
 
 .empty {
@@ -679,35 +772,4 @@ defineExpose({ setContext: showAsContext, openFieldRules: () => openFieldRules()
   font-size: 2rem;
 }
 
-/* Progress while the rows are still being drawn */
-.rendering {
-  position: sticky;
-  bottom: 0;
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  margin: 0.5rem 0 0;
-  padding: 0.45rem 0.75rem;
-  font-size: 0.75rem;
-  color: var(--text-color-secondary);
-  background: var(--surface-card, var(--surface-ground));
-  border: 1px solid var(--surface-border);
-  border-top: 2px solid var(--primary-color);
-  border-radius: 6px;
-}
-
-.rendering .bar {
-  flex: 1 1 auto;
-  height: 4px;
-  border-radius: 2px;
-  background: var(--surface-border);
-  overflow: hidden;
-}
-
-.rendering .bar span {
-  display: block;
-  height: 100%;
-  background: var(--primary-color);
-  transition: width 0.2s ease-out;
-}
 </style>
