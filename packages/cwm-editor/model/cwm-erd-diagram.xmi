@@ -15,6 +15,19 @@
     xmlns:diagrammodel="http://diagrammodel/1.0"
     name="CWM Database Diagram">
   <targetClass href="http://www.omg.org/spec/CWM/1.1/resource/relational#//Schema"/>
+  <!-- The note of an element, shown while it is hovered: the Descriptions of type remark about it -->
+  <noteValue>
+    <query>
+      <steps inverse="true">
+        <feature href="http://www.omg.org/spec/CWM/1.1/foundation/businessinformation#//Description/modelElement"/>
+        <filterClass href="http://www.omg.org/spec/CWM/1.1/foundation/businessinformation#//Description"/>
+        <where kind="EQUALS" value="remark">
+          <feature href="http://www.omg.org/spec/CWM/1.1/foundation/businessinformation#//Description/type"/>
+        </where>
+      </steps>
+    </query>
+    <feature href="http://www.omg.org/spec/CWM/1.1/foundation/businessinformation#//Description/body"/>
+  </noteValue>
   <layoutOptions key="elk.algorithm" value="org.eclipse.elk.layered"/>
   <layoutOptions key="elk.direction" value="RIGHT"/>
   <layoutOptions key="elk.edgeRouting" value="ORTHOGONAL"/>

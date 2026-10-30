@@ -26,6 +26,8 @@ export interface NodeRef {
   mapping: EObject
   /** The context the node was built in; its view is resolved in the same one */
   ctx?: DiagramContext
+  /** The object's note (the definition's noteValue), shown while the node is hovered */
+  note?: string
 }
 export interface EdgeMeta {
   kind: string
@@ -36,11 +38,18 @@ export interface EdgeMeta {
   sourceDecoration: string
   targetDecoration: string
   sourcePortY?: number
+  /** The y of the row the edge ends at inside its target node - a reference ends at its row there */
+  targetPortY?: number
+  /** The objects of the rows the edge starts and ends at (their nodeId), where it does at a row */
+  sourceRowId?: string
+  targetRowId?: string
   /** Texts at the ends (role names) */
   sourceLabel?: string
   targetLabel?: string
   /** Colour of the line and its arrow; '' = by kind */
   color?: string
+  /** The edge object's note (the definition's noteValue), shown while the edge is hovered */
+  note?: string
 }
 export interface InterpretResult {
   graph: ElkNode
@@ -73,6 +82,8 @@ export interface RowView {
   color: string
   /** Rows of this node the row connects to (index row -> its columns), by rowObjId */
   links: string[]
+  /** The row object's note (the definition's noteValue), shown while the row is hovered */
+  note: string
 }
 export interface CompartmentView {
   separator: boolean
@@ -180,6 +191,20 @@ function follow(start: EObject, path: EReference[]): EObject[] {
     })
   }
   return current
+}
+
+/**
+ * The node an object belongs to on the drawing: its own node when it has one, else the node that
+ * lists it as a row - an association end lies in its association by containment, but is shown in
+ * the class at the other end - else the nearest container drawn.
+ */
+function nodeFor(obj: EObject | null | undefined, index: Map<string, NodeRef>, portNodeMap: Map<string, string>): string | null {
+  if (!obj) return null
+  const id = nodeId(obj)
+  if (index.has(id)) return id
+  const suffix = `__port__${id}`
+  for (const [pid, node] of portNodeMap) if (pid.endsWith(suffix)) return node
+  return nodeContaining(obj, index)
 }
 
 function nodeContaining(obj: EObject | null | undefined, index: Map<string, NodeRef>): string | null {
@@ -317,6 +342,7 @@ export function resolveNodeView(obj: EObject, mapping: EObject, ctx?: DiagramCon
           // A row showing the node's own object (a reference name, a text) is told apart by its label:
           // an edge may start at it (sourceRow), and it brackets with nothing
           rowObjId: r === obj ? `${nodeId(obj)}::${base}` : nodeId(r),
+          note: r === obj ? '' : readValue(c.note, r, c),
         }
       })
       .filter(row => !ctx?.hiddenRows?.has(row.rowObjId))
@@ -471,7 +497,7 @@ async function buildNodes(
         obj,
       )) continue
       const id = nodeId(obj)
-      index.set(id, { obj, mapping: nm, ctx })
+      index.set(id, { obj, mapping: nm, ctx, note: readValue(ctx.note, obj, ctx) })
       const view = resolveNodeView(obj, nm, ctx)
       const childNodes = await buildNodes(items(nm, 'children'), obj, index, portNodeMap, rowYMap, ctx, roots)
 
@@ -603,12 +629,12 @@ async function interpretOnce(
       const sourceQuery = child(em, 'sourceQuery')
       const targetQuery = child(em, 'targetQuery')
       const srcObjs = sourceQuery ? runQuery(sourceQuery, e, ctx) : sourcePath.length ? follow(e, sourcePath) : [e]
-      const srcNode = nodeContaining(srcObjs[0] ?? null, index)
+      const srcNode = nodeFor(srcObjs[0] ?? null, index, portNodeMap)
       if (!srcNode) continue
       if (!drawnItself(srcObjs[0], srcNode)) continue
       const label = labelFeature ? readScalar(e, labelFeature) : ''
       const rowPorts = srcObjs
-        .map(o => `${nodeContaining(o, index)}__port__${nodeId(o)}`)
+        .map(o => `${nodeFor(o, index, portNodeMap)}__port__${nodeId(o)}`)
         .filter(p => portNodeMap.has(p))
       const fallback = `${srcNode}__port__${nodeId(e)}`
       // An edge naming its row starts there (the row of the source node's own object with that label)
@@ -629,16 +655,30 @@ async function interpretOnce(
         return !!o && !(ctx.focusAncestors?.has(o) && !ctx.focus.has(o))
       }
       if (!shown(srcNode)) continue
-      const tgtNodes = [...new Set(tgtObjs.filter(t => drawnItself(t, nodeContaining(t, index))).map(t => nodeContaining(t, index)).filter(shown))]
+      // The target nodes, each once, with the object that names the row the edge ends at
+      const tgtNodes: string[] = []
+      const tgtRowObj = new Map<string, EObject>()
+      for (const t of tgtObjs) {
+        const node = nodeFor(t, index, portNodeMap)
+        if (!drawnItself(t, node) || !shown(node) || tgtNodes.includes(node)) continue
+        tgtNodes.push(node)
+        tgtRowObj.set(node, t)
+      }
       const sourceLabel = readValue(child(em, 'sourceLabelValue'), e, ctx)
       const targetLabel = readValue(child(em, 'targetLabelValue'), e, ctx)
-      const srcDeco = child(em, 'sourceDecorationValue') ? readValue(child(em, 'sourceDecorationValue'), e, ctx) : sourceDecoration
-      const tgtDeco = child(em, 'targetDecorationValue') ? readValue(child(em, 'targetDecorationValue'), e, ctx) : targetDecoration
+      /*
+       * A decoration value that reads nothing (an end with ak_none) means
+       * no symbol - said so, since the renderer puts its own arrow on an
+       * edge that names no decoration at all.
+       */
+      const srcDeco = child(em, 'sourceDecorationValue') ? readValue(child(em, 'sourceDecorationValue'), e, ctx) || 'NONE' : sourceDecoration
+      const tgtDeco = child(em, 'targetDecorationValue') ? readValue(child(em, 'targetDecorationValue'), e, ctx) || 'NONE' : targetDecoration
+      const noSymbol = (d: string) => !d || d === 'NONE'
       ports.forEach((portId, pi) => {
         const fromNode = portId ? portNodeMap.get(portId)! : srcNode
         tgtNodes.forEach((tgtNode, i) => {
           // Without arrows an edge has no direction: a relation recorded on both sides is drawn once
-          if (!srcDeco && !tgtDeco) {
+          if (noSymbol(srcDeco) && noSymbol(tgtDeco)) {
             const pair = [fromNode, tgtNode].sort().join('|')
             if (undirected.has(`${mi}:${pair}`)) return
             undirected.add(`${mi}:${pair}`)
@@ -667,10 +707,15 @@ async function interpretOnce(
             sourceDecoration: srcDeco,
             targetDecoration: tgtDeco,
             sourcePortY: usePort ? rowYMap.get(portId) : undefined,
+            targetPortY: tgtNode !== fromNode ? rowYMap.get(`${tgtNode}__port__${nodeId(tgtRowObj.get(tgtNode)!)}`) : undefined,
+            // A port is `<node>__port__<rowObjId>` - the row's object, or `<object>::<name>` for a named row
+            sourceRowId: usePort ? portId.split('__port__')[1] : undefined,
+            targetRowId: tgtNode !== fromNode ? nodeId(tgtRowObj.get(tgtNode)!) : undefined,
             sourceLabel: first ? sourceLabel : '',
             targetLabel: first && targetLabel && !endLabels.has(`${tgtNode}:${targetLabel}`)
               ? (endLabels.add(`${tgtNode}:${targetLabel}`), targetLabel)
               : '',
+            note: readValue(ctx.note, e, ctx),
           })
         })
       })

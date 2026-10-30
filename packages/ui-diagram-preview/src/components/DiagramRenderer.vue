@@ -3,7 +3,7 @@
  * Read-only SVG diagram renderer with Pan/Zoom.
  * Simplified copy of DiagramViewComposer.vue — no node dragging.
  */
-import { computed } from 'tsm:vue'
+import { ref, computed } from 'tsm:vue'
 import type { EObject } from '@emfts/core'
 import type { ElkNode } from 'elkjs/lib/elk.bundled.js'
 import { usePanZoom } from '../diagram/usePanZoom'
@@ -55,6 +55,8 @@ interface RNode {
   highlighted: boolean
   headerBadges: { icon: string; color: string }[]
   italic: boolean
+  /** The object's note, shown while the node is hovered */
+  note: string
 }
 
 const nodeParentId = new Map<string, string>()
@@ -91,6 +93,7 @@ const nodes = computed<RNode[]>(() => {
           highlighted: isHighlighted(ref.obj),
           headerBadges: nv.headerBadges,
           italic: nv.italic,
+          note: ref.note ?? '',
         })
       } else if (c.children?.length) {
         out.push({
@@ -107,6 +110,7 @@ const nodes = computed<RNode[]>(() => {
           highlighted: false,
           headerBadges: [],
           italic: false,
+          note: '',
         })
       }
       walk(c, x, y, c.id)
@@ -281,28 +285,57 @@ function straightEdges(
   return result
 }
 
-/** Where an end's cardinality sits: a little way along the edge from that end */
-function cardinalityAt(path: { x: number; y: number }[], atEnd: boolean): { x: number; y: number } {
+/** The arrow heads reach this far along the edge from its end (the largest marker) */
+const ARROW_LENGTH = 16
+
+/**
+ * The point on the edge `dist` along it from that end, round its bends - a
+ * port's straight piece is only 24px, and a tag kept to its half sat on the
+ * arrow head. Never past the edge's middle.
+ */
+function alongEdge(path: { x: number; y: number }[], atEnd: boolean, dist: number): { x: number; y: number } {
   if (path.length === 0) return { x: 0, y: 0 }
-  const a = atEnd ? path[path.length - 1] : path[0]
-  const b = atEnd ? path[path.length - 2] ?? a : path[1] ?? a
-  const dx = b.x - a.x, dy = b.y - a.y
-  const len = Math.hypot(dx, dy) || 1
-  const d = Math.min(16, len / 2)
-  return { x: a.x + (dx / len) * d, y: a.y + (dy / len) * d }
+  const pts = atEnd ? [...path].reverse() : path
+  let total = 0
+  for (let i = 0; i + 1 < pts.length; i++) total += Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y)
+  let left = Math.min(dist, total / 2)
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const a = pts[i], b = pts[i + 1]
+    const len = Math.hypot(b.x - a.x, b.y - a.y) || 1
+    if (left <= len) return { x: a.x + ((b.x - a.x) / len) * left, y: a.y + ((b.y - a.y) / len) * left }
+    left -= len
+  }
+  return pts[pts.length - 1] ?? { x: 0, y: 0 }
 }
 
-/** Where an end's role name sits: beside the edge, a little further from the node than the cardinality */
+/** Whether the edge's last stretch at that end runs across rather than up or down */
+function endsHorizontal(path: { x: number; y: number }[], atEnd: boolean): boolean {
+  if (path.length < 2) return true
+  const a = atEnd ? path[path.length - 1] : path[0]
+  const b = atEnd ? path[path.length - 2] : path[1]
+  return Math.abs(b.x - a.x) >= Math.abs(b.y - a.y)
+}
+
+/**
+ * Where an end's cardinality sits: beside the edge, past its arrow head -
+ * left of a line coming down or up, below one coming across. On the line
+ * it covered the arrow, and with bundled edges several arrows at once.
+ */
+function cardinalityAt(path: { x: number; y: number }[], atEnd: boolean): { x: number; y: number } {
+  const p = alongEdge(path, atEnd, ARROW_LENGTH + 8)
+  return endsHorizontal(path, atEnd) ? { x: p.x, y: p.y + 9 } : { x: p.x - 11, y: p.y }
+}
+
+/** Where an end's role name sits: on the other side of the edge than the cardinality, as far along */
 function endLabelAt(path: { x: number; y: number }[], atEnd: boolean): { x: number; y: number; anchor: string } {
-  const p = cardinalityAt(path, atEnd)
+  const p = alongEdge(path, atEnd, ARROW_LENGTH + 8)
   if (path.length < 2) return { ...p, anchor: 'start' }
   const a = atEnd ? path[path.length - 1] : path[0]
   const b = atEnd ? path[path.length - 2] : path[1]
-  const horizontal = Math.abs(b.x - a.x) >= Math.abs(b.y - a.y)
-  // Horizontal end: above the line, past the cardinality; vertical end: to the right of it
-  return horizontal
-    ? { x: p.x + (b.x > a.x ? 14 : -14), y: p.y - 8, anchor: b.x > a.x ? 'start' : 'end' }
-    : { x: p.x + 9, y: p.y + (b.y > a.y ? 14 : -10), anchor: 'start' }
+  // Horizontal end: above the line; vertical end: to the right of it
+  return endsHorizontal(path, atEnd)
+    ? { x: p.x, y: p.y - 6, anchor: b.x > a.x ? 'start' : 'end' }
+    : { x: p.x + 6, y: p.y + 3, anchor: 'start' }
 }
 
 const TSROUTER_LIMIT = 50 // max nodes for full orthogonal routing
@@ -344,15 +377,18 @@ const edges = computed(() => {
     const meta = props.edgeMeta.get(e.id)
     // A definition may let edges come in from above, those of one kind (colour) together (gene.edgeEntry = top)
     const entryTop = g.layoutOptions?.['gene.edgeEntry'] === 'top'
-    return { id: e.id, srcId: srcNodeId, tgtId, sourcePortY: meta?.sourcePortY, entryTop, group: entryTop ? `${meta?.kind ?? ''}${meta?.color ?? ''}` : undefined }
+    return { id: e.id, srcId: srcNodeId, tgtId, sourcePortY: meta?.sourcePortY, entryTop, group: entryTop ? `${meta?.kind ?? ''}${meta?.color ?? ''}` : undefined, kind: meta?.kind, targetPortY: meta?.targetPortY }
   })
   // Use tsrouter for small graphs, straight lines for large ones
   // A definition may keep the layout's own edge routes (gene.edgeRouting = elk) - layered diagrams route cleanly themselves
   const elkRoutes = g.layoutOptions?.['gene.edgeRouting'] === 'elk'
+  // A definition may widen the berth lines keep around nodes (gene.edgeMargin, px)
+  const edgeMargin = Number(g.layoutOptions?.['gene.edgeMargin'])
+  const routeOptions = { margin: Number.isFinite(edgeMargin) && edgeMargin > 0 ? edgeMargin : undefined }
   const routes = elkRoutes
     ? new Map<string, EdgeRoute>()
     : nodeRects.length <= TSROUTER_LIMIT
-      ? routeAllEdges(nodeRects, edgeInputs)
+      ? routeAllEdges(nodeRects, edgeInputs, routeOptions)
       : straightEdges(nodeRects, edgeInputs)
   if (elkRoutes) {
     for (const e of elkEdges) {
@@ -363,10 +399,24 @@ const edges = computed(() => {
       routes.set(e.id, { path: pts, d: 'M' + pts.map(p => `${p.x},${p.y}`).join(' L') })
     }
   }
-  // An edge the router found no way for is drawn straight - not left out (its label would sit at 0,0)
-  const unrouted = edgeInputs.filter(e => !routes.has(e.id))
+  /*
+   * An edge the router found no way for among all the others - the lines
+   * before it took every corridor into its target - gets a second go on its
+   * own, round the nodes only: orthogonal, if over some line. What fails even
+   * then is drawn straight - not left out (its label would sit at 0,0).
+   */
+  let unrouted = edgeInputs.filter(e => !routes.has(e.id))
+  if (unrouted.length && !elkRoutes && nodeRects.length <= TSROUTER_LIMIT) {
+    for (const [id, r] of routeAllEdges(nodeRects, unrouted, routeOptions)) routes.set(id, r)
+    unrouted = unrouted.filter(e => !routes.has(e.id))
+  }
   if (unrouted.length) for (const [id, r] of straightEdges(nodeRects, unrouted)) routes.set(id, r)
-  return elkEdges.map((e: any) => {
+  const byId = new Map(edgeInputs.map(e => [e.id, e]))
+  // What a name must not lie on: the classes (not the packages around them) and the names placed before it
+  const taken: Box[] = nodes.value
+    .filter(n => n !== root && !n.container)
+    .map(n => ({ x0: n.x, y0: n.y, x1: n.x + n.w, y1: n.y + n.h }))
+  const list = elkEdges.map((e: any) => {
     const lbl = e.labels?.[0]
     const meta = props.edgeMeta.get(e.id)
     const { cls, start, end } = edgeStyle(meta)
@@ -374,27 +424,255 @@ const edges = computed(() => {
     const path = route?.path ?? []
     const sp = path[0] ?? { x: 0, y: 0 }
     const ep = path[path.length - 1] ?? { x: 0, y: 0 }
-    // The label sits in the middle of the longest stretch, clear of the nodes at the ends
-    let mid = sp
-    let longest = -1
-    for (let i = 0; i + 1 < path.length; i++) {
-      const len = Math.hypot(path[i + 1].x - path[i].x, path[i + 1].y - path[i].y)
-      if (len > longest) {
-        longest = len
-        mid = { x: (path[i].x + path[i + 1].x) / 2, y: (path[i].y + path[i + 1].y) / 2 }
-      }
-    }
+    const label = lbl?.text ?? ''
+    const others = [...routes.entries()].filter(([id]) => id !== e.id).map(([, r]) => r.path)
+    const at = placeLabel(path, label, others, taken)
+    if (label && at.box) taken.push(at.box)
     const color = meta?.color ?? ''
     const colored = (m: string) => (color && m === 'url(#mk-assoc)' ? `url(#mk-assoc-c${colorIndex(color)})` : m)
-    return { id: e.id, d: route?.d ?? '', lx: mid.x, ly: mid.y - 8, color,
+    const input = byId.get(e.id)
+    return { id: e.id, d: route?.d ?? '', path, lx: at.x, ly: at.y, color,
+      srcId: input?.srcId ?? '', tgtId: input?.tgtId ?? '',
       start: colored(start), end: colored(end),
-      label: lbl?.text ?? '', cls, sp, ep,
+      label, cls, sp, ep,
       sourceCard: meta?.sourceCardinality ?? '', targetCard: meta?.targetCardinality ?? '',
+      note: meta?.note ?? '',
       sourceLabel: meta?.sourceLabel ?? '', targetLabel: meta?.targetLabel ?? '',
       sl: endLabelAt(path, false), tl: endLabelAt(path, true),
-      sc: cardinalityAt(path, false), tc: cardinalityAt(path, true) }
+      sc: cardinalityAt(path, false), tc: cardinalityAt(path, true),
+      scd: endDirection(path, false), tcd: endDirection(path, true) }
   })
+  spreadCards(list)
+  return list
 })
+
+type Pt = { x: number; y: number }
+type Box = { x0: number; y0: number; x1: number; y1: number }
+
+/** The width of an edge's name tag - 10px sans-serif, about 5.5px a glyph, 6px either side */
+function tagW(text: string): number {
+  return text.length * 5.5 + 12
+}
+
+/** How many stretches of the paths run through the box, with a little room around it */
+function crossings(box: Box, paths: Pt[][], room = 4): number {
+  const x0 = box.x0 - room, y0 = box.y0 - room, x1 = box.x1 + room, y1 = box.y1 + room
+  let n = 0
+  for (const p of paths) {
+    for (let i = 0; i + 1 < p.length; i++) {
+      const a = p[i], b = p[i + 1]
+      const sx0 = Math.min(a.x, b.x), sx1 = Math.max(a.x, b.x), sy0 = Math.min(a.y, b.y), sy1 = Math.max(a.y, b.y)
+      // Orthogonal stretches (and the box of a slanted one): overlapping extents is crossing
+      if (sx1 >= x0 && sx0 <= x1 && sy1 >= y0 && sy0 <= y1) n++
+    }
+  }
+  return n
+}
+
+/** How many of the boxes the box lies on, with a little room around it */
+function overlaps(box: Box, boxes: Box[], room = 2): number {
+  return boxes.filter(b => box.x1 + room >= b.x0 && box.x0 - room <= b.x1 && box.y1 + room >= b.y0 && box.y0 - room <= b.y1).length
+}
+
+/**
+ * Where an edge's name tag goes: on the edge, over a stretch of it that no
+ * other line runs through - neither another edge nor the edge's own next
+ * bend - and off the classes and the tags placed before. The stretches are
+ * tried longest first, each at its middle and then further out. If every
+ * place is taken, the one with the least in the way.
+ */
+function placeLabel(path: Pt[], text: string, others: Pt[][], taken: Box[]): { x: number; y: number; box?: Box } {
+  if (path.length < 2 || !text) return { x: path[0]?.x ?? 0, y: path[0]?.y ?? 0 }
+  const stretches = []
+  for (let i = 0; i + 1 < path.length; i++) {
+    const a = path[i], b = path[i + 1]
+    stretches.push({ a, b, len: Math.hypot(b.x - a.x, b.y - a.y), i })
+  }
+  stretches.sort((s, t) => t.len - s.len)
+  const w = tagW(text), h = 14
+  const candidates: { x: number; y: number; box: Box; cut: boolean; own: Pt[][] }[] = []
+  for (const s of stretches) {
+    const horizontal = Math.abs(s.b.x - s.a.x) >= Math.abs(s.b.y - s.a.y)
+    // The tag has to fit on the stretch, along it, with a little line showing either side
+    const cut = s.len < (horizontal ? w : h) + 8
+    // The edge's other stretches: a tag on a short stretch must not cover the bend after it
+    const own = stretches.filter(o => o.i !== s.i).map(o => [o.a, o.b])
+    for (const f of [0.5, 0.3, 0.7, 0.15, 0.85]) {
+      const x = s.a.x + (s.b.x - s.a.x) * f, y = s.a.y + (s.b.y - s.a.y) * f
+      candidates.push({ x, y, box: { x0: x - w / 2, y0: y - h / 2, x1: x + w / 2, y1: y + h / 2 }, cut, own })
+    }
+  }
+  // A cut stretch counts as one thing in the way; so does each line and each box
+  const cost = (c: typeof candidates[number]) =>
+    (c.cut ? 1 : 0) + crossings(c.box, others) + crossings(c.box, c.own) + overlaps(c.box, taken)
+  let pick = candidates[0], best = Infinity
+  for (const c of candidates) {
+    const k = cost(c)
+    if (k === 0) { pick = c; break }
+    if (k < best) { best = k; pick = c }
+  }
+  return { x: pick.x, y: pick.y, box: pick.box }
+}
+
+/** Unit vector pointing from an end of the path along it, away from the node there */
+function endDirection(path: { x: number; y: number }[], atEnd: boolean): { x: number; y: number } {
+  if (path.length < 2) return { x: 0, y: 0 }
+  const a = atEnd ? path[path.length - 1] : path[0]
+  const b = atEnd ? path[path.length - 2] : path[1]
+  const len = Math.hypot(b.x - a.x, b.y - a.y) || 1
+  return { x: (b.x - a.x) / len, y: (b.y - a.y) / len }
+}
+
+/**
+ * Edges sharing a port (bundled into one node) put their cardinalities on
+ * one spot, unreadable. The same text shows once there; different ones line
+ * up along the edge, each a tag's width further from the node.
+ */
+function spreadCards(list: { sourceCard: string; targetCard: string; sc: { x: number; y: number }; tc: { x: number; y: number }; scd: { x: number; y: number }; tcd: { x: number; y: number } }[]): void {
+  const spots: { x: number; y: number; next: number; texts: Set<string> }[] = []
+  for (const edge of list) {
+    for (const end of ['sc', 'tc'] as const) {
+      const text = end === 'sc' ? edge.sourceCard : edge.targetCard
+      if (!text) continue
+      const p = edge[end]
+      // The same spot: within a tag's height - bundled lines a few pixels apart count as one
+      let spot = spots.find(s => Math.abs(s.x - p.x) < 12 && Math.abs(s.y - p.y) < 12)
+      if (!spot) spots.push(spot = { x: p.x, y: p.y, next: 0, texts: new Set() })
+      if (spot.texts.has(text)) {
+        if (end === 'sc') edge.sourceCard = ''
+        else edge.targetCard = ''
+        continue
+      }
+      spot.texts.add(text)
+      if (spot.next > 0) {
+        const d = end === 'sc' ? edge.scd : edge.tcd
+        const step = cardW(text) + 4
+        edge[end] = { x: p.x + d.x * step * spot.next, y: p.y + d.y * step * spot.next }
+      }
+      spot.next++
+    }
+  }
+}
+
+/*
+ * Hovering a node brings out its edges and their other ends; hovering an
+ * edge (its line or its name tag) brings out the edge, its two nodes and
+ * the rows it starts and ends at. The rest of the diagram steps back
+ * (dimmed). Nothing moves, so the eye stays where it was.
+ */
+const hoveredId = ref<string | null>(null)
+const hoveredEdgeId = ref<string | null>(null)
+/** The row under the mouse, with its note and where the note's line starts (the row's right end) */
+const hoveredRow = ref<{ note: string; x: number; y: number } | null>(null)
+
+function enterRow(node: RNode, item: LayoutItem): void {
+  if (item.type !== 'row') return
+  hoveredRow.value = { note: item.row.note, x: node.x + node.w, y: node.y + HEADER_H + item.y + item.h / 2 }
+}
+
+const hoverRelated = computed(() => {
+  const edgeId = hoveredEdgeId.value
+  if (edgeId) {
+    const e = edges.value.find(x => x.id === edgeId)
+    if (!e) return null
+    const meta = props.edgeMeta.get(edgeId)
+    const rows = new Set<string>()
+    if (meta?.sourceRowId) rows.add(`${e.srcId}|${meta.sourceRowId}`)
+    if (meta?.targetRowId) rows.add(`${e.tgtId}|${meta.targetRowId}`)
+    return { nodes: new Set([e.srcId, e.tgtId]), edges: new Set([edgeId]), rows }
+  }
+  const id = hoveredId.value
+  if (!id) return null
+  const nodes = new Set<string>([id])
+  const edgeIds = new Set<string>()
+  for (const e of edges.value) {
+    if (e.srcId === id || e.tgtId === id) {
+      edgeIds.add(e.id)
+      nodes.add(e.srcId)
+      nodes.add(e.tgtId)
+    }
+  }
+  return { nodes, edges: edgeIds, rows: new Set<string>() }
+})
+
+/** Whether the row (by its object) in the node is an end of the hovered edge */
+function rowHighlighted(nodeId: string, rowObjId: string | undefined): boolean {
+  return !!rowObjId && !!hoverRelated.value?.rows.has(`${nodeId}|${rowObjId}`)
+}
+
+const NOTE_COLS = 36
+const NOTE_LINES = 8
+
+/** A note's text in lines of at most NOTE_COLS glyphs, broken at spaces; a long one ends in … */
+function noteLines(text: string): string[] {
+  const lines: string[] = []
+  for (const para of text.split(/\r?\n/)) {
+    let line = ''
+    for (const word of para.split(/\s+/).filter(Boolean)) {
+      if (line && line.length + 1 + word.length > NOTE_COLS) { lines.push(line); line = word }
+      else line = line ? `${line} ${word}` : word
+    }
+    if (line) lines.push(line)
+  }
+  if (lines.length > NOTE_LINES) return [...lines.slice(0, NOTE_LINES - 1), lines[NOTE_LINES - 1].slice(0, NOTE_COLS - 1) + '…']
+  return lines
+}
+
+/*
+ * The note of the hovered element, as a UML note (a sheet with a folded
+ * corner) beside it, tied to the element by a dashed straight line - slanted
+ * where it must be, so it is not taken for an association or inheritance.
+ * A node's note hangs at its top right corner, an edge's at its name tag.
+ */
+const hoverNote = computed(() => {
+  let text = '', ax = 0, ay = 0
+  if (hoveredRow.value?.note) {
+    // A row's note hangs at the row's right end
+    text = hoveredRow.value.note
+    ax = hoveredRow.value.x; ay = hoveredRow.value.y
+  } else if (hoveredEdgeId.value) {
+    const e = edges.value.find(x => x.id === hoveredEdgeId.value)
+    if (!e) return null
+    text = props.edgeMeta.get(e.id)?.note ?? ''
+    // From the tag's upper right corner
+    if (e.label) { ax = e.lx + tagW(e.label) / 2; ay = e.ly - 7 }
+    else { const m = midpoint(e.path); if (!m) return null; ax = m.x; ay = m.y }
+  } else if (hoveredId.value) {
+    const n = nodes.value.find(x => x.id === hoveredId.value)
+    if (!n) return null
+    text = n.note
+    ax = n.x + n.w; ay = n.y
+  }
+  if (!text) return null
+  const lines = noteLines(text)
+  // A card: accent bar and padding left, a caption line above the text
+  const w = Math.max(...lines.map(l => l.length)) * 5.5 + 30
+  const h = lines.length * 13 + 32
+  // Up and to the right of the anchor; the line runs from the note's lower left corner
+  const x = ax + 36, y = ay - h - 28
+  return { lines, x, y, w, h, ax, ay, lx: x, ly: y + h }
+})
+
+/** The middle of an edge's path, for a note on an edge without a name tag */
+function midpoint(path: Pt[]): Pt | null {
+  if (path.length < 2) return null
+  const i = Math.floor((path.length - 1) / 2)
+  return { x: (path[i].x + path[i + 1].x) / 2, y: (path[i].y + path[i + 1].y) / 2 }
+}
+
+function nodeDimmed(id: string): boolean {
+  const r = hoverRelated.value
+  return !!r && !r.nodes.has(id)
+}
+
+function edgeDimmed(id: string): boolean {
+  const r = hoverRelated.value
+  return !!r && !r.edges.has(id)
+}
+
+function edgeRelated(id: string): boolean {
+  return !!hoverRelated.value?.edges.has(id)
+}
 
 function headerBadgeW(text: string): number {
   return Math.max(22, text.length * 6 + 12)
@@ -451,6 +729,10 @@ defineExpose({ fitToContent, view })
         <path d="M1,6 L8,1 L15,6 L8,11 Z" class="mk-filled" />
       </marker>
       <!-- Highlight glow filter -->
+      <!-- Soft shadow under a note card -->
+      <filter id="note-shadow" x="-10%" y="-10%" width="120%" height="130%">
+        <feDropShadow dx="0" dy="2" stdDeviation="3" flood-opacity="0.25" />
+      </filter>
       <filter id="highlight-glow" x="-20%" y="-20%" width="140%" height="140%">
         <feDropShadow dx="0" dy="0" stdDeviation="4" flood-opacity="0.5" class="highlight-shadow" />
       </filter>
@@ -460,7 +742,7 @@ defineExpose({ fitToContent, view })
       <!-- containers -->
       <g v-for="node in containerNodes" :key="node.id"
         :transform="`translate(${node.x}, ${node.y})`"
-        class="node clickable" :class="{ highlighted: node.highlighted }"
+        class="node clickable" :class="{ highlighted: node.highlighted, dimmed: nodeDimmed(node.id) }"
         @click.stop="onNodeClick(node)">
         <rect class="frame frame-container" x="0" y="0" :width="node.w" :height="node.h" rx="4" ry="4"
            />
@@ -490,10 +772,12 @@ defineExpose({ fitToContent, view })
       </g>
 
       <!-- edges -->
-      <g v-for="edge in edges" :key="edge.id" class="edge">
+      <g v-for="edge in edges" :key="edge.id" class="edge" :class="{ dimmed: edgeDimmed(edge.id), related: edgeRelated(edge.id) }"
+        @mouseenter="hoveredEdgeId = edge.id" @mouseleave="hoveredEdgeId = null">
+        <!-- A wide, unseen stroke under the line, so the line is easy to hover -->
+        <path :d="edge.d" class="edge-hit" />
         <path :d="edge.d" class="edge-line" :class="edge.cls" :style="edge.color ? { stroke: edge.color } : undefined"
           :marker-start="edge.start || undefined" :marker-end="edge.end || undefined" />
-        <text v-if="edge.label" :x="edge.lx" :y="edge.ly" text-anchor="middle" class="edge-label">{{ edge.label }}</text>
         <text v-if="edge.sourceLabel" :x="edge.sl.x" :y="edge.sl.y" :text-anchor="edge.sl.anchor" class="end-label">{{ edge.sourceLabel }}</text>
         <text v-if="edge.targetLabel" :x="edge.tl.x" :y="edge.tl.y" :text-anchor="edge.tl.anchor" class="end-label">{{ edge.targetLabel }}</text>
         <g v-if="edge.sourceCard" :transform="`translate(${edge.sc.x}, ${edge.sc.y})`" class="card">
@@ -506,16 +790,31 @@ defineExpose({ fitToContent, view })
         </g>
       </g>
 
+      <!-- The edges' names as tags on their lines, above every line: the line's colour as border and text, white inside -->
+      <template v-for="edge in edges" :key="`tag:${edge.id}`">
+        <g v-if="edge.label" :transform="`translate(${edge.lx}, ${edge.ly})`" class="edge-tag"
+          :class="{ dimmed: edgeDimmed(edge.id), related: edgeRelated(edge.id) }"
+          @mouseenter="hoveredEdgeId = edge.id" @mouseleave="hoveredEdgeId = null">
+          <rect :x="-tagW(edge.label) / 2" y="-7" :width="tagW(edge.label)" height="14" rx="7"
+            :style="edge.color ? { stroke: edge.color } : undefined" />
+          <text y="3.5" text-anchor="middle" :style="edge.color ? { fill: edge.color } : undefined">{{ edge.label }}</text>
+          <circle v-if="edge.note" :cx="tagW(edge.label) / 2" cy="-7" r="3" class="note-dot" />
+        </g>
+      </template>
+
       <!-- leaf nodes -->
       <g v-for="node in leafNodes" :key="node.id"
         :transform="`translate(${node.x}, ${node.y})`"
-        class="node clickable" :class="{ highlighted: node.highlighted }"
-        @click.stop="onNodeClick(node)">
+        class="node clickable" :class="{ highlighted: node.highlighted, dimmed: nodeDimmed(node.id) }"
+        @click.stop="onNodeClick(node)"
+        @mouseenter="hoveredId = node.id" @mouseleave="hoveredId = null">
         <rect class="frame" x="0" y="0" :width="node.w" :height="node.h" rx="4" ry="4"
            />
         <rect class="header" x="0" y="0" :width="node.w" :height="HEADER_H" rx="4" ry="4"
           :style="{ fill: node.headerColor, fillOpacity: 0.16 }" />
         <line x1="0" :y1="HEADER_H" :x2="node.w" :y2="HEADER_H" class="header-rule" :style="{ stroke: node.headerColor }" />
+        <!-- A dot where a note hangs: the node has a remark -->
+        <circle v-if="node.note" :cx="node.w" cy="0" r="3.5" class="note-dot" />
         <text v-if="node.icon" x="11" y="22" class="type-icon" :style="{ fill: node.headerColor }">{{ node.icon }}</text>
         <template v-if="node.subtitle">
           <text :x="node.icon ? 28 : 10" y="15" class="title-dark" :class="{ italic: node.italic }">{{ node.name }}</text>
@@ -553,6 +852,12 @@ defineExpose({ fitToContent, view })
             <line v-if="item.sep" x1="0" y1="0" :x2="node.w" y2="0" class="compartment-sep" />
             <rect v-if="item.row.color" x="1" y="0" :width="node.w - 2" :height="item.h"
               :style="{ fill: `color-mix(in srgb, ${item.row.color} 9%, transparent)` }" />
+            <!-- The row an edge being hovered starts or ends at -->
+            <rect v-if="rowHighlighted(node.id, item.row.rowObjId)" x="1" y="0" :width="node.w - 2" :height="item.h" class="row-hl" />
+            <!-- A row with a note takes the mouse, so the note shows while the row is hovered -->
+            <rect v-if="item.row.note" x="1" y="0" :width="node.w - 2" :height="item.h" class="row-hit"
+              @mouseenter="enterRow(node, item)" @mouseleave="hoveredRow = null" />
+            <circle v-if="item.row.note" :cx="node.w" :cy="item.h / 2" r="2.5" class="note-dot" />
             <text v-if="item.row.key" x="4" y="14" class="key-icon">&#9911;</text>
             <text v-if="item.row.fk" x="13" y="14" class="fk-icon">&#8888;</text>
             <text v-for="(g, gi) in item.row.glyphs" :key="`g-${gi}`"
@@ -590,6 +895,21 @@ defineExpose({ fitToContent, view })
           </template>
         </g>
       </g>
+
+      <!-- The hovered element's note: a card on a dashed line, above everything, not in the way of the mouse -->
+      <g v-if="hoverNote" class="note">
+        <line :x1="hoverNote.ax" :y1="hoverNote.ay" :x2="hoverNote.lx" :y2="hoverNote.ly" class="note-link" />
+        <circle :cx="hoverNote.lx" :cy="hoverNote.ly" r="2.5" class="note-end" />
+        <g :transform="`translate(${hoverNote.x}, ${hoverNote.y})`">
+          <rect x="0" y="0" :width="hoverNote.w" :height="hoverNote.h" rx="6" class="note-card" filter="url(#note-shadow)" />
+          <!-- Accent bar at the left, clipped to the card's rounded corners -->
+          <path :d="`M6,0 H3 A3,3 0 0 0 0,3 V${hoverNote.h - 3} A3,3 0 0 0 3,${hoverNote.h} H6 Z`" class="note-accent" />
+          <text x="16" y="15" class="note-caption">REMARK</text>
+          <text x="16" y="31" class="note-text">
+            <tspan v-for="(l, li) in hoverNote.lines" :key="li" x="16" :dy="li ? 13 : 0">{{ l }}</tspan>
+          </text>
+        </g>
+      </g>
     </g>
   </svg>
 </template>
@@ -609,6 +929,9 @@ defineExpose({ fitToContent, view })
   --diagram-surface-alt: var(--surface-ground, #f8fafc);
   --diagram-section: var(--surface-hover, #f1f5f9);
   --diagram-highlight: var(--primary-color, #3b82f6);
+  /* Lines and arrow heads: the surface border is meant to be faint - on the light theme it is
+     nearly the ground's colour, and the edges vanished. The secondary text colour reads on both. */
+  --diagram-line: var(--text-color-secondary, #6b7280);
 }
 .diagram-svg:active { cursor: grabbing; }
 .node { cursor: default; }
@@ -639,9 +962,9 @@ defineExpose({ fitToContent, view })
 .flag-box { fill: color-mix(in srgb, #f59e0b 20%, var(--diagram-surface)); stroke: #f59e0b; stroke-width: 0.7; }
 .flag-text { font: 700 8px monospace; fill: #b45309; }
 .ref-marker { font: 11px sans-serif; fill: var(--diagram-text); }
-.edge-line { fill: none; stroke: var(--diagram-border); stroke-width: 1.4; }
-.edge-inherit { stroke: var(--diagram-border); }
-.edge-assoc { stroke: var(--diagram-border); }
+.edge-line { fill: none; stroke: var(--diagram-line); stroke-width: 1.4; }
+.edge-inherit { stroke: var(--diagram-line); }
+.edge-assoc { stroke: var(--diagram-line); }
 .edge-dep { stroke: var(--diagram-text-secondary); stroke-dasharray: 5 3; }
 .edge-dashed { stroke-dasharray: 5 3; }
 .edge-solid { stroke-dasharray: none; }
@@ -651,8 +974,27 @@ defineExpose({ fitToContent, view })
 .row-glyph { font: 11px sans-serif; fill: var(--diagram-text-secondary); }
 .title-dark.italic { font-style: italic; }
 .edge-fk { stroke: var(--diagram-text-secondary); stroke-width: 1.3; }
-.edge-label { font: 10px sans-serif; fill: var(--diagram-text); }
-.end-label { font: italic 9px sans-serif; fill: var(--diagram-text-secondary); }
+/* Names carry a halo in the ground's colour: a line crossing under them does not cut them */
+.edge-tag rect { fill: #fff; stroke: var(--diagram-line); stroke-width: 1; }
+.edge-tag text { font: 10px sans-serif; fill: var(--diagram-line); }
+.end-label { font: italic 9px sans-serif; fill: var(--diagram-text-secondary); stroke: var(--diagram-surface-alt); stroke-width: 3px; paint-order: stroke; }
+
+/* Hovering a node: its edges and neighbours stay, everything else steps back */
+.node, .edge { transition: opacity 0.15s ease-out; }
+.node.dimmed, .edge.dimmed, .edge-tag.dimmed { opacity: 0.18; }
+.edge.related .edge-line { stroke-width: 2.2; }
+.edge-hit { fill: none; stroke: transparent; stroke-width: 12; pointer-events: stroke; }
+.row-hit { fill: transparent; pointer-events: all; }
+/* Marks an element with a remark, where its note will hang */
+.note-dot { fill: #f59e0b; stroke: var(--diagram-surface); stroke-width: 1; pointer-events: none; }
+.note { pointer-events: none; }
+.note-link { stroke: var(--diagram-text-secondary); stroke-width: 1; stroke-dasharray: 3 3; stroke-linecap: round; opacity: 0.8; }
+.note-end { fill: #f59e0b; }
+.note-card { fill: var(--diagram-surface); stroke: var(--diagram-border); stroke-width: 1; }
+.note-accent { fill: #f59e0b; }
+.note-caption { font: 600 7.5px sans-serif; letter-spacing: 0.12em; fill: #f59e0b; }
+.note-text { font: 10px sans-serif; fill: var(--diagram-text); }
+.row-hl { fill: color-mix(in srgb, var(--diagram-highlight) 22%, transparent); stroke: var(--diagram-highlight); stroke-width: 1; }
 .card rect { fill: var(--diagram-surface); stroke: var(--diagram-text-secondary); stroke-width: 0.8; }
 .card text { font: 8px sans-serif; fill: var(--diagram-text); }
 .fk-icon { font: 11px sans-serif; fill: var(--diagram-text-secondary); }
@@ -660,8 +1002,8 @@ defineExpose({ fitToContent, view })
 .bracket-line { fill: none; stroke: var(--bracket-color, var(--diagram-text-secondary)); stroke-width: 1.4; stroke-linecap: round; }
 .bracket-dot { fill: var(--bracket-color, var(--diagram-text-secondary)); }
 /* SVG marker styles */
-.mk-hollow { fill: var(--diagram-surface); stroke: var(--diagram-border); stroke-width: 1.2; }
-.mk-open { fill: none; stroke: var(--diagram-border); stroke-width: 1.4; }
-.mk-filled { fill: var(--diagram-border); stroke: var(--diagram-border); stroke-width: 1; }
+.mk-hollow { fill: var(--diagram-surface); stroke: var(--diagram-line); stroke-width: 1.2; }
+.mk-open { fill: none; stroke: var(--diagram-line); stroke-width: 1.4; }
+.mk-filled { fill: var(--diagram-line); stroke: var(--diagram-line); stroke-width: 1; }
 .highlight-shadow { flood-color: var(--diagram-highlight); }
 </style>

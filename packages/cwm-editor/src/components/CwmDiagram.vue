@@ -159,9 +159,10 @@ onBeforeUnmount(() => resizeObserver?.disconnect())
   background: transparent;
 }
 
-/* Group boxes (DATENTYPEN) likewise: a light tint instead of the ground colour */
+/* Group boxes (a package, DATENTYPEN): between the diagram ground and the classes' cards - a tint
+   of the text colour read as a dark panel, the card's colour alone was too bright */
 .cwm-diagram :deep(.frame-container) {
-  fill: color-mix(in srgb, var(--text-color) 4%, transparent);
+  fill: color-mix(in srgb, var(--surface-card, var(--surface-ground)) 50%, var(--surface-ground));
 }
 
 /* Detail level, top left above the graph */

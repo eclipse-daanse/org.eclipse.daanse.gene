@@ -41,6 +41,10 @@
       <!-- Which objects show this diagram, from which root, focused on which objects -->
     <eStructuralFeatures xsi:type="ecore:EReference" name="bindings" upperBound="-1"
         eType="#//Binding" containment="true"/>
+      <!-- The note of an element (a UML note, shown while the element is hovered): a text read from
+           a node's or an edge's object, e.g. the body of a Description of type remark about it -->
+    <eStructuralFeatures xsi:type="ecore:EReference" name="noteValue"
+        eType="#//Value" containment="true"/>
   </eClassifiers>
 
   <eClassifiers xsi:type="ecore:EClass" name="LayoutOption">
@@ -371,7 +375,7 @@
   </eClassifiers>
   <eClassifiers xsi:type="ecore:EClass" name="Value">
     <eAnnotations source="documentation">
-      <details key="documentation" value="A text read from an object: follow 'query', read 'feature' (a referenced object gives its name), join several results with ', '; 'multiplicity' reads a CWM-style multiplicity range as lower..upper; prefix/suffix wrap a non-empty text; 'text' is a fixed text."/>
+      <details key="documentation" value="A text read from an object: follow 'query', read 'feature' (a referenced object gives its name), join several results with ', '; 'multiplicity' reads a CWM-style multiplicity range as lower..upper; prefix/suffix wrap a non-empty text; 'text' is a fixed text; 'fallback' stands in when nothing was read (an attribute without a multiplicity shows 1) - not when 'when' fails."/>
     </eAnnotations>
     <eStructuralFeatures xsi:type="ecore:EReference" name="query"
         eType="#//Query" containment="true"/>
@@ -385,6 +389,9 @@
         eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
     <eStructuralFeatures xsi:type="ecore:EAttribute" name="multiplicity"
         eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EBoolean"/>
+    <!-- Shown when nothing was read; the condition still decides whether anything shows -->
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="fallback"
+        eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString"/>
     <!-- Maps a literal to a text (pdk_in -> arrow) -->
     <eStructuralFeatures xsi:type="ecore:EReference" name="literalMap" upperBound="-1"
         eType="#//LiteralText" containment="true"/>

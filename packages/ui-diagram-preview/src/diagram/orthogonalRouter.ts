@@ -20,6 +20,20 @@ export interface EdgeInput {
   entryTop?: boolean
   /** Edges of one group (e.g. one kind of reference) into one node share their port at its top */
   group?: string
+  /** The edge's kind (INHERITANCE, ASSOCIATION, ...) - a generalization keeps a longer straight piece at its ports */
+  kind?: string
+  /** Ends at a row of its target: the row's y inside the node - at the side, not from above */
+  targetPortY?: number
+}
+
+/**
+ * How far a generalization runs straight out of (and into) its port: at least twice its arrow
+ * head (14px), so the bundle to the children does not branch right behind the triangle.
+ */
+const INHERITANCE_STUB = 32
+
+function stubFor(edge: EdgeInput): number | undefined {
+  return edge.kind === 'INHERITANCE' ? INHERITANCE_STUB : undefined
 }
 export interface EdgeRoute {
   path: Point[]
@@ -28,10 +42,18 @@ export interface EdgeRoute {
 
 const HEADER_HEIGHT = 34
 
+export interface RouteOptions {
+  /** The berth lines keep around nodes they do not go into; the definition may widen it (gene.edgeMargin) */
+  margin?: number
+}
+
 export function routeAllEdges(
   nodes: NodeRect[],
   edges: EdgeInput[],
+  options: RouteOptions = {},
 ): Map<string, EdgeRoute> {
+  // Edges coming in from above run between elements laid out closer: a smaller berth keeps ways open
+  const margin = options.margin ?? (edges.some(e => e.entryTop) ? 8 : 20)
   const nodeMap = new Map<string, NodeRect>()
   for (const n of nodes) nodeMap.set(n.id, n)
 
@@ -61,8 +83,7 @@ export function routeAllEdges(
   }
 
   const router = new OrthogonalRouter({
-    // Edges coming in from above run between elements laid out closer: a smaller berth keeps ways open
-    margin: edges.some(e => e.entryTop) ? 8 : 20,
+    margin,
     // Straight out of and into a port for twice an arrow head (11px) before the first bend
     portStub: 24,
     // Room around an arrow: an arrow's width (11px) on either side
@@ -112,13 +133,15 @@ export function routeAllEdges(
   // Groups coming into a node from above, in order: each takes a place around the top's middle
   const topGroups = new Map<string, string[]>()
   for (const edge of edges) {
-    if (!edge.entryTop) continue
+    if (!edge.entryTop || edge.targetPortY != null) continue
     const list = topGroups.get(edge.tgtId) ?? []
     const g = edge.group ?? edge.id
     if (!list.includes(g)) list.push(g)
     topGroups.set(edge.tgtId, list)
   }
   const sharedPorts = new Set<string>()
+  /** The shared source ports on each node's side, in order - each kind's port takes the next place */
+  const sideGroups = new Map<string, string[]>()
   // Frames are zones: an edge coming in from above crosses only the frames it starts or ends in
   if (edges.some(e => e.entryTop)) {
     for (const n of nodes) if (isContainer.has(n.id)) router.addZone({ id: n.id, rect: { x: n.x, y: n.y, width: n.w, height: n.h } })
@@ -135,7 +158,7 @@ export function routeAllEdges(
     for (const edge of edges) {
       const tgt = nodeMap.get(edge.tgtId)
       const tgtFrame = tgt?.parentId
-      if (!edge.entryTop || !tgt || !tgtFrame || nodeMap.get(edge.srcId)?.parentId === tgtFrame) continue
+      if (!edge.entryTop || edge.targetPortY != null || !tgt || !tgtFrame || nodeMap.get(edge.srcId)?.parentId === tgtFrame) continue
       const key = `${edge.tgtId}|${edge.group ?? edge.id}`
       byTarget.set(key, [...(byTarget.get(key) ?? []), edge])
     }
@@ -196,7 +219,7 @@ export function routeAllEdges(
     for (const edge of edges) {
       const src = nodeMap.get(edge.srcId)
       const frameId = src?.parentId
-      if (!edge.entryTop || edge.sourcePortY == null || !src || !frameId) continue
+      if (!edge.entryTop || edge.targetPortY != null || edge.sourcePortY == null || !src || !frameId) continue
       if (getAncestors(edge.tgtId).has(frameId)) continue
       const key = sideKey(edge)
       byFrame.set(key, [...(byFrame.get(key) ?? []), edge])
@@ -261,20 +284,63 @@ export function routeAllEdges(
 
     // The edges of one kind out of one frame leave at one side - left when most of their targets lie to the left
     const toLeft = !!edge.entryTop && (rowLeft.get(sideKey(edge)) ?? 0) > 0
-    // Coming in from above, a reference leaves at the side - never down or up
-    const srcSide = edge.sourcePortY != null || edge.entryTop
+    /*
+     * Coming in from above, a reference leaves its row at the side - never down or up. An edge
+     * starting at the node itself leaves at a side too, but at one its port is clear of the
+     * neighbours; with every side taken, downwards or upwards.
+     */
+    const horizontals: Side[] = toLeft ? ['left', 'right'] : ['right', 'left']
+    // A target below is left for downwards, as a class diagram draws its generalizations
+    const below = tgt.y >= src.y + src.h
+    const srcSide = edge.sourcePortY != null
       ? (toLeft ? 'left' as const : 'right' as const)
-      : bestSide(src, tgt)
-    const srcOffset = edge.sourcePortY != null ? edge.sourcePortY / src.h : 0.5
+      : edge.entryTop
+        ? freeSide(src, tgt, nodes, margin, below ? ['bottom', ...horizontals, 'top'] : [...horizontals, 'bottom', 'top'])
+        : freeSide(src, tgt, nodes, margin)
     // Edges coming in from above that start at one row start at one port there
     const rowKey = `${edge.srcId}__row__${edge.sourcePortY ?? 'node'}__${srcSide}__${edge.group ?? ''}`
     const srcPortId = edge.entryTop ? rowKey : `${edge.id}__src`
     if (!nodePortsMap.has(edge.srcId)) nodePortsMap.set(edge.srcId, [])
     if (!sharedPorts.has(srcPortId)) {
       if (edge.entryTop) sharedPorts.add(srcPortId)
-      nodePortsMap.get(edge.srcId)!.push({ id: srcPortId, nodeId: edge.srcId, side: srcSide, offset: srcOffset })
+      /*
+       * Where on the side: a row's edges at the row; a node's edges around the middle, each kind
+       * (group) at a port of its own, 16px apart - on one port, an association's cardinality
+       * sat on the generalization's triangle.
+       */
+      let srcOffset = 0.5
+      if (edge.sourcePortY != null) {
+        srcOffset = edge.sourcePortY / src.h
+      } else if (edge.entryTop) {
+        const key = `${edge.srcId}__${srcSide}`
+        const list = sideGroups.get(key) ?? []
+        if (!list.includes(srcPortId)) list.push(srcPortId)
+        sideGroups.set(key, list)
+        const i = list.indexOf(srcPortId)
+        const step = (i + 1) >> 1
+        const extent = srcSide === 'top' || srcSide === 'bottom' ? src.w : src.h
+        srcOffset = 0.5 + (i % 2 === 1 ? step : -step) * 16 / extent
+      }
+      nodePortsMap.get(edge.srcId)!.push({ id: srcPortId, nodeId: edge.srcId, side: srcSide, offset: srcOffset, stub: stubFor(edge) })
     }
 
+    if (edge.entryTop && edge.targetPortY != null) {
+      // Into the row at the target: a port at the side facing the source, level with the row
+      const tgtPortId = `${edge.id}__tgt`
+      const sides = sidesTowards(tgt, src)
+      const order: Side[] = [...sides.filter(s => s === 'left' || s === 'right'), ...sides.filter(s => s !== 'left' && s !== 'right')]
+      const tgtSide = freeSide(tgt, src, nodes, margin, order)
+      if (!nodePortsMap.has(edge.tgtId)) nodePortsMap.set(edge.tgtId, [])
+      nodePortsMap.get(edge.tgtId)!.push({ id: tgtPortId, nodeId: edge.tgtId, side: tgtSide, offset: edge.targetPortY / tgt.h, stub: stubFor(edge) })
+      router.addConnection({
+        id: edge.id,
+        sourcePortId: srcPortId,
+        targetPortId: tgtPortId,
+        groups: [srcPortId],
+        zones: [...getAncestors(edge.srcId), ...getAncestors(edge.tgtId)],
+      })
+      continue
+    }
     if (edge.entryTop) {
       const groups = topGroups.get(edge.tgtId) ?? []
       const g = edge.group ?? edge.id
@@ -283,7 +349,7 @@ export function routeAllEdges(
         sharedPorts.add(tgtPortId)
         const offset = 0.5 + ((groups.indexOf(g) - (groups.length - 1) / 2) * 14) / tgt.w
         if (!nodePortsMap.has(edge.tgtId)) nodePortsMap.set(edge.tgtId, [])
-        nodePortsMap.get(edge.tgtId)!.push({ id: tgtPortId, nodeId: edge.tgtId, side: 'top', offset })
+        nodePortsMap.get(edge.tgtId)!.push({ id: tgtPortId, nodeId: edge.tgtId, side: 'top', offset, stub: stubFor(edge) })
       }
       // Bundles of one kind: into one node, out of one row, out of one frame, into one frame - each merges
       // into one line as early as it can. Frames it neither starts nor ends in it keeps out of.
@@ -350,7 +416,7 @@ export function routeAllEdges(
       continue
     }
 
-    const tgtSide = bestSide(tgt, src)
+    const tgtSide = freeSide(tgt, src, nodes, margin)
     const tgtPortId = `${edge.id}__tgt`
     const altPortIds: string[] = []
     const allEdgesToTgt = edgesByTarget.get(edge.tgtId)!
@@ -376,7 +442,7 @@ export function routeAllEdges(
           : headerTop + ((headerBot - headerTop) * idx) / (count - 1)
       }
       const portId = i === 0 ? tgtPortId : `${edge.id}__tgt_alt${i}`
-      nodePortsMap.get(edge.tgtId)!.push({ id: portId, nodeId: edge.tgtId, side, offset })
+      nodePortsMap.get(edge.tgtId)!.push({ id: portId, nodeId: edge.tgtId, side, offset, stub: stubFor(edge) })
       if (i > 0) altPortIds.push(portId)
     }
 
@@ -404,8 +470,10 @@ export function routeAllEdges(
   const result = new Map<string, EdgeRoute>()
   const pathOf = (id: string) => routeResult.paths.find(p => p.connectionId === id)?.points
   for (const edge of edges) {
-    const g = edge.entryTop ? gatheringOf(edge) : null
-    const x = edge.entryTop ? exitOf(edge) : null
+    // An edge into a row takes no gathering point and no exit - it was routed straight to its port
+    const bundled = edge.entryTop && edge.targetPortY == null
+    const g = bundled ? gatheringOf(edge) : null
+    const x = bundled ? exitOf(edge) : null
     // Through an exit point and/or a gathering point: the way to each, then the shared way on
     // (joined at the point itself, not at its two ports a pixel apart - and the last stretch there and the first
     // from there put back onto the point when nudging moved them a little)
@@ -447,9 +515,49 @@ function joinAt(there: Point[], on: Point[], at: Point): Point[] {
   return [...a, { x: at.x, y: at.y }, ...b]
 }
 
-function bestSide(from: NodeRect, to: NodeRect): 'top' | 'right' | 'bottom' | 'left' {
+type Side = 'top' | 'right' | 'bottom' | 'left'
+
+/** The sides of `from` in the order they face `to`: the nearest first, its opposite last */
+function sidesTowards(from: NodeRect, to: NodeRect): Side[] {
   const dx = (to.x + to.w / 2) - (from.x + from.w / 2)
   const dy = (to.y + to.h / 2) - (from.y + from.h / 2)
-  if (Math.abs(dx) > Math.abs(dy)) return dx > 0 ? 'right' : 'left'
-  return dy > 0 ? 'bottom' : 'top'
+  const horizontal: Side[] = dx > 0 ? ['right', 'left'] : ['left', 'right']
+  const vertical: Side[] = dy > 0 ? ['bottom', 'top'] : ['top', 'bottom']
+  return Math.abs(dx) > Math.abs(dy)
+    ? [horizontal[0], vertical[0], vertical[1], horizontal[1]]
+    : [vertical[0], horizontal[0], horizontal[1], vertical[1]]
+}
+
+function bestSide(from: NodeRect, to: NodeRect): Side {
+  return sidesTowards(from, to)[0]
+}
+
+/** How far a port's straight piece reaches out of its node (see routeAllEdges) */
+const STUB = 24
+
+/**
+ * The side of `from` facing `to` whose port, projected out by its straight
+ * piece, lies clear of every other node. A port that lands inside a
+ * neighbour's berth - a sibling right beside the node - has no way out, and
+ * the router gave the edge up; the next side towards the target serves then.
+ */
+function freeSide(from: NodeRect, to: NodeRect, all: NodeRect[], berth: number, order: Side[] = sidesTowards(from, to)): Side {
+  for (const side of order) {
+    const p = portOut(from, side)
+    const blocked = all.some(n => n !== from && n !== to && n.id !== from.parentId && n.id !== to.parentId
+      && p.x > n.x - berth && p.x < n.x + n.w + berth && p.y > n.y - berth && p.y < n.y + n.h + berth)
+    if (!blocked) return side
+  }
+  return order[0]
+}
+
+/** Where the middle port of a side ends its straight piece */
+function portOut(n: NodeRect, side: Side): { x: number; y: number } {
+  const cx = n.x + n.w / 2, cy = n.y + n.h / 2
+  switch (side) {
+    case 'top': return { x: cx, y: n.y - STUB }
+    case 'bottom': return { x: cx, y: n.y + n.h + STUB }
+    case 'left': return { x: n.x - STUB, y: cy }
+    case 'right': return { x: n.x + n.w + STUB, y: cy }
+  }
 }

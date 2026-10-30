@@ -10,17 +10,44 @@
   multiplicity, initial value, static/frozen), the association roles they
   take part in and operations with parameters; interfaces, enumerations and
   data types sit directly in their package. Associations are edges between
-  the classes their two ends type, with role names, cardinalities and
-  aggregation diamonds - or, switched, nodes with their ends.
+  the classes their two ends type, with aggregation diamonds - role names
+  and cardinalities stand in the classes' association rows -
+  or, switched, nodes with their ends. An attribute without a multiplicity
+  shows 1, the UML default.
 -->
 <diagrammodel:DiagramModel xmi:version="2.0"
     xmlns:xmi="http://www.omg.org/XMI"
     xmlns:diagrammodel="http://diagrammodel/1.0"
     name="CWM Class Diagram">
   <targetClass href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//Package"/>
+  <!-- The note of an element, shown while it is hovered: the Descriptions of type remark about it -->
+  <noteValue>
+    <query>
+      <steps inverse="true">
+        <feature href="http://www.omg.org/spec/CWM/1.1/foundation/businessinformation#//Description/modelElement"/>
+        <filterClass href="http://www.omg.org/spec/CWM/1.1/foundation/businessinformation#//Description"/>
+        <where kind="EQUALS" value="remark">
+          <feature href="http://www.omg.org/spec/CWM/1.1/foundation/businessinformation#//Description/type"/>
+        </where>
+      </steps>
+    </query>
+    <feature href="http://www.omg.org/spec/CWM/1.1/foundation/businessinformation#//Description/body"/>
+  </noteValue>
   <layoutOptions key="elk.algorithm" value="org.eclipse.elk.layered"/>
   <layoutOptions key="elk.direction" value="DOWN"/>
   <layoutOptions key="elk.edgeRouting" value="ORTHOGONAL"/>
+  <!-- Room for the wider berth below (gene.edgeMargin): lines keep 16px from classes they do not go into -->
+  <layoutOptions key="elk.layered.spacing.nodeNodeBetweenLayers" value="90"/>
+  <layoutOptions key="elk.spacing.nodeNode" value="50"/>
+  <layoutOptions key="elk.spacing.componentComponent" value="50"/>
+  <layoutOptions key="elk.spacing.edgeNode" value="40"/>
+  <layoutOptions key="gene.edgeMargin" value="16"/>
+  <!-- As in the nomenclature diagram: edges come into their target from above, those of one kind
+       (one colour) bundled; frames are zones an edge crosses only where it starts or ends.
+       Generalizations run parent -> child here, so the layout puts the abstract class above the
+       concrete ones; the hollow triangle sits at the parent, as UML draws it. -->
+  <layoutOptions key="gene.edgeEntry" value="top"/>
+  <layoutOptions key="gene.liftEdges" value="true"/>
   <layoutOptions key="elk.padding" value="[top=20,left=20,bottom=20,right=20]"/>
 
   <switches name="attributes" label="Attribute" kind="BOOLEAN" defaultValue="false"/>
@@ -38,8 +65,6 @@
   <switches name="generalizations" label="Vererbung" kind="BOOLEAN" defaultValue="false"/>
   <switches name="associations" label="Assoziationen" kind="BOOLEAN" defaultValue="false"/>
   <switches name="associationCompartment" label="Assoziationen in der Klasse" kind="BOOLEAN" defaultValue="false"/>
-  <switches name="associationEndLabels" label="Rollennamen" kind="BOOLEAN" defaultValue="false"/>
-  <switches name="cardinalities" label="Kardinalitäten" kind="BOOLEAN" defaultValue="false"/>
   <switches name="aggregationDecorations" label="Aggregation/Komposition" kind="BOOLEAN" defaultValue="false"/>
   <switches name="navigabilityArrows" label="Navigierbarkeit" kind="BOOLEAN" defaultValue="false"/>
   <switches name="dependencies" label="Abhängigkeiten" kind="BOOLEAN" defaultValue="false"/>
@@ -61,8 +86,6 @@
     <settings switch="generalizations" value="true"/>
     <settings switch="associations" value="true"/>
     <settings switch="associationCompartment" value="true"/>
-    <settings switch="associationEndLabels" value="true"/>
-    <settings switch="cardinalities" value="true"/>
     <settings switch="aggregationDecorations" value="true"/>
     <settings switch="navigabilityArrows" value="false"/>
     <settings switch="dependencies" value="true"/>
@@ -84,8 +107,6 @@
     <settings switch="generalizations" value="true"/>
     <settings switch="associations" value="true"/>
     <settings switch="associationCompartment" value="false"/>
-    <settings switch="associationEndLabels" value="false"/>
-    <settings switch="cardinalities" value="false"/>
     <settings switch="aggregationDecorations" value="false"/>
     <settings switch="navigabilityArrows" value="false"/>
     <settings switch="dependencies" value="false"/>
@@ -107,8 +128,6 @@
     <settings switch="generalizations" value="true"/>
     <settings switch="associations" value="true"/>
     <settings switch="associationCompartment" value="true"/>
-    <settings switch="associationEndLabels" value="true"/>
-    <settings switch="cardinalities" value="true"/>
     <settings switch="aggregationDecorations" value="true"/>
     <settings switch="navigabilityArrows" value="false"/>
     <settings switch="dependencies" value="false"/>
@@ -130,8 +149,6 @@
     <settings switch="generalizations" value="true"/>
     <settings switch="associations" value="true"/>
     <settings switch="associationCompartment" value="true"/>
-    <settings switch="associationEndLabels" value="true"/>
-    <settings switch="cardinalities" value="true"/>
     <settings switch="aggregationDecorations" value="true"/>
     <settings switch="navigabilityArrows" value="false"/>
     <settings switch="dependencies" value="true"/>
@@ -338,7 +355,7 @@
           <feature href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//StructuralFeature/type"/>
           <when kind="SWITCH" switch="attributeTypes"/>
         </detail>
-        <multiplicityValue multiplicity="true">
+        <multiplicityValue multiplicity="true" fallback="1">
           <when kind="SWITCH" switch="multiplicities"/>
         </multiplicityValue>
         <badges icon="S" color="#0891b2">
@@ -372,7 +389,7 @@
           <feature href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//StructuralFeature/type"/>
           <when kind="SWITCH" switch="attributeTypes"/>
         </detail>
-        <multiplicityValue multiplicity="true">
+        <multiplicityValue multiplicity="true" fallback="1">
           <when kind="SWITCH" switch="multiplicities"/>
         </multiplicityValue>
       </compartments>
@@ -485,7 +502,7 @@
           <feature href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//StructuralFeature/type"/>
           <when kind="SWITCH" switch="attributeTypes"/>
         </detail>
-        <multiplicityValue multiplicity="true">
+        <multiplicityValue multiplicity="true" fallback="1">
           <when kind="SWITCH" switch="multiplicities"/>
         </multiplicityValue>
         <badges icon="S" color="#0891b2">
@@ -666,7 +683,7 @@
             <feature href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//StructuralFeature/type"/>
             <when kind="SWITCH" switch="attributeTypes"/>
           </detail>
-          <multiplicityValue multiplicity="true">
+          <multiplicityValue multiplicity="true" fallback="1">
             <when kind="SWITCH" switch="multiplicities"/>
           </multiplicityValue>
           <badges icon="S" color="#0891b2">
@@ -700,7 +717,7 @@
             <feature href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//StructuralFeature/type"/>
             <when kind="SWITCH" switch="attributeTypes"/>
           </detail>
-          <multiplicityValue multiplicity="true">
+          <multiplicityValue multiplicity="true" fallback="1">
             <when kind="SWITCH" switch="multiplicities"/>
           </multiplicityValue>
         </compartments>
@@ -813,7 +830,7 @@
             <feature href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//StructuralFeature/type"/>
             <when kind="SWITCH" switch="attributeTypes"/>
           </detail>
-          <multiplicityValue multiplicity="true">
+          <multiplicityValue multiplicity="true" fallback="1">
             <when kind="SWITCH" switch="multiplicities"/>
           </multiplicityValue>
           <badges icon="S" color="#0891b2">
@@ -994,7 +1011,7 @@
               <feature href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//StructuralFeature/type"/>
               <when kind="SWITCH" switch="attributeTypes"/>
             </detail>
-            <multiplicityValue multiplicity="true">
+            <multiplicityValue multiplicity="true" fallback="1">
               <when kind="SWITCH" switch="multiplicities"/>
             </multiplicityValue>
             <badges icon="S" color="#0891b2">
@@ -1028,7 +1045,7 @@
               <feature href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//StructuralFeature/type"/>
               <when kind="SWITCH" switch="attributeTypes"/>
             </detail>
-            <multiplicityValue multiplicity="true">
+            <multiplicityValue multiplicity="true" fallback="1">
               <when kind="SWITCH" switch="multiplicities"/>
             </multiplicityValue>
           </compartments>
@@ -1141,7 +1158,7 @@
               <feature href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//StructuralFeature/type"/>
               <when kind="SWITCH" switch="attributeTypes"/>
             </detail>
-            <multiplicityValue multiplicity="true">
+            <multiplicityValue multiplicity="true" fallback="1">
               <when kind="SWITCH" switch="multiplicities"/>
             </multiplicityValue>
             <badges icon="S" color="#0891b2">
@@ -1264,14 +1281,14 @@
     </children>
   </nodes>
 
-  <edges name="Inheritance" kind="INHERITANCE">
+  <edges name="Inheritance" kind="INHERITANCE" sourceDecoration="TRIANGLE_HOLLOW" targetDecoration="NONE" color="#475569">
     <when kind="SWITCH" switch="generalizations"/>
     <fromPath href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//Namespace/ownedElement"/>
     <sourceClass href="http://www.omg.org/spec/CWM/1.1/objectmodel/relationships#//Generalization"/>
-    <sourcePath href="http://www.omg.org/spec/CWM/1.1/objectmodel/relationships#//Generalization/child"/>
-    <targetPath href="http://www.omg.org/spec/CWM/1.1/objectmodel/relationships#//Generalization/parent"/>
+    <sourcePath href="http://www.omg.org/spec/CWM/1.1/objectmodel/relationships#//Generalization/parent"/>
+    <targetPath href="http://www.omg.org/spec/CWM/1.1/objectmodel/relationships#//Generalization/child"/>
   </edges>
-  <edges name="Association" kind="ASSOCIATION">
+  <edges name="Association" kind="ASSOCIATION" color="#5b7fa6">
     <when kind="AND">
       <operands kind="SWITCH" switch="associations"/>
       <operands kind="NOT">
@@ -1280,57 +1297,19 @@
     </when>
     <fromPath href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//Namespace/ownedElement"/>
     <sourceClass href="http://www.omg.org/spec/CWM/1.1/objectmodel/relationships#//Association"/>
+    <!-- From the row of the far end in the one class to the row of the far end in the other: a class lists
+         the ends typed with the other class, so the edge runs end[1] (shown in end[0]'s class) to end[0] -->
     <sourceQuery>
-      <steps index="0">
-        <feature href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//Classifier/feature"/>
-      </steps>
-      <steps>
-        <feature href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//StructuralFeature/type"/>
-      </steps>
-    </sourceQuery>
-    <targetQuery>
       <steps index="1">
         <feature href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//Classifier/feature"/>
       </steps>
-      <steps>
-        <feature href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//StructuralFeature/type"/>
+    </sourceQuery>
+    <targetQuery>
+      <steps index="0">
+        <feature href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//Classifier/feature"/>
       </steps>
     </targetQuery>
     <labelFeature href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//ModelElement/name"/>
-    <sourceLabelValue>
-      <query>
-        <steps index="0">
-          <feature href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//Classifier/feature"/>
-        </steps>
-      </query>
-      <feature href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//ModelElement/name"/>
-      <when kind="SWITCH" switch="associationEndLabels"/>
-    </sourceLabelValue>
-    <targetLabelValue>
-      <query>
-        <steps index="1">
-          <feature href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//Classifier/feature"/>
-        </steps>
-      </query>
-      <feature href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//ModelElement/name"/>
-      <when kind="SWITCH" switch="associationEndLabels"/>
-    </targetLabelValue>
-    <sourceCardinalityValue multiplicity="true">
-      <query>
-        <steps index="0">
-          <feature href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//Classifier/feature"/>
-        </steps>
-      </query>
-      <when kind="SWITCH" switch="cardinalities"/>
-    </sourceCardinalityValue>
-    <targetCardinalityValue multiplicity="true">
-      <query>
-        <steps index="1">
-          <feature href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//Classifier/feature"/>
-        </steps>
-      </query>
-      <when kind="SWITCH" switch="cardinalities"/>
-    </targetCardinalityValue>
     <sourceDecorationValue>
       <query>
         <steps index="0">
@@ -1356,14 +1335,14 @@
       <when kind="SWITCH" switch="aggregationDecorations"/>
     </targetDecorationValue>
   </edges>
-  <edges name="AssociationEnd" kind="ASSOCIATION" targetDecoration="OPEN_ARROW">
+  <edges name="AssociationEnd" kind="ASSOCIATION" targetDecoration="OPEN_ARROW" color="#5b7fa6">
     <when kind="SWITCH" switch="associationNodes"/>
     <fromPath href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//Namespace/ownedElement"/>
     <fromPath href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//Classifier/feature"/>
     <sourceClass href="http://www.omg.org/spec/CWM/1.1/objectmodel/relationships#//AssociationEnd"/>
     <targetPath href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//StructuralFeature/type"/>
   </edges>
-  <edges name="Dependency" kind="DEPENDENCY" lineStyle="DASHED" targetDecoration="OPEN_ARROW">
+  <edges name="Dependency" kind="DEPENDENCY" lineStyle="DASHED" targetDecoration="OPEN_ARROW" color="#8b6ca8">
     <when kind="SWITCH" switch="dependencies"/>
     <fromPath href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//Namespace/ownedElement"/>
     <sourceClass href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//Dependency"/>
@@ -1371,15 +1350,15 @@
     <targetPath href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//Dependency/supplier"/>
     <labelFeature href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//Dependency/kind"/>
   </edges>
-  <edges name="InheritanceDepth2" kind="INHERITANCE">
+  <edges name="InheritanceDepth2" kind="INHERITANCE" sourceDecoration="TRIANGLE_HOLLOW" targetDecoration="NONE" color="#475569">
     <when kind="SWITCH" switch="generalizations"/>
     <fromPath href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//Namespace/ownedElement"/>
     <fromPath href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//Namespace/ownedElement"/>
     <sourceClass href="http://www.omg.org/spec/CWM/1.1/objectmodel/relationships#//Generalization"/>
-    <sourcePath href="http://www.omg.org/spec/CWM/1.1/objectmodel/relationships#//Generalization/child"/>
-    <targetPath href="http://www.omg.org/spec/CWM/1.1/objectmodel/relationships#//Generalization/parent"/>
+    <sourcePath href="http://www.omg.org/spec/CWM/1.1/objectmodel/relationships#//Generalization/parent"/>
+    <targetPath href="http://www.omg.org/spec/CWM/1.1/objectmodel/relationships#//Generalization/child"/>
   </edges>
-  <edges name="AssociationDepth2" kind="ASSOCIATION">
+  <edges name="AssociationDepth2" kind="ASSOCIATION" color="#5b7fa6">
     <when kind="AND">
       <operands kind="SWITCH" switch="associations"/>
       <operands kind="NOT">
@@ -1389,57 +1368,19 @@
     <fromPath href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//Namespace/ownedElement"/>
     <fromPath href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//Namespace/ownedElement"/>
     <sourceClass href="http://www.omg.org/spec/CWM/1.1/objectmodel/relationships#//Association"/>
+    <!-- From the row of the far end in the one class to the row of the far end in the other: a class lists
+         the ends typed with the other class, so the edge runs end[1] (shown in end[0]'s class) to end[0] -->
     <sourceQuery>
-      <steps index="0">
-        <feature href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//Classifier/feature"/>
-      </steps>
-      <steps>
-        <feature href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//StructuralFeature/type"/>
-      </steps>
-    </sourceQuery>
-    <targetQuery>
       <steps index="1">
         <feature href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//Classifier/feature"/>
       </steps>
-      <steps>
-        <feature href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//StructuralFeature/type"/>
+    </sourceQuery>
+    <targetQuery>
+      <steps index="0">
+        <feature href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//Classifier/feature"/>
       </steps>
     </targetQuery>
     <labelFeature href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//ModelElement/name"/>
-    <sourceLabelValue>
-      <query>
-        <steps index="0">
-          <feature href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//Classifier/feature"/>
-        </steps>
-      </query>
-      <feature href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//ModelElement/name"/>
-      <when kind="SWITCH" switch="associationEndLabels"/>
-    </sourceLabelValue>
-    <targetLabelValue>
-      <query>
-        <steps index="1">
-          <feature href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//Classifier/feature"/>
-        </steps>
-      </query>
-      <feature href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//ModelElement/name"/>
-      <when kind="SWITCH" switch="associationEndLabels"/>
-    </targetLabelValue>
-    <sourceCardinalityValue multiplicity="true">
-      <query>
-        <steps index="0">
-          <feature href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//Classifier/feature"/>
-        </steps>
-      </query>
-      <when kind="SWITCH" switch="cardinalities"/>
-    </sourceCardinalityValue>
-    <targetCardinalityValue multiplicity="true">
-      <query>
-        <steps index="1">
-          <feature href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//Classifier/feature"/>
-        </steps>
-      </query>
-      <when kind="SWITCH" switch="cardinalities"/>
-    </targetCardinalityValue>
     <sourceDecorationValue>
       <query>
         <steps index="0">
@@ -1465,7 +1406,7 @@
       <when kind="SWITCH" switch="aggregationDecorations"/>
     </targetDecorationValue>
   </edges>
-  <edges name="AssociationEndDepth2" kind="ASSOCIATION" targetDecoration="OPEN_ARROW">
+  <edges name="AssociationEndDepth2" kind="ASSOCIATION" targetDecoration="OPEN_ARROW" color="#5b7fa6">
     <when kind="SWITCH" switch="associationNodes"/>
     <fromPath href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//Namespace/ownedElement"/>
     <fromPath href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//Namespace/ownedElement"/>
@@ -1473,7 +1414,7 @@
     <sourceClass href="http://www.omg.org/spec/CWM/1.1/objectmodel/relationships#//AssociationEnd"/>
     <targetPath href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//StructuralFeature/type"/>
   </edges>
-  <edges name="DependencyDepth2" kind="DEPENDENCY" lineStyle="DASHED" targetDecoration="OPEN_ARROW">
+  <edges name="DependencyDepth2" kind="DEPENDENCY" lineStyle="DASHED" targetDecoration="OPEN_ARROW" color="#8b6ca8">
     <when kind="SWITCH" switch="dependencies"/>
     <fromPath href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//Namespace/ownedElement"/>
     <fromPath href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//Namespace/ownedElement"/>
@@ -1482,16 +1423,16 @@
     <targetPath href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//Dependency/supplier"/>
     <labelFeature href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//Dependency/kind"/>
   </edges>
-  <edges name="InheritanceDepth3" kind="INHERITANCE">
+  <edges name="InheritanceDepth3" kind="INHERITANCE" sourceDecoration="TRIANGLE_HOLLOW" targetDecoration="NONE" color="#475569">
     <when kind="SWITCH" switch="generalizations"/>
     <fromPath href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//Namespace/ownedElement"/>
     <fromPath href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//Namespace/ownedElement"/>
     <fromPath href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//Namespace/ownedElement"/>
     <sourceClass href="http://www.omg.org/spec/CWM/1.1/objectmodel/relationships#//Generalization"/>
-    <sourcePath href="http://www.omg.org/spec/CWM/1.1/objectmodel/relationships#//Generalization/child"/>
-    <targetPath href="http://www.omg.org/spec/CWM/1.1/objectmodel/relationships#//Generalization/parent"/>
+    <sourcePath href="http://www.omg.org/spec/CWM/1.1/objectmodel/relationships#//Generalization/parent"/>
+    <targetPath href="http://www.omg.org/spec/CWM/1.1/objectmodel/relationships#//Generalization/child"/>
   </edges>
-  <edges name="AssociationDepth3" kind="ASSOCIATION">
+  <edges name="AssociationDepth3" kind="ASSOCIATION" color="#5b7fa6">
     <when kind="AND">
       <operands kind="SWITCH" switch="associations"/>
       <operands kind="NOT">
@@ -1502,57 +1443,19 @@
     <fromPath href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//Namespace/ownedElement"/>
     <fromPath href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//Namespace/ownedElement"/>
     <sourceClass href="http://www.omg.org/spec/CWM/1.1/objectmodel/relationships#//Association"/>
+    <!-- From the row of the far end in the one class to the row of the far end in the other: a class lists
+         the ends typed with the other class, so the edge runs end[1] (shown in end[0]'s class) to end[0] -->
     <sourceQuery>
-      <steps index="0">
-        <feature href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//Classifier/feature"/>
-      </steps>
-      <steps>
-        <feature href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//StructuralFeature/type"/>
-      </steps>
-    </sourceQuery>
-    <targetQuery>
       <steps index="1">
         <feature href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//Classifier/feature"/>
       </steps>
-      <steps>
-        <feature href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//StructuralFeature/type"/>
+    </sourceQuery>
+    <targetQuery>
+      <steps index="0">
+        <feature href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//Classifier/feature"/>
       </steps>
     </targetQuery>
     <labelFeature href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//ModelElement/name"/>
-    <sourceLabelValue>
-      <query>
-        <steps index="0">
-          <feature href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//Classifier/feature"/>
-        </steps>
-      </query>
-      <feature href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//ModelElement/name"/>
-      <when kind="SWITCH" switch="associationEndLabels"/>
-    </sourceLabelValue>
-    <targetLabelValue>
-      <query>
-        <steps index="1">
-          <feature href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//Classifier/feature"/>
-        </steps>
-      </query>
-      <feature href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//ModelElement/name"/>
-      <when kind="SWITCH" switch="associationEndLabels"/>
-    </targetLabelValue>
-    <sourceCardinalityValue multiplicity="true">
-      <query>
-        <steps index="0">
-          <feature href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//Classifier/feature"/>
-        </steps>
-      </query>
-      <when kind="SWITCH" switch="cardinalities"/>
-    </sourceCardinalityValue>
-    <targetCardinalityValue multiplicity="true">
-      <query>
-        <steps index="1">
-          <feature href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//Classifier/feature"/>
-        </steps>
-      </query>
-      <when kind="SWITCH" switch="cardinalities"/>
-    </targetCardinalityValue>
     <sourceDecorationValue>
       <query>
         <steps index="0">
@@ -1578,7 +1481,7 @@
       <when kind="SWITCH" switch="aggregationDecorations"/>
     </targetDecorationValue>
   </edges>
-  <edges name="AssociationEndDepth3" kind="ASSOCIATION" targetDecoration="OPEN_ARROW">
+  <edges name="AssociationEndDepth3" kind="ASSOCIATION" targetDecoration="OPEN_ARROW" color="#5b7fa6">
     <when kind="SWITCH" switch="associationNodes"/>
     <fromPath href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//Namespace/ownedElement"/>
     <fromPath href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//Namespace/ownedElement"/>
@@ -1587,7 +1490,7 @@
     <sourceClass href="http://www.omg.org/spec/CWM/1.1/objectmodel/relationships#//AssociationEnd"/>
     <targetPath href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//StructuralFeature/type"/>
   </edges>
-  <edges name="DependencyDepth3" kind="DEPENDENCY" lineStyle="DASHED" targetDecoration="OPEN_ARROW">
+  <edges name="DependencyDepth3" kind="DEPENDENCY" lineStyle="DASHED" targetDecoration="OPEN_ARROW" color="#8b6ca8">
     <when kind="SWITCH" switch="dependencies"/>
     <fromPath href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//Namespace/ownedElement"/>
     <fromPath href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//Namespace/ownedElement"/>

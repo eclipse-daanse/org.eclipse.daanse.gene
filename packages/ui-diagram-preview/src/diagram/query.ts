@@ -21,6 +21,8 @@ export interface DiagramContext {
   focusAncestors?: Set<EObject>
   /** Rows left out (by rowObjId): in a focus diagram the rows of a node's own object no edge starts at */
   hiddenRows?: Set<string>
+  /** The definition's note value: the text an element shows as a note while hovered */
+  note?: EObject | null
 }
 
 function list(v: unknown): EObject[] {
@@ -282,6 +284,8 @@ export function readValue(value: EObject | null | undefined, obj: EObject, ctx: 
     }).filter(Boolean)
     text = texts.join(', ')
   }
+  // Nothing read: the fallback, if any (an attribute without a multiplicity reads 1)
+  if (!text) text = attrOf(value, 'fallback')
   if (!text) return ''
   if (boolOf(value, 'upperCase')) text = text.toUpperCase()
   return `${attrOf(value, 'prefix')}${text}${attrOf(value, 'suffix')}`
@@ -312,6 +316,7 @@ export function createContext(model: EObject, root: EObject, presetName?: string
     inverse: new Map(),
     focus: focus ? new Set(focus) : null,
     focusAncestors,
+    note: childOf(model, 'noteValue'),
     scope: () => {
       if (scope) return scope
       const out: EObject[] = []
