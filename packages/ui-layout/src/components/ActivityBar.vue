@@ -24,11 +24,8 @@ const perspectiveService = shallowRef<any>(null)
 // Perspective manager (new registry-based)
 const perspectiveManager = shallowRef<any>(null)
 
-// Local tracking of current perspective (updated via polling)
+// Local tracking of current perspective (follows the manager, see the watch below)
 const currentPerspective = ref<string>('explorer')
-
-// Track if workspace is open
-const hasWorkspace = ref(false)
 
 // Settings dialog
 const showSettings = ref(false)
@@ -63,7 +60,7 @@ onMounted(() => {
  * Eintraege, die hier als Vorgabe standen, blitzten beim Start auf und
  * verschwanden wieder, sobald die wirklichen bekannt waren.
  */
-const allPerspectives = ref<Array<{
+const allPerspectives = computed<Array<{
   id: string
   icon: string
   label: string
@@ -72,7 +69,25 @@ const allPerspectives = ref<Array<{
   isView?: boolean
   /** The editor a view belongs to - shown only while its tab is in front */
   editorId?: string
-}>>([])
+}>>(() => {
+  // The registry keeps its perspectives in a reactive map: registering one re-evaluates this
+  const registered = perspectiveManager.value?.registry.getAll() ?? []
+  return registered.map((p: any) => ({
+    id: p.id,
+    icon: p.icon,
+    label: p.name,
+    tooltip: p.name,
+    requiresWorkspace: p.requiresWorkspace ?? false,
+    isView: p.id.startsWith('view-'),
+    editorId: p.editorId
+  }))
+})
+
+// Track if workspace is open
+const hasWorkspace = computed<boolean>(() => {
+  if (perspectiveManager.value) return !!perspectiveManager.value.state.workspace
+  return !!perspectiveService.value?.useSharedPerspective()?.state?.openWorkspace
+})
 
 /*
  * Which editor is in front. The view filters of the instance editor have no
@@ -130,81 +145,34 @@ const viewPerspectives = computed(() => {
   )
 })
 
-// Poll for perspective service and state
-onMounted(() => {
-  setInterval(() => {
-    // Check for new perspective manager
-    if (!perspectiveManager.value && tsm) {
-      const pm = tsm.getService('ui.registry.perspectives')
-      if (pm) {
-        perspectiveManager.value = pm
-      }
-    }
+/*
+ * Manager and state are reactive - registry (a reactive map) and state alike.
+ * They used to be polled ten times a second, which cost CPU the whole time,
+ * idle or not; now the bar follows them.
+ */
+tsm?.whenService?.('ui.registry.perspectives', (pm: any) => { perspectiveManager.value = pm })
+tsm?.whenService?.('ui.perspectives', (service: any) => { perspectiveService.value = service })
 
-    // Always refresh perspectives from registry (to pick up dynamically registered ones)
-    if (perspectiveManager.value) {
-      const registeredPerspectives = perspectiveManager.value.registry.getAll()
-      if (registeredPerspectives.length > 0) {
-        // Update if IDs or icons changed
-        const newFingerprint = registeredPerspectives.map((p: any) => `${p.id}:${p.icon}`).sort().join(',')
-        const currentFingerprint = allPerspectives.value.map(p => `${p.id}:${p.icon}`).sort().join(',')
-        if (newFingerprint !== currentFingerprint) {
-          allPerspectives.value = registeredPerspectives
-            .sort((a: any, b: any) => (a.order ?? 999) - (b.order ?? 999))
-            .map((p: any) => ({
-              id: p.id,
-              icon: p.icon,
-              label: p.name,
-              tooltip: p.name,
-              requiresWorkspace: p.requiresWorkspace ?? false,
-              isView: p.id.startsWith('view-'),
-              editorId: p.editorId
-            }))
-        }
-      }
-    }
-
-    // Check for legacy perspective service
-    if (!perspectiveService.value && tsm) {
-      const service = tsm.getService('ui.perspectives')
-      if (service) {
-        perspectiveService.value = service
-      }
-    }
-
-    // Update workspace state from perspective manager
-    if (perspectiveManager.value) {
-      hasWorkspace.value = !!perspectiveManager.value.state.workspace
-    } else if (perspectiveService.value) {
-      const persp = perspectiveService.value.useSharedPerspective()
-      hasWorkspace.value = !!persp?.state?.openWorkspace
-    }
-
-    /*
-     * Markiert wird nur, was hier auch steht.
-     *
-     * Eine abgeloeste Perspektive — model-editor, metamodeler — ist aus der
-     * Leiste verschwunden, kann aber anderswo noch als aktuelle gesetzt werden.
-     * Wurde sie uebernommen, passte sie zu keinem Knopf, und es war gar nichts
-     * blau. Dann bleibt lieber der letzte, der hier wirklich steht.
-     */
-    const inDerLeiste = (id: string): boolean =>
-      corePerspectives.value.some(p => p.id === id) || viewPerspectives.value.some(p => p.id === id)
-
-    if (perspectiveManager.value) {
-      const currentId = perspectiveManager.value.state.currentPerspectiveId
-      if (currentId && currentId !== currentPerspective.value && inDerLeiste(currentId)) {
-        currentPerspective.value = currentId
-      }
-    } else if (perspectiveService.value) {
-      const persp = perspectiveService.value.useSharedPerspective()
-      const id = persp?.state?.currentPerspective
-      if (id && id !== currentPerspective.value && inDerLeiste(id)) {
-        currentPerspective.value = id
-      }
-    }
-  }, 100)
+/*
+ * Markiert wird nur, was hier auch steht.
+ *
+ * Eine abgeloeste Perspektive — model-editor, metamodeler — ist aus der
+ * Leiste verschwunden, kann aber anderswo noch als aktuelle gesetzt werden.
+ * Wurde sie uebernommen, passte sie zu keinem Knopf, und es war gar nichts
+ * blau. Dann bleibt lieber der letzte, der hier wirklich steht.
+ */
+const managerPerspectiveId = computed<string | null>(() => {
+  if (perspectiveManager.value) return perspectiveManager.value.state.currentPerspectiveId ?? null
+  return perspectiveService.value?.useSharedPerspective()?.state?.currentPerspective ?? null
 })
+
+watch([managerPerspectiveId, corePerspectives, viewPerspectives], ([id]) => {
+  const inDerLeiste = (pid: string): boolean =>
+    corePerspectives.value.some(p => p.id === pid) || viewPerspectives.value.some(p => p.id === pid)
+  if (id && id !== currentPerspective.value && inDerLeiste(id)) {
+    currentPerspective.value = id
+  }
+}, { immediate: true })
 
 const emit = defineEmits<{
   'settings': []
