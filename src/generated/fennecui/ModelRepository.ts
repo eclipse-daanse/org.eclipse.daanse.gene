@@ -5,10 +5,10 @@
  * @generated
  */
 
-import type { EObject } from '@emfts/core';
-import type { ResolutionStrategy } from './ResolutionStrategy';
-import type { FilePattern } from './FilePattern';
-import type { LoadProfile } from './LoadProfile';
+import type { EObject, EList, BasicEObject, EClass, EStructuralFeature } from '@emfts/core';
+import type { ResolutionStrategy } from './ResolutionStrategy.js';
+import type { FilePattern } from './FilePattern.js';
+import type { LoadProfile } from './LoadProfile.js';
 
 /**
  * ModelRepository
@@ -21,7 +21,7 @@ export interface ModelRepository extends EObject {
   resolution?: ResolutionStrategy;
   recursive?: boolean;
   enabled?: boolean;
-  patterns: FilePattern[];
+  patterns: EList<FilePattern>;
   loadProfile?: LoadProfile;
 
 }

@@ -6,11 +6,11 @@
  */
 
 import type { EClass, EStructuralFeature } from '@emfts/core';
-import type { AbstractAction } from './AbstractAction';
-import { ExecutionEnvironment } from './ExecutionEnvironment';
-import { AbstractActionImpl } from './AbstractActionImpl';
-import type { InternalAction } from './InternalAction';
-import { FennecuiPackage } from './FennecuiPackage';
+import type { AbstractAction } from './AbstractAction.js';
+import { ExecutionEnvironment } from './ExecutionEnvironment.js';
+import { AbstractActionImpl } from './AbstractActionImpl.js';
+import type { InternalAction } from './InternalAction.js';
+import { FennecuiPackage } from './FennecuiPackage.js';
 
 /**
  * Implementation of InternalAction

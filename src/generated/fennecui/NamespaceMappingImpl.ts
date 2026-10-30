@@ -7,8 +7,8 @@
 
 import { BasicEObject } from '@emfts/core';
 import type { EClass, EStructuralFeature } from '@emfts/core';
-import type { NamespaceMapping } from './NamespaceMapping';
-import { FennecuiPackage } from './FennecuiPackage';
+import type { NamespaceMapping } from './NamespaceMapping.js';
+import { FennecuiPackage } from './FennecuiPackage.js';
 
 /**
  * Implementation of NamespaceMapping

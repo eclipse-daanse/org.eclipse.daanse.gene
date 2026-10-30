@@ -5,9 +5,9 @@
  * @generated
  */
 
-import type { EObject } from '@emfts/core';
-import type { AbstractAction } from './AbstractAction';
-import type { ExecutionEnvironment } from './ExecutionEnvironment';
+import type { EObject, BasicEObject, EClass, EStructuralFeature } from '@emfts/core';
+import type { AbstractAction } from './AbstractAction.js';
+import type { ExecutionEnvironment } from './ExecutionEnvironment.js';
 
 /**
  * InternalAction

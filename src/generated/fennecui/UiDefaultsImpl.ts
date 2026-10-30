@@ -7,10 +7,10 @@
 
 import { BasicEObject } from '@emfts/core';
 import type { EClass, EStructuralFeature } from '@emfts/core';
-import type { Utf8Icon } from './Utf8Icon';
-import { LabelMode } from './LabelMode';
-import type { UiDefaults } from './UiDefaults';
-import { FennecuiPackage } from './FennecuiPackage';
+import type { Utf8Icon } from './Utf8Icon.js';
+import { LabelMode } from './LabelMode.js';
+import type { UiDefaults } from './UiDefaults.js';
+import { FennecuiPackage } from './FennecuiPackage.js';
 
 /**
  * Implementation of UiDefaults

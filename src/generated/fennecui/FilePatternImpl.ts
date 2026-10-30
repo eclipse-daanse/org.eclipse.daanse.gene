@@ -7,9 +7,9 @@
 
 import { BasicEObject } from '@emfts/core';
 import type { EClass, EStructuralFeature } from '@emfts/core';
-import { PatternKind } from './PatternKind';
-import type { FilePattern } from './FilePattern';
-import { FennecuiPackage } from './FennecuiPackage';
+import { PatternKind } from './PatternKind.js';
+import type { FilePattern } from './FilePattern.js';
+import { FennecuiPackage } from './FennecuiPackage.js';
 
 /**
  * Implementation of FilePattern

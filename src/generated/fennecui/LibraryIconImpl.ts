@@ -6,11 +6,11 @@
  */
 
 import type { EClass, EStructuralFeature } from '@emfts/core';
-import type { IconSpec } from './IconSpec';
-import type { IconLibrary } from './IconLibrary';
-import { IconSpecImpl } from './IconSpecImpl';
-import type { LibraryIcon } from './LibraryIcon';
-import { FennecuiPackage } from './FennecuiPackage';
+import type { IconSpec } from './IconSpec.js';
+import { IconLibrary } from './IconLibrary.js';
+import { IconSpecImpl } from './IconSpecImpl.js';
+import type { LibraryIcon } from './LibraryIcon.js';
+import { FennecuiPackage } from './FennecuiPackage.js';
 
 /**
  * Implementation of LibraryIcon
@@ -23,7 +23,7 @@ export class LibraryIconImpl extends IconSpecImpl implements LibraryIcon {
   static readonly VARIANT: number = 2;
 
   // Private fields
-  private _library?: IconLibrary;
+  private _library: IconLibrary = IconLibrary.MATERIAL_SYMBOLS;
   private _name?: string;
   private _variant?: string;
 
@@ -156,7 +156,7 @@ export class LibraryIconImpl extends IconSpecImpl implements LibraryIcon {
     const featureID = this.eClass().getFeatureID(feature);
     switch (featureID) {
       case LibraryIconImpl.LIBRARY:
-        return this._library !== undefined;
+        return this._library !== IconLibrary.MATERIAL_SYMBOLS;
       case LibraryIconImpl.NAME:
         return this._name !== undefined;
       case LibraryIconImpl.VARIANT:
@@ -173,7 +173,7 @@ export class LibraryIconImpl extends IconSpecImpl implements LibraryIcon {
     const featureID = this.eClass().getFeatureID(feature);
     switch (featureID) {
       case LibraryIconImpl.LIBRARY:
-        this._library = undefined;
+        this._library = IconLibrary.MATERIAL_SYMBOLS;
         return;
       case LibraryIconImpl.NAME:
         this._name = undefined;

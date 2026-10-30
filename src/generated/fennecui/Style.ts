@@ -5,9 +5,9 @@
  * @generated
  */
 
-import type { EObject } from '@emfts/core';
-import type { FontWeight } from './FontWeight';
-import type { IconSpec } from './IconSpec';
+import type { EObject, BasicEObject, EClass, EStructuralFeature } from '@emfts/core';
+import type { FontWeight } from './FontWeight.js';
+import type { IconSpec } from './IconSpec.js';
 
 /**
  * Style

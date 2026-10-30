@@ -6,11 +6,12 @@
  */
 
 import { BasicEObject } from '@emfts/core';
-import type { EClass, EStructuralFeature } from '@emfts/core';
-import type { FilePattern } from './FilePattern';
-import type { LoadProfile } from './LoadProfile';
-import type { ImportRule } from './ImportRule';
-import { FennecuiPackage } from './FennecuiPackage';
+import { createContainmentEList } from '@emfts/core';
+import type { EClass, EStructuralFeature, EList, EReference } from '@emfts/core';
+import type { FilePattern } from './FilePattern.js';
+import type { LoadProfile } from './LoadProfile.js';
+import type { ImportRule } from './ImportRule.js';
+import { FennecuiPackage } from './FennecuiPackage.js';
 
 /**
  * Implementation of ImportRule
@@ -34,7 +35,7 @@ export class ImportRuleImpl extends BasicEObject implements ImportRule {
   private _recursive: boolean = true;
   private _order: number = 0;
   private _enabled: boolean = true;
-  private _patterns: FilePattern[] = [];
+  private _patterns!: EList<FilePattern>;
   private _loadProfile?: LoadProfile;
 
   /**
@@ -189,28 +190,11 @@ export class ImportRuleImpl extends BasicEObject implements ImportRule {
     }
   }
 
-  get patterns(): FilePattern[] {
-    return this._patterns;
-  }
-
-  set patterns(value: FilePattern[]) {
-    const oldValue = this._patterns;
-    this._patterns = value;
-    if (this.eDeliver()) {
-      this.eNotify({
-        getNotifier: () => this,
-        getEventType: () => 1, // SET
-        getFeature: () => this.eClass().getEStructuralFeature(ImportRuleImpl.PATTERNS),
-        getOldValue: () => oldValue,
-        getNewValue: () => value,
-        getPosition: () => -1,
-        wasSet: () => true,
-        isTouch: () => false,
-        isReset: () => false,
-        getFeatureID: () => ImportRuleImpl.PATTERNS,
-        merge: () => false
-      });
+  get patterns(): EList<FilePattern> {
+    if (!this._patterns) {
+      this._patterns = createContainmentEList<any>(this, this.eClass().getEStructuralFeature('patterns') as EReference);
     }
+    return this._patterns;
   }
 
   get loadProfile(): LoadProfile {
@@ -297,7 +281,8 @@ export class ImportRuleImpl extends BasicEObject implements ImportRule {
         super.eSet(feature, newValue);
         break;
       case ImportRuleImpl.PATTERNS:
-        this.patterns = newValue as FilePattern[];
+        this.patterns.clear();
+        this.patterns.addAll(newValue as any[]);
         super.eSet(feature, newValue);
         break;
       case ImportRuleImpl.LOAD_PROFILE:
@@ -328,7 +313,7 @@ export class ImportRuleImpl extends BasicEObject implements ImportRule {
       case ImportRuleImpl.ENABLED:
         return this._enabled !== true;
       case ImportRuleImpl.PATTERNS:
-        return this._patterns !== undefined && this._patterns.length > 0;
+        return this._patterns !== undefined && !this._patterns.isEmpty();
       case ImportRuleImpl.LOAD_PROFILE:
         return this._loadProfile !== undefined;
       default:
@@ -361,7 +346,7 @@ export class ImportRuleImpl extends BasicEObject implements ImportRule {
         this._enabled = true;
         return;
       case ImportRuleImpl.PATTERNS:
-        this._patterns = [];
+        if (this._patterns) this._patterns.clear();
         return;
       case ImportRuleImpl.LOAD_PROFILE:
         this._loadProfile = undefined;

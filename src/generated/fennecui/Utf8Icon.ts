@@ -5,8 +5,8 @@
  * @generated
  */
 
-import type { EObject } from '@emfts/core';
-import type { IconSpec } from './IconSpec';
+import type { EObject, BasicEObject, EClass, EStructuralFeature } from '@emfts/core';
+import type { IconSpec } from './IconSpec.js';
 
 /**
  * Utf8Icon

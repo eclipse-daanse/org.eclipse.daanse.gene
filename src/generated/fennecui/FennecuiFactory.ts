@@ -7,119 +7,128 @@
 
 import { BasicEFactory } from '@emfts/core';
 import type { EClass, EObject } from '@emfts/core';
-import { FennecuiPackage } from './FennecuiPackage';
-import type { EditorConfig } from './EditorConfig';
-import { EditorConfigImpl } from './EditorConfigImpl';
-import type { ModelSource } from './ModelSource';
-import { ModelSourceImpl } from './ModelSourceImpl';
-import type { InstanceSource } from './InstanceSource';
-import { InstanceSourceImpl } from './InstanceSourceImpl';
-import type { ModelRepository } from './ModelRepository';
-import { ModelRepositoryImpl } from './ModelRepositoryImpl';
-import type { ImportRule } from './ImportRule';
-import { ImportRuleImpl } from './ImportRuleImpl';
-import type { FilePattern } from './FilePattern';
-import { FilePatternImpl } from './FilePatternImpl';
-import type { LoadProfile } from './LoadProfile';
-import { LoadProfileImpl } from './LoadProfileImpl';
-import type { KeyValue } from './KeyValue';
-import { KeyValueImpl } from './KeyValueImpl';
-import type { EditorBinding } from './EditorBinding';
-import { EditorBindingImpl } from './EditorBindingImpl';
-import type { IconMapping } from './IconMapping';
-import { IconMappingImpl } from './IconMappingImpl';
-import type { Utf8Icon } from './Utf8Icon';
-import { Utf8IconImpl } from './Utf8IconImpl';
-import type { LibraryIcon } from './LibraryIcon';
-import { LibraryIconImpl } from './LibraryIconImpl';
-import type { LabelRule } from './LabelRule';
-import { LabelRuleImpl } from './LabelRuleImpl';
-import type { LabelTemplate } from './LabelTemplate';
-import { LabelTemplateImpl } from './LabelTemplateImpl';
-import type { AttributeBinding } from './AttributeBinding';
-import { AttributeBindingImpl } from './AttributeBindingImpl';
-import type { HighlightRule } from './HighlightRule';
-import { HighlightRuleImpl } from './HighlightRuleImpl';
-import type { Style } from './Style';
-import { StyleImpl } from './StyleImpl';
-import type { DecoratorRule } from './DecoratorRule';
-import { DecoratorRuleImpl } from './DecoratorRuleImpl';
-import type { SortRule } from './SortRule';
-import { SortRuleImpl } from './SortRuleImpl';
-import type { SortKey } from './SortKey';
-import { SortKeyImpl } from './SortKeyImpl';
-import type { FeatureRule } from './FeatureRule';
-import { FeatureRuleImpl } from './FeatureRuleImpl';
-import type { QuickAction } from './QuickAction';
-import { QuickActionImpl } from './QuickActionImpl';
-import type { InternalAction } from './InternalAction';
-import { InternalActionImpl } from './InternalActionImpl';
-import type { RemoteAction } from './RemoteAction';
-import { RemoteActionImpl } from './RemoteActionImpl';
-import type { ActionParameter } from './ActionParameter';
-import { ActionParameterImpl } from './ActionParameterImpl';
-import type { InputSpecification } from './InputSpecification';
-import { InputSpecificationImpl } from './InputSpecificationImpl';
-import type { OclFilter } from './OclFilter';
-import { OclFilterImpl } from './OclFilterImpl';
-import type { AuthConfiguration } from './AuthConfiguration';
-import { AuthConfigurationImpl } from './AuthConfigurationImpl';
-import type { RetryConfiguration } from './RetryConfiguration';
-import { RetryConfigurationImpl } from './RetryConfigurationImpl';
-import type { AsyncConfiguration } from './AsyncConfiguration';
-import { AsyncConfigurationImpl } from './AsyncConfigurationImpl';
-import type { ResponseMapping } from './ResponseMapping';
-import { ResponseMappingImpl } from './ResponseMappingImpl';
-import type { ArtifactMapping } from './ArtifactMapping';
-import { ArtifactMappingImpl } from './ArtifactMappingImpl';
-import type { EventActionMapping } from './EventActionMapping';
-import { EventActionMappingImpl } from './EventActionMappingImpl';
-import type { ParameterOverride } from './ParameterOverride';
-import { ParameterOverrideImpl } from './ParameterOverrideImpl';
-import type { LifecycleEvent } from './LifecycleEvent';
-import { LifecycleEventImpl } from './LifecycleEventImpl';
-import type { DomainEvent } from './DomainEvent';
-import { DomainEventImpl } from './DomainEventImpl';
-import type { CustomEvent } from './CustomEvent';
-import { CustomEventImpl } from './CustomEventImpl';
-import type { ReferenceSelectionRule } from './ReferenceSelectionRule';
-import { ReferenceSelectionRuleImpl } from './ReferenceSelectionRuleImpl';
-import type { CandidateFilter } from './CandidateFilter';
-import { CandidateFilterImpl } from './CandidateFilterImpl';
-import type { CandidatePresentation } from './CandidatePresentation';
-import { CandidatePresentationImpl } from './CandidatePresentationImpl';
-import type { StorageLocationRule } from './StorageLocationRule';
-import { StorageLocationRuleImpl } from './StorageLocationRuleImpl';
-import type { NamespaceMapping } from './NamespaceMapping';
-import { NamespaceMappingImpl } from './NamespaceMappingImpl';
-import type { LayoutConfig } from './LayoutConfig';
-import { LayoutConfigImpl } from './LayoutConfigImpl';
-import type { OpenEditor } from './OpenEditor';
-import { OpenEditorImpl } from './OpenEditorImpl';
-import type { PanelPosition } from './PanelPosition';
-import { PanelPositionImpl } from './PanelPositionImpl';
-import type { UiDefaults } from './UiDefaults';
-import { UiDefaultsImpl } from './UiDefaultsImpl';
-import type { TreeView } from './TreeView';
-import { TreeViewImpl } from './TreeViewImpl';
-import type { TreeFilter } from './TreeFilter';
-import { TreeFilterImpl } from './TreeFilterImpl';
-import type { PackageResolverChain } from './PackageResolverChain';
-import { PackageResolverChainImpl } from './PackageResolverChainImpl';
-import type { PackageResolver } from './PackageResolver';
-import { PackageResolverImpl } from './PackageResolverImpl';
-import type { AtlasConnection } from './AtlasConnection';
-import { AtlasConnectionImpl } from './AtlasConnectionImpl';
-import type { CustomIconDefinition } from './CustomIconDefinition';
-import { CustomIconDefinitionImpl } from './CustomIconDefinitionImpl';
+import { FennecuiPackage } from './FennecuiPackage.js';
+import type { EditorConfig } from './EditorConfig.js';
+import { EditorConfigImpl } from './EditorConfigImpl.js';
+import type { FieldRule } from './FieldRule.js';
+import { FieldRuleImpl } from './FieldRuleImpl.js';
+import type { ModelSource } from './ModelSource.js';
+import { ModelSourceImpl } from './ModelSourceImpl.js';
+import type { InstanceSource } from './InstanceSource.js';
+import { InstanceSourceImpl } from './InstanceSourceImpl.js';
+import type { ModelRepository } from './ModelRepository.js';
+import { ModelRepositoryImpl } from './ModelRepositoryImpl.js';
+import type { ImportRule } from './ImportRule.js';
+import { ImportRuleImpl } from './ImportRuleImpl.js';
+import type { FilePattern } from './FilePattern.js';
+import { FilePatternImpl } from './FilePatternImpl.js';
+import type { LoadProfile } from './LoadProfile.js';
+import { LoadProfileImpl } from './LoadProfileImpl.js';
+import type { KeyValue } from './KeyValue.js';
+import { KeyValueImpl } from './KeyValueImpl.js';
+import type { EditorBinding } from './EditorBinding.js';
+import { EditorBindingImpl } from './EditorBindingImpl.js';
+import type { IconMapping } from './IconMapping.js';
+import { IconMappingImpl } from './IconMappingImpl.js';
+import type { Utf8Icon } from './Utf8Icon.js';
+import { Utf8IconImpl } from './Utf8IconImpl.js';
+import type { LibraryIcon } from './LibraryIcon.js';
+import { LibraryIconImpl } from './LibraryIconImpl.js';
+import type { LabelRule } from './LabelRule.js';
+import { LabelRuleImpl } from './LabelRuleImpl.js';
+import type { LabelTemplate } from './LabelTemplate.js';
+import { LabelTemplateImpl } from './LabelTemplateImpl.js';
+import type { AttributeBinding } from './AttributeBinding.js';
+import { AttributeBindingImpl } from './AttributeBindingImpl.js';
+import type { HighlightRule } from './HighlightRule.js';
+import { HighlightRuleImpl } from './HighlightRuleImpl.js';
+import type { Style } from './Style.js';
+import { StyleImpl } from './StyleImpl.js';
+import type { DecoratorRule } from './DecoratorRule.js';
+import { DecoratorRuleImpl } from './DecoratorRuleImpl.js';
+import type { SortRule } from './SortRule.js';
+import { SortRuleImpl } from './SortRuleImpl.js';
+import type { SortKey } from './SortKey.js';
+import { SortKeyImpl } from './SortKeyImpl.js';
+import type { FeatureRule } from './FeatureRule.js';
+import { FeatureRuleImpl } from './FeatureRuleImpl.js';
+import type { QuickAction } from './QuickAction.js';
+import { QuickActionImpl } from './QuickActionImpl.js';
+import type { InternalAction } from './InternalAction.js';
+import { InternalActionImpl } from './InternalActionImpl.js';
+import type { RemoteAction } from './RemoteAction.js';
+import { RemoteActionImpl } from './RemoteActionImpl.js';
+import type { ActionParameter } from './ActionParameter.js';
+import { ActionParameterImpl } from './ActionParameterImpl.js';
+import type { InputSpecification } from './InputSpecification.js';
+import { InputSpecificationImpl } from './InputSpecificationImpl.js';
+import type { OclFilter } from './OclFilter.js';
+import { OclFilterImpl } from './OclFilterImpl.js';
+import type { AuthConfiguration } from './AuthConfiguration.js';
+import { AuthConfigurationImpl } from './AuthConfigurationImpl.js';
+import type { RetryConfiguration } from './RetryConfiguration.js';
+import { RetryConfigurationImpl } from './RetryConfigurationImpl.js';
+import type { AsyncConfiguration } from './AsyncConfiguration.js';
+import { AsyncConfigurationImpl } from './AsyncConfigurationImpl.js';
+import type { ResponseMapping } from './ResponseMapping.js';
+import { ResponseMappingImpl } from './ResponseMappingImpl.js';
+import type { ArtifactMapping } from './ArtifactMapping.js';
+import { ArtifactMappingImpl } from './ArtifactMappingImpl.js';
+import type { EventActionMapping } from './EventActionMapping.js';
+import { EventActionMappingImpl } from './EventActionMappingImpl.js';
+import type { ParameterOverride } from './ParameterOverride.js';
+import { ParameterOverrideImpl } from './ParameterOverrideImpl.js';
+import type { LifecycleEvent } from './LifecycleEvent.js';
+import { LifecycleEventImpl } from './LifecycleEventImpl.js';
+import type { DomainEvent } from './DomainEvent.js';
+import { DomainEventImpl } from './DomainEventImpl.js';
+import type { CustomEvent } from './CustomEvent.js';
+import { CustomEventImpl } from './CustomEventImpl.js';
+import type { ReferenceSelectionRule } from './ReferenceSelectionRule.js';
+import { ReferenceSelectionRuleImpl } from './ReferenceSelectionRuleImpl.js';
+import type { CandidateFilter } from './CandidateFilter.js';
+import { CandidateFilterImpl } from './CandidateFilterImpl.js';
+import type { CandidatePresentation } from './CandidatePresentation.js';
+import { CandidatePresentationImpl } from './CandidatePresentationImpl.js';
+import type { StorageLocationRule } from './StorageLocationRule.js';
+import { StorageLocationRuleImpl } from './StorageLocationRuleImpl.js';
+import type { NamespaceMapping } from './NamespaceMapping.js';
+import { NamespaceMappingImpl } from './NamespaceMappingImpl.js';
+import type { LayoutConfig } from './LayoutConfig.js';
+import { LayoutConfigImpl } from './LayoutConfigImpl.js';
+import type { OpenEditor } from './OpenEditor.js';
+import { OpenEditorImpl } from './OpenEditorImpl.js';
+import type { PanelPosition } from './PanelPosition.js';
+import { PanelPositionImpl } from './PanelPositionImpl.js';
+import type { UiDefaults } from './UiDefaults.js';
+import { UiDefaultsImpl } from './UiDefaultsImpl.js';
+import type { TreeView } from './TreeView.js';
+import { TreeViewImpl } from './TreeViewImpl.js';
+import type { TreeFilter } from './TreeFilter.js';
+import { TreeFilterImpl } from './TreeFilterImpl.js';
+import type { PackageResolverChain } from './PackageResolverChain.js';
+import { PackageResolverChainImpl } from './PackageResolverChainImpl.js';
+import type { PackageResolver } from './PackageResolver.js';
+import { PackageResolverImpl } from './PackageResolverImpl.js';
+import type { AtlasConnection } from './AtlasConnection.js';
+import { AtlasConnectionImpl } from './AtlasConnectionImpl.js';
+import type { CustomIconDefinition } from './CustomIconDefinition.js';
+import { CustomIconDefinitionImpl } from './CustomIconDefinitionImpl.js';
 
 /**
  * Factory for creating Fennecui model objects
  * @generated
  */
 export class FennecuiFactory extends BasicEFactory {
-  // Singleton instance
-  static readonly eINSTANCE = new FennecuiFactory();
+  // Lazy singleton instance
+  private static _instance: FennecuiFactory;
+
+  static get eINSTANCE(): FennecuiFactory {
+    if (!this._instance) {
+      this._instance = new FennecuiFactory();
+    }
+    return this._instance;
+  }
 
   private constructor() {
     super();
@@ -131,6 +140,13 @@ export class FennecuiFactory extends BasicEFactory {
    */
   createEditorConfig(): EditorConfig {
     return new EditorConfigImpl();
+  }
+
+  /**
+   * Create a new FieldRule instance
+   */
+  createFieldRule(): FieldRule {
+    return new FieldRuleImpl();
   }
 
   /**
@@ -497,6 +513,8 @@ export class FennecuiFactory extends BasicEFactory {
     switch (eClass.getName()) {
       case 'EditorConfig':
         return this.createEditorConfig();
+      case 'FieldRule':
+        return this.createFieldRule();
       case 'ModelSource':
         return this.createModelSource();
       case 'InstanceSource':

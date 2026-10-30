@@ -5,9 +5,9 @@
  * @generated
  */
 
-import type { EObject } from '@emfts/core';
-import type { FilePattern } from './FilePattern';
-import type { LoadProfile } from './LoadProfile';
+import type { EObject, EList, BasicEObject, EClass, EStructuralFeature } from '@emfts/core';
+import type { FilePattern } from './FilePattern.js';
+import type { LoadProfile } from './LoadProfile.js';
 
 /**
  * ImportRule
@@ -20,7 +20,7 @@ export interface ImportRule extends EObject {
   recursive?: boolean;
   order?: number;
   enabled?: boolean;
-  patterns: FilePattern[];
+  patterns: EList<FilePattern>;
   loadProfile?: LoadProfile;
 
 }

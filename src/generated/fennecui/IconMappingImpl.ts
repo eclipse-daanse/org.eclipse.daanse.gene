@@ -7,10 +7,10 @@
 
 import { BasicEObject } from '@emfts/core';
 import type { EClass, EStructuralFeature } from '@emfts/core';
-import type { IconSpec } from './IconSpec';
-import { MappingScope } from './MappingScope';
-import type { IconMapping } from './IconMapping';
-import { FennecuiPackage } from './FennecuiPackage';
+import type { IconSpec } from './IconSpec.js';
+import { MappingScope } from './MappingScope.js';
+import type { IconMapping } from './IconMapping.js';
+import { FennecuiPackage } from './FennecuiPackage.js';
 
 /**
  * Implementation of IconMapping

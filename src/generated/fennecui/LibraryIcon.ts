@@ -5,9 +5,9 @@
  * @generated
  */
 
-import type { EObject } from '@emfts/core';
-import type { IconSpec } from './IconSpec';
-import type { IconLibrary } from './IconLibrary';
+import type { EObject, BasicEObject, EClass, EStructuralFeature } from '@emfts/core';
+import type { IconSpec } from './IconSpec.js';
+import type { IconLibrary } from './IconLibrary.js';
 
 /**
  * LibraryIcon

@@ -5,8 +5,36 @@
  * @generated
  */
 
-import { BasicEPackage, BasicEClass, BasicEAttribute, BasicEReference } from '@emfts/core';
-import type { EClass, EAttribute, EReference, EEnum } from '@emfts/core';
+import { BasicEPackage, BasicEClass, BasicEAttribute, BasicEReference, EPackageRegistry, getEcorePackage, BasicEEnum, BasicEEnumLiteral, BasicEAnnotation } from '@emfts/core';
+import type { EClass, EAttribute, EReference, EEnum, EDataType } from '@emfts/core';
+import { FennecuiFactory } from './FennecuiFactory.js';
+import { PatternKind } from './PatternKind.js';
+import { IconLibrary } from './IconLibrary.js';
+import { LabelMode } from './LabelMode.js';
+import { MappingScope } from './MappingScope.js';
+import { FilterType } from './FilterType.js';
+import { FontWeight } from './FontWeight.js';
+import { SortDirection } from './SortDirection.js';
+import { Visibility } from './Visibility.js';
+import { ActionScope } from './ActionScope.js';
+import { ActionType } from './ActionType.js';
+import { HttpMethod } from './HttpMethod.js';
+import { SerializationType } from './SerializationType.js';
+import { AuthType } from './AuthType.js';
+import { ExecutionMode } from './ExecutionMode.js';
+import { ParameterType } from './ParameterType.js';
+import { ReturnType } from './ReturnType.js';
+import { FileHandling } from './FileHandling.js';
+import { XmiImportMode } from './XmiImportMode.js';
+import { ExecutionEnvironment } from './ExecutionEnvironment.js';
+import { LifecycleEventType } from './LifecycleEventType.js';
+import { DomainChangeType } from './DomainChangeType.js';
+import { ExecuteMode } from './ExecuteMode.js';
+import { ModelSourceKind } from './ModelSourceKind.js';
+import { ResolutionStrategy } from './ResolutionStrategy.js';
+import { SelectionMode } from './SelectionMode.js';
+import { PanelLocation } from './PanelLocation.js';
+import { PackageResolverKind } from './PackageResolverKind.js';
 
 /**
  * Fennecui Package
@@ -63,6 +91,18 @@ export class FennecuiPackage extends BasicEPackage {
     EDITOR_CONFIG__PACKAGE_RESOLVER_CHAIN: null as unknown as EAttribute | EReference,
     EDITOR_CONFIG__ATLAS_CONNECTIONS: null as unknown as EAttribute | EReference,
     EDITOR_CONFIG__CUSTOM_ICON_LIBRARIES: null as unknown as EAttribute | EReference,
+    EDITOR_CONFIG__FIELD_RULES: null as unknown as EAttribute | EReference,
+    FIELD_RULE: null as unknown as EClass,
+    FIELD_RULE__CLASS_NS_URI: null as unknown as EAttribute | EReference,
+    FIELD_RULE__CLASS_NAME: null as unknown as EAttribute | EReference,
+    FIELD_RULE__ATTRIBUTE_NAME: null as unknown as EAttribute | EReference,
+    FIELD_RULE__INCLUDE_SUBCLASSES: null as unknown as EAttribute | EReference,
+    FIELD_RULE__SUGGESTIONS: null as unknown as EAttribute | EReference,
+    FIELD_RULE__UI_DEFAULT: null as unknown as EAttribute | EReference,
+    FIELD_RULE__BACKEND_DEFAULT: null as unknown as EAttribute | EReference,
+    FIELD_RULE__HIDDEN: null as unknown as EAttribute | EReference,
+    FIELD_RULE__HEAD: null as unknown as EAttribute | EReference,
+    FIELD_RULE__INSTANCE_SOURCE: null as unknown as EAttribute | EReference,
     MODEL_SOURCE: null as unknown as EClass,
     MODEL_SOURCE__ID: null as unknown as EAttribute | EReference,
     MODEL_SOURCE__NAME: null as unknown as EAttribute | EReference,
@@ -398,6 +438,33 @@ export class FennecuiPackage extends BasicEPackage {
     CUSTOM_ICON_DEFINITION__CATEGORY: null as unknown as EAttribute | EReference,
     CUSTOM_ICON_DEFINITION__DATA_URL: null as unknown as EAttribute | EReference,
     CUSTOM_ICON_DEFINITION__KEYWORDS: null as unknown as EAttribute | EReference,
+    PATTERN_KIND: null as unknown as EEnum,
+    ICON_LIBRARY: null as unknown as EEnum,
+    LABEL_MODE: null as unknown as EEnum,
+    MAPPING_SCOPE: null as unknown as EEnum,
+    FILTER_TYPE: null as unknown as EEnum,
+    FONT_WEIGHT: null as unknown as EEnum,
+    SORT_DIRECTION: null as unknown as EEnum,
+    VISIBILITY: null as unknown as EEnum,
+    ACTION_SCOPE: null as unknown as EEnum,
+    ACTION_TYPE: null as unknown as EEnum,
+    HTTP_METHOD: null as unknown as EEnum,
+    SERIALIZATION_TYPE: null as unknown as EEnum,
+    AUTH_TYPE: null as unknown as EEnum,
+    EXECUTION_MODE: null as unknown as EEnum,
+    PARAMETER_TYPE: null as unknown as EEnum,
+    RETURN_TYPE: null as unknown as EEnum,
+    FILE_HANDLING: null as unknown as EEnum,
+    XMI_IMPORT_MODE: null as unknown as EEnum,
+    EXECUTION_ENVIRONMENT: null as unknown as EEnum,
+    LIFECYCLE_EVENT_TYPE: null as unknown as EEnum,
+    DOMAIN_CHANGE_TYPE: null as unknown as EEnum,
+    EXECUTE_MODE: null as unknown as EEnum,
+    MODEL_SOURCE_KIND: null as unknown as EEnum,
+    RESOLUTION_STRATEGY: null as unknown as EEnum,
+    SELECTION_MODE: null as unknown as EEnum,
+    PANEL_LOCATION: null as unknown as EEnum,
+    PACKAGE_RESOLVER_KIND: null as unknown as EEnum,
   };
 
   private constructor() {
@@ -411,6 +478,13 @@ export class FennecuiPackage extends BasicEPackage {
    * Initialize package contents
    */
   private init(): void {
+    // Register this package under its nsURI so other generated packages can
+    // resolve their cross-package references from the registry (#36).
+    // eINSTANCE is already assigned at this point
+    EPackageRegistry.INSTANCE.set(FennecuiPackage.eNS_URI, this);
+    // Wire the generated factory so loaded/created instances are typed Impls.
+    this.setEFactoryInstance(FennecuiFactory.eINSTANCE);
+
     // Create EditorConfig class
     const editorConfigClass = new BasicEClass();
     editorConfigClass.setName('EditorConfig');
@@ -457,6 +531,7 @@ export class FennecuiPackage extends BasicEPackage {
     editorConfig_enabled.setName('enabled');
     editorConfig_enabled.setLowerBound(0);
     editorConfig_enabled.setUpperBound(1);
+    editorConfig_enabled.setDefaultValueLiteral("true");
     editorConfigClass.getEStructuralFeatures().push(editorConfig_enabled);
     FennecuiPackage.Literals.EDITOR_CONFIG__ENABLED = editorConfig_enabled;
 
@@ -684,6 +759,105 @@ export class FennecuiPackage extends BasicEPackage {
     editorConfigClass.getEStructuralFeatures().push(editorConfig_customIconLibraries);
     FennecuiPackage.Literals.EDITOR_CONFIG__CUSTOM_ICON_LIBRARIES = editorConfig_customIconLibraries;
 
+    // Create fieldRules feature
+    const editorConfig_fieldRules = new BasicEReference();
+    editorConfig_fieldRules.setContainment(true);
+    editorConfig_fieldRules.setName('fieldRules');
+    editorConfig_fieldRules.setLowerBound(0);
+    editorConfig_fieldRules.setUpperBound(-1);
+    editorConfigClass.getEStructuralFeatures().push(editorConfig_fieldRules);
+    FennecuiPackage.Literals.EDITOR_CONFIG__FIELD_RULES = editorConfig_fieldRules;
+
+    // Create FieldRule class
+    const fieldRuleClass = new BasicEClass();
+    fieldRuleClass.setName('FieldRule');
+    fieldRuleClass.setAbstract(false);
+    fieldRuleClass.setInterface(false);
+    this.getEClassifiers().push(fieldRuleClass);
+    fieldRuleClass.setEPackage(this);
+    FennecuiPackage.Literals.FIELD_RULE = fieldRuleClass;
+
+    // Create classNsUri feature
+    const fieldRule_classNsUri = new BasicEAttribute();
+    fieldRule_classNsUri.setName('classNsUri');
+    fieldRule_classNsUri.setLowerBound(0);
+    fieldRule_classNsUri.setUpperBound(1);
+    fieldRuleClass.getEStructuralFeatures().push(fieldRule_classNsUri);
+    FennecuiPackage.Literals.FIELD_RULE__CLASS_NS_URI = fieldRule_classNsUri;
+
+    // Create className feature
+    const fieldRule_className = new BasicEAttribute();
+    fieldRule_className.setName('className');
+    fieldRule_className.setLowerBound(0);
+    fieldRule_className.setUpperBound(1);
+    fieldRuleClass.getEStructuralFeatures().push(fieldRule_className);
+    FennecuiPackage.Literals.FIELD_RULE__CLASS_NAME = fieldRule_className;
+
+    // Create attributeName feature
+    const fieldRule_attributeName = new BasicEAttribute();
+    fieldRule_attributeName.setName('attributeName');
+    fieldRule_attributeName.setLowerBound(0);
+    fieldRule_attributeName.setUpperBound(1);
+    fieldRuleClass.getEStructuralFeatures().push(fieldRule_attributeName);
+    FennecuiPackage.Literals.FIELD_RULE__ATTRIBUTE_NAME = fieldRule_attributeName;
+
+    // Create includeSubclasses feature
+    const fieldRule_includeSubclasses = new BasicEAttribute();
+    fieldRule_includeSubclasses.setName('includeSubclasses');
+    fieldRule_includeSubclasses.setLowerBound(0);
+    fieldRule_includeSubclasses.setUpperBound(1);
+    fieldRuleClass.getEStructuralFeatures().push(fieldRule_includeSubclasses);
+    FennecuiPackage.Literals.FIELD_RULE__INCLUDE_SUBCLASSES = fieldRule_includeSubclasses;
+
+    // Create suggestions feature
+    const fieldRule_suggestions = new BasicEAttribute();
+    fieldRule_suggestions.setName('suggestions');
+    fieldRule_suggestions.setLowerBound(0);
+    fieldRule_suggestions.setUpperBound(-1);
+    fieldRuleClass.getEStructuralFeatures().push(fieldRule_suggestions);
+    FennecuiPackage.Literals.FIELD_RULE__SUGGESTIONS = fieldRule_suggestions;
+
+    // Create uiDefault feature
+    const fieldRule_uiDefault = new BasicEAttribute();
+    fieldRule_uiDefault.setName('uiDefault');
+    fieldRule_uiDefault.setLowerBound(0);
+    fieldRule_uiDefault.setUpperBound(1);
+    fieldRuleClass.getEStructuralFeatures().push(fieldRule_uiDefault);
+    FennecuiPackage.Literals.FIELD_RULE__UI_DEFAULT = fieldRule_uiDefault;
+
+    // Create backendDefault feature
+    const fieldRule_backendDefault = new BasicEAttribute();
+    fieldRule_backendDefault.setName('backendDefault');
+    fieldRule_backendDefault.setLowerBound(0);
+    fieldRule_backendDefault.setUpperBound(1);
+    fieldRuleClass.getEStructuralFeatures().push(fieldRule_backendDefault);
+    FennecuiPackage.Literals.FIELD_RULE__BACKEND_DEFAULT = fieldRule_backendDefault;
+
+    // Create hidden feature
+    const fieldRule_hidden = new BasicEAttribute();
+    fieldRule_hidden.setName('hidden');
+    fieldRule_hidden.setLowerBound(0);
+    fieldRule_hidden.setUpperBound(1);
+    fieldRuleClass.getEStructuralFeatures().push(fieldRule_hidden);
+    FennecuiPackage.Literals.FIELD_RULE__HIDDEN = fieldRule_hidden;
+
+    // Create head feature
+    const fieldRule_head = new BasicEAttribute();
+    fieldRule_head.setName('head');
+    fieldRule_head.setLowerBound(0);
+    fieldRule_head.setUpperBound(1);
+    fieldRuleClass.getEStructuralFeatures().push(fieldRule_head);
+    FennecuiPackage.Literals.FIELD_RULE__HEAD = fieldRule_head;
+
+    // Create instanceSource feature
+    const fieldRule_instanceSource = new BasicEReference();
+    fieldRule_instanceSource.setContainment(false);
+    fieldRule_instanceSource.setName('instanceSource');
+    fieldRule_instanceSource.setLowerBound(0);
+    fieldRule_instanceSource.setUpperBound(1);
+    fieldRuleClass.getEStructuralFeatures().push(fieldRule_instanceSource);
+    FennecuiPackage.Literals.FIELD_RULE__INSTANCE_SOURCE = fieldRule_instanceSource;
+
     // Create ModelSource class
     const modelSourceClass = new BasicEClass();
     modelSourceClass.setName('ModelSource');
@@ -730,6 +904,7 @@ export class FennecuiPackage extends BasicEPackage {
     modelSource_resolution.setName('resolution');
     modelSource_resolution.setLowerBound(0);
     modelSource_resolution.setUpperBound(1);
+    modelSource_resolution.setDefaultValueLiteral("RELATIVE_TO_CONFIG");
     modelSourceClass.getEStructuralFeatures().push(modelSource_resolution);
     FennecuiPackage.Literals.MODEL_SOURCE__RESOLUTION = modelSource_resolution;
 
@@ -738,6 +913,7 @@ export class FennecuiPackage extends BasicEPackage {
     modelSource_registerPackages.setName('registerPackages');
     modelSource_registerPackages.setLowerBound(0);
     modelSource_registerPackages.setUpperBound(1);
+    modelSource_registerPackages.setDefaultValueLiteral("true");
     modelSourceClass.getEStructuralFeatures().push(modelSource_registerPackages);
     FennecuiPackage.Literals.MODEL_SOURCE__REGISTER_PACKAGES = modelSource_registerPackages;
 
@@ -746,6 +922,7 @@ export class FennecuiPackage extends BasicEPackage {
     modelSource_enabled.setName('enabled');
     modelSource_enabled.setLowerBound(0);
     modelSource_enabled.setUpperBound(1);
+    modelSource_enabled.setDefaultValueLiteral("true");
     modelSourceClass.getEStructuralFeatures().push(modelSource_enabled);
     FennecuiPackage.Literals.MODEL_SOURCE__ENABLED = modelSource_enabled;
 
@@ -787,6 +964,7 @@ export class FennecuiPackage extends BasicEPackage {
     instanceSource_resolution.setName('resolution');
     instanceSource_resolution.setLowerBound(0);
     instanceSource_resolution.setUpperBound(1);
+    instanceSource_resolution.setDefaultValueLiteral("RELATIVE_TO_CONFIG");
     instanceSourceClass.getEStructuralFeatures().push(instanceSource_resolution);
     FennecuiPackage.Literals.INSTANCE_SOURCE__RESOLUTION = instanceSource_resolution;
 
@@ -795,6 +973,7 @@ export class FennecuiPackage extends BasicEPackage {
     instanceSource_enabled.setName('enabled');
     instanceSource_enabled.setLowerBound(0);
     instanceSource_enabled.setUpperBound(1);
+    instanceSource_enabled.setDefaultValueLiteral("true");
     instanceSourceClass.getEStructuralFeatures().push(instanceSource_enabled);
     FennecuiPackage.Literals.INSTANCE_SOURCE__ENABLED = instanceSource_enabled;
 
@@ -836,6 +1015,7 @@ export class FennecuiPackage extends BasicEPackage {
     modelRepository_resolution.setName('resolution');
     modelRepository_resolution.setLowerBound(0);
     modelRepository_resolution.setUpperBound(1);
+    modelRepository_resolution.setDefaultValueLiteral("RELATIVE_TO_CONFIG");
     modelRepositoryClass.getEStructuralFeatures().push(modelRepository_resolution);
     FennecuiPackage.Literals.MODEL_REPOSITORY__RESOLUTION = modelRepository_resolution;
 
@@ -844,6 +1024,7 @@ export class FennecuiPackage extends BasicEPackage {
     modelRepository_recursive.setName('recursive');
     modelRepository_recursive.setLowerBound(0);
     modelRepository_recursive.setUpperBound(1);
+    modelRepository_recursive.setDefaultValueLiteral("true");
     modelRepositoryClass.getEStructuralFeatures().push(modelRepository_recursive);
     FennecuiPackage.Literals.MODEL_REPOSITORY__RECURSIVE = modelRepository_recursive;
 
@@ -852,6 +1033,7 @@ export class FennecuiPackage extends BasicEPackage {
     modelRepository_enabled.setName('enabled');
     modelRepository_enabled.setLowerBound(0);
     modelRepository_enabled.setUpperBound(1);
+    modelRepository_enabled.setDefaultValueLiteral("true");
     modelRepositoryClass.getEStructuralFeatures().push(modelRepository_enabled);
     FennecuiPackage.Literals.MODEL_REPOSITORY__ENABLED = modelRepository_enabled;
 
@@ -911,6 +1093,7 @@ export class FennecuiPackage extends BasicEPackage {
     importRule_recursive.setName('recursive');
     importRule_recursive.setLowerBound(0);
     importRule_recursive.setUpperBound(1);
+    importRule_recursive.setDefaultValueLiteral("true");
     importRuleClass.getEStructuralFeatures().push(importRule_recursive);
     FennecuiPackage.Literals.IMPORT_RULE__RECURSIVE = importRule_recursive;
 
@@ -919,6 +1102,7 @@ export class FennecuiPackage extends BasicEPackage {
     importRule_order.setName('order');
     importRule_order.setLowerBound(0);
     importRule_order.setUpperBound(1);
+    importRule_order.setDefaultValueLiteral("0");
     importRuleClass.getEStructuralFeatures().push(importRule_order);
     FennecuiPackage.Literals.IMPORT_RULE__ORDER = importRule_order;
 
@@ -927,6 +1111,7 @@ export class FennecuiPackage extends BasicEPackage {
     importRule_enabled.setName('enabled');
     importRule_enabled.setLowerBound(0);
     importRule_enabled.setUpperBound(1);
+    importRule_enabled.setDefaultValueLiteral("true");
     importRuleClass.getEStructuralFeatures().push(importRule_enabled);
     FennecuiPackage.Literals.IMPORT_RULE__ENABLED = importRule_enabled;
 
@@ -962,6 +1147,7 @@ export class FennecuiPackage extends BasicEPackage {
     filePattern_kind.setName('kind');
     filePattern_kind.setLowerBound(0);
     filePattern_kind.setUpperBound(1);
+    filePattern_kind.setDefaultValueLiteral("GLOB");
     filePatternClass.getEStructuralFeatures().push(filePattern_kind);
     FennecuiPackage.Literals.FILE_PATTERN__KIND = filePattern_kind;
 
@@ -978,6 +1164,7 @@ export class FennecuiPackage extends BasicEPackage {
     filePattern_exclude.setName('exclude');
     filePattern_exclude.setLowerBound(0);
     filePattern_exclude.setUpperBound(1);
+    filePattern_exclude.setDefaultValueLiteral("false");
     filePatternClass.getEStructuralFeatures().push(filePattern_exclude);
     FennecuiPackage.Literals.FILE_PATTERN__EXCLUDE = filePattern_exclude;
 
@@ -1011,6 +1198,7 @@ export class FennecuiPackage extends BasicEPackage {
     loadProfile_resolveProxies.setName('resolveProxies');
     loadProfile_resolveProxies.setLowerBound(0);
     loadProfile_resolveProxies.setUpperBound(1);
+    loadProfile_resolveProxies.setDefaultValueLiteral("true");
     loadProfileClass.getEStructuralFeatures().push(loadProfile_resolveProxies);
     FennecuiPackage.Literals.LOAD_PROFILE__RESOLVE_PROXIES = loadProfile_resolveProxies;
 
@@ -1019,6 +1207,7 @@ export class FennecuiPackage extends BasicEPackage {
     loadProfile_demandLoad.setName('demandLoad');
     loadProfile_demandLoad.setLowerBound(0);
     loadProfile_demandLoad.setUpperBound(1);
+    loadProfile_demandLoad.setDefaultValueLiteral("true");
     loadProfileClass.getEStructuralFeatures().push(loadProfile_demandLoad);
     FennecuiPackage.Literals.LOAD_PROFILE__DEMAND_LOAD = loadProfile_demandLoad;
 
@@ -1027,6 +1216,7 @@ export class FennecuiPackage extends BasicEPackage {
     loadProfile_encoding.setName('encoding');
     loadProfile_encoding.setLowerBound(0);
     loadProfile_encoding.setUpperBound(1);
+    loadProfile_encoding.setDefaultValueLiteral("UTF-8");
     loadProfileClass.getEStructuralFeatures().push(loadProfile_encoding);
     FennecuiPackage.Literals.LOAD_PROFILE__ENCODING = loadProfile_encoding;
 
@@ -1102,6 +1292,7 @@ export class FennecuiPackage extends BasicEPackage {
     editorBinding_enabled.setName('enabled');
     editorBinding_enabled.setLowerBound(0);
     editorBinding_enabled.setUpperBound(1);
+    editorBinding_enabled.setDefaultValueLiteral("true");
     editorBindingClass.getEStructuralFeatures().push(editorBinding_enabled);
     FennecuiPackage.Literals.EDITOR_BINDING__ENABLED = editorBinding_enabled;
 
@@ -1127,6 +1318,7 @@ export class FennecuiPackage extends BasicEPackage {
     iconMapping_scope.setName('scope');
     iconMapping_scope.setLowerBound(0);
     iconMapping_scope.setUpperBound(1);
+    iconMapping_scope.setDefaultValueLiteral("TYPE_ONLY");
     iconMappingClass.getEStructuralFeatures().push(iconMapping_scope);
     FennecuiPackage.Literals.ICON_MAPPING__SCOPE = iconMapping_scope;
 
@@ -1135,6 +1327,7 @@ export class FennecuiPackage extends BasicEPackage {
     iconMapping_priority.setName('priority');
     iconMapping_priority.setLowerBound(0);
     iconMapping_priority.setUpperBound(1);
+    iconMapping_priority.setDefaultValueLiteral("0");
     iconMappingClass.getEStructuralFeatures().push(iconMapping_priority);
     FennecuiPackage.Literals.ICON_MAPPING__PRIORITY = iconMapping_priority;
 
@@ -1228,6 +1421,7 @@ export class FennecuiPackage extends BasicEPackage {
     labelRule_scope.setName('scope');
     labelRule_scope.setLowerBound(0);
     labelRule_scope.setUpperBound(1);
+    labelRule_scope.setDefaultValueLiteral("TYPE_ONLY");
     labelRuleClass.getEStructuralFeatures().push(labelRule_scope);
     FennecuiPackage.Literals.LABEL_RULE__SCOPE = labelRule_scope;
 
@@ -1236,6 +1430,7 @@ export class FennecuiPackage extends BasicEPackage {
     labelRule_mode.setName('mode');
     labelRule_mode.setLowerBound(0);
     labelRule_mode.setUpperBound(1);
+    labelRule_mode.setDefaultValueLiteral("NAME");
     labelRuleClass.getEStructuralFeatures().push(labelRule_mode);
     FennecuiPackage.Literals.LABEL_RULE__MODE = labelRule_mode;
 
@@ -1244,6 +1439,7 @@ export class FennecuiPackage extends BasicEPackage {
     labelRule_priority.setName('priority');
     labelRule_priority.setLowerBound(0);
     labelRule_priority.setUpperBound(1);
+    labelRule_priority.setDefaultValueLiteral("0");
     labelRuleClass.getEStructuralFeatures().push(labelRule_priority);
     FennecuiPackage.Literals.LABEL_RULE__PRIORITY = labelRule_priority;
 
@@ -1252,6 +1448,7 @@ export class FennecuiPackage extends BasicEPackage {
     labelRule_fallbackMode.setName('fallbackMode');
     labelRule_fallbackMode.setLowerBound(0);
     labelRule_fallbackMode.setUpperBound(1);
+    labelRule_fallbackMode.setDefaultValueLiteral("NAME");
     labelRuleClass.getEStructuralFeatures().push(labelRule_fallbackMode);
     FennecuiPackage.Literals.LABEL_RULE__FALLBACK_MODE = labelRule_fallbackMode;
 
@@ -1353,6 +1550,7 @@ export class FennecuiPackage extends BasicEPackage {
     highlightRule_scope.setName('scope');
     highlightRule_scope.setLowerBound(0);
     highlightRule_scope.setUpperBound(1);
+    highlightRule_scope.setDefaultValueLiteral("TYPE_ONLY");
     highlightRuleClass.getEStructuralFeatures().push(highlightRule_scope);
     FennecuiPackage.Literals.HIGHLIGHT_RULE__SCOPE = highlightRule_scope;
 
@@ -1369,6 +1567,7 @@ export class FennecuiPackage extends BasicEPackage {
     highlightRule_priority.setName('priority');
     highlightRule_priority.setLowerBound(0);
     highlightRule_priority.setUpperBound(1);
+    highlightRule_priority.setDefaultValueLiteral("0");
     highlightRuleClass.getEStructuralFeatures().push(highlightRule_priority);
     FennecuiPackage.Literals.HIGHLIGHT_RULE__PRIORITY = highlightRule_priority;
 
@@ -1395,6 +1594,7 @@ export class FennecuiPackage extends BasicEPackage {
     style_fontWeight.setName('fontWeight');
     style_fontWeight.setLowerBound(0);
     style_fontWeight.setUpperBound(1);
+    style_fontWeight.setDefaultValueLiteral("NORMAL");
     styleClass.getEStructuralFeatures().push(style_fontWeight);
     FennecuiPackage.Literals.STYLE__FONT_WEIGHT = style_fontWeight;
 
@@ -1403,6 +1603,7 @@ export class FennecuiPackage extends BasicEPackage {
     style_italic.setName('italic');
     style_italic.setLowerBound(0);
     style_italic.setUpperBound(1);
+    style_italic.setDefaultValueLiteral("false");
     styleClass.getEStructuralFeatures().push(style_italic);
     FennecuiPackage.Literals.STYLE__ITALIC = style_italic;
 
@@ -1411,6 +1612,7 @@ export class FennecuiPackage extends BasicEPackage {
     style_underline.setName('underline');
     style_underline.setLowerBound(0);
     style_underline.setUpperBound(1);
+    style_underline.setDefaultValueLiteral("false");
     styleClass.getEStructuralFeatures().push(style_underline);
     FennecuiPackage.Literals.STYLE__UNDERLINE = style_underline;
 
@@ -1485,6 +1687,7 @@ export class FennecuiPackage extends BasicEPackage {
     decoratorRule_scope.setName('scope');
     decoratorRule_scope.setLowerBound(0);
     decoratorRule_scope.setUpperBound(1);
+    decoratorRule_scope.setDefaultValueLiteral("TYPE_AND_SUBTYPES");
     decoratorRuleClass.getEStructuralFeatures().push(decoratorRule_scope);
     FennecuiPackage.Literals.DECORATOR_RULE__SCOPE = decoratorRule_scope;
 
@@ -1501,6 +1704,7 @@ export class FennecuiPackage extends BasicEPackage {
     decoratorRule_priority.setName('priority');
     decoratorRule_priority.setLowerBound(0);
     decoratorRule_priority.setUpperBound(1);
+    decoratorRule_priority.setDefaultValueLiteral("0");
     decoratorRuleClass.getEStructuralFeatures().push(decoratorRule_priority);
     FennecuiPackage.Literals.DECORATOR_RULE__PRIORITY = decoratorRule_priority;
 
@@ -1509,6 +1713,7 @@ export class FennecuiPackage extends BasicEPackage {
     decoratorRule_enabled.setName('enabled');
     decoratorRule_enabled.setLowerBound(0);
     decoratorRule_enabled.setUpperBound(1);
+    decoratorRule_enabled.setDefaultValueLiteral("true");
     decoratorRuleClass.getEStructuralFeatures().push(decoratorRule_enabled);
     FennecuiPackage.Literals.DECORATOR_RULE__ENABLED = decoratorRule_enabled;
 
@@ -1560,6 +1765,7 @@ export class FennecuiPackage extends BasicEPackage {
     sortRule_scope.setName('scope');
     sortRule_scope.setLowerBound(0);
     sortRule_scope.setUpperBound(1);
+    sortRule_scope.setDefaultValueLiteral("TYPE_ONLY");
     sortRuleClass.getEStructuralFeatures().push(sortRule_scope);
     FennecuiPackage.Literals.SORT_RULE__SCOPE = sortRule_scope;
 
@@ -1576,6 +1782,7 @@ export class FennecuiPackage extends BasicEPackage {
     sortRule_priority.setName('priority');
     sortRule_priority.setLowerBound(0);
     sortRule_priority.setUpperBound(1);
+    sortRule_priority.setDefaultValueLiteral("0");
     sortRuleClass.getEStructuralFeatures().push(sortRule_priority);
     FennecuiPackage.Literals.SORT_RULE__PRIORITY = sortRule_priority;
 
@@ -1610,6 +1817,7 @@ export class FennecuiPackage extends BasicEPackage {
     sortKey_direction.setName('direction');
     sortKey_direction.setLowerBound(0);
     sortKey_direction.setUpperBound(1);
+    sortKey_direction.setDefaultValueLiteral("ASC");
     sortKeyClass.getEStructuralFeatures().push(sortKey_direction);
     FennecuiPackage.Literals.SORT_KEY__DIRECTION = sortKey_direction;
 
@@ -1618,6 +1826,7 @@ export class FennecuiPackage extends BasicEPackage {
     sortKey_caseInsensitive.setName('caseInsensitive');
     sortKey_caseInsensitive.setLowerBound(0);
     sortKey_caseInsensitive.setUpperBound(1);
+    sortKey_caseInsensitive.setDefaultValueLiteral("true");
     sortKeyClass.getEStructuralFeatures().push(sortKey_caseInsensitive);
     FennecuiPackage.Literals.SORT_KEY__CASE_INSENSITIVE = sortKey_caseInsensitive;
 
@@ -1626,6 +1835,7 @@ export class FennecuiPackage extends BasicEPackage {
     sortKey_nullsLast.setName('nullsLast');
     sortKey_nullsLast.setLowerBound(0);
     sortKey_nullsLast.setUpperBound(1);
+    sortKey_nullsLast.setDefaultValueLiteral("true");
     sortKeyClass.getEStructuralFeatures().push(sortKey_nullsLast);
     FennecuiPackage.Literals.SORT_KEY__NULLS_LAST = sortKey_nullsLast;
 
@@ -1651,6 +1861,7 @@ export class FennecuiPackage extends BasicEPackage {
     featureRule_scope.setName('scope');
     featureRule_scope.setLowerBound(0);
     featureRule_scope.setUpperBound(1);
+    featureRule_scope.setDefaultValueLiteral("TYPE_ONLY");
     featureRuleClass.getEStructuralFeatures().push(featureRule_scope);
     FennecuiPackage.Literals.FEATURE_RULE__SCOPE = featureRule_scope;
 
@@ -1667,6 +1878,7 @@ export class FennecuiPackage extends BasicEPackage {
     featureRule_visibility.setName('visibility');
     featureRule_visibility.setLowerBound(0);
     featureRule_visibility.setUpperBound(1);
+    featureRule_visibility.setDefaultValueLiteral("DEFAULT");
     featureRuleClass.getEStructuralFeatures().push(featureRule_visibility);
     FennecuiPackage.Literals.FEATURE_RULE__VISIBILITY = featureRule_visibility;
 
@@ -1675,6 +1887,7 @@ export class FennecuiPackage extends BasicEPackage {
     featureRule_readOnly.setName('readOnly');
     featureRule_readOnly.setLowerBound(0);
     featureRule_readOnly.setUpperBound(1);
+    featureRule_readOnly.setDefaultValueLiteral("false");
     featureRuleClass.getEStructuralFeatures().push(featureRule_readOnly);
     FennecuiPackage.Literals.FEATURE_RULE__READ_ONLY = featureRule_readOnly;
 
@@ -1691,6 +1904,7 @@ export class FennecuiPackage extends BasicEPackage {
     featureRule_order.setName('order');
     featureRule_order.setLowerBound(0);
     featureRule_order.setUpperBound(1);
+    featureRule_order.setDefaultValueLiteral("0");
     featureRuleClass.getEStructuralFeatures().push(featureRule_order);
     FennecuiPackage.Literals.FEATURE_RULE__ORDER = featureRule_order;
 
@@ -1707,6 +1921,7 @@ export class FennecuiPackage extends BasicEPackage {
     featureRule_priority.setName('priority');
     featureRule_priority.setLowerBound(0);
     featureRule_priority.setUpperBound(1);
+    featureRule_priority.setDefaultValueLiteral("0");
     featureRuleClass.getEStructuralFeatures().push(featureRule_priority);
     FennecuiPackage.Literals.FEATURE_RULE__PRIORITY = featureRule_priority;
 
@@ -1757,6 +1972,7 @@ export class FennecuiPackage extends BasicEPackage {
     abstractAction_actionType.setName('actionType');
     abstractAction_actionType.setLowerBound(0);
     abstractAction_actionType.setUpperBound(1);
+    abstractAction_actionType.setDefaultValueLiteral("CUSTOM");
     abstractActionClass.getEStructuralFeatures().push(abstractAction_actionType);
     FennecuiPackage.Literals.ABSTRACT_ACTION__ACTION_TYPE = abstractAction_actionType;
 
@@ -1765,6 +1981,7 @@ export class FennecuiPackage extends BasicEPackage {
     abstractAction_actionScope.setName('actionScope');
     abstractAction_actionScope.setLowerBound(0);
     abstractAction_actionScope.setUpperBound(1);
+    abstractAction_actionScope.setDefaultValueLiteral("OBJECT");
     abstractActionClass.getEStructuralFeatures().push(abstractAction_actionScope);
     FennecuiPackage.Literals.ABSTRACT_ACTION__ACTION_SCOPE = abstractAction_actionScope;
 
@@ -1781,6 +1998,7 @@ export class FennecuiPackage extends BasicEPackage {
     abstractAction_targetScope.setName('targetScope');
     abstractAction_targetScope.setLowerBound(0);
     abstractAction_targetScope.setUpperBound(1);
+    abstractAction_targetScope.setDefaultValueLiteral("TYPE_AND_SUBTYPES");
     abstractActionClass.getEStructuralFeatures().push(abstractAction_targetScope);
     FennecuiPackage.Literals.ABSTRACT_ACTION__TARGET_SCOPE = abstractAction_targetScope;
 
@@ -1813,6 +2031,7 @@ export class FennecuiPackage extends BasicEPackage {
     abstractAction_order.setName('order');
     abstractAction_order.setLowerBound(0);
     abstractAction_order.setUpperBound(1);
+    abstractAction_order.setDefaultValueLiteral("0");
     abstractActionClass.getEStructuralFeatures().push(abstractAction_order);
     FennecuiPackage.Literals.ABSTRACT_ACTION__ORDER = abstractAction_order;
 
@@ -1821,6 +2040,7 @@ export class FennecuiPackage extends BasicEPackage {
     abstractAction_enabled.setName('enabled');
     abstractAction_enabled.setLowerBound(0);
     abstractAction_enabled.setUpperBound(1);
+    abstractAction_enabled.setDefaultValueLiteral("true");
     abstractActionClass.getEStructuralFeatures().push(abstractAction_enabled);
     FennecuiPackage.Literals.ABSTRACT_ACTION__ENABLED = abstractAction_enabled;
 
@@ -1863,6 +2083,7 @@ export class FennecuiPackage extends BasicEPackage {
     abstractAction_menuOrder.setName('menuOrder');
     abstractAction_menuOrder.setLowerBound(0);
     abstractAction_menuOrder.setUpperBound(1);
+    abstractAction_menuOrder.setDefaultValueLiteral("0");
     abstractActionClass.getEStructuralFeatures().push(abstractAction_menuOrder);
     FennecuiPackage.Literals.ABSTRACT_ACTION__MENU_ORDER = abstractAction_menuOrder;
 
@@ -1905,6 +2126,7 @@ export class FennecuiPackage extends BasicEPackage {
     internalAction_executionEnvironment.setName('executionEnvironment');
     internalAction_executionEnvironment.setLowerBound(0);
     internalAction_executionEnvironment.setUpperBound(1);
+    internalAction_executionEnvironment.setDefaultValueLiteral("MAIN_THREAD");
     internalActionClass.getEStructuralFeatures().push(internalAction_executionEnvironment);
     FennecuiPackage.Literals.INTERNAL_ACTION__EXECUTION_ENVIRONMENT = internalAction_executionEnvironment;
 
@@ -1913,6 +2135,7 @@ export class FennecuiPackage extends BasicEPackage {
     internalAction_timeoutMs.setName('timeoutMs');
     internalAction_timeoutMs.setLowerBound(0);
     internalAction_timeoutMs.setUpperBound(1);
+    internalAction_timeoutMs.setDefaultValueLiteral("30000");
     internalActionClass.getEStructuralFeatures().push(internalAction_timeoutMs);
     FennecuiPackage.Literals.INTERNAL_ACTION__TIMEOUT_MS = internalAction_timeoutMs;
 
@@ -1938,6 +2161,7 @@ export class FennecuiPackage extends BasicEPackage {
     remoteAction_httpMethod.setName('httpMethod');
     remoteAction_httpMethod.setLowerBound(0);
     remoteAction_httpMethod.setUpperBound(1);
+    remoteAction_httpMethod.setDefaultValueLiteral("POST");
     remoteActionClass.getEStructuralFeatures().push(remoteAction_httpMethod);
     FennecuiPackage.Literals.REMOTE_ACTION__HTTP_METHOD = remoteAction_httpMethod;
 
@@ -1946,6 +2170,7 @@ export class FennecuiPackage extends BasicEPackage {
     remoteAction_serialization.setName('serialization');
     remoteAction_serialization.setLowerBound(0);
     remoteAction_serialization.setUpperBound(1);
+    remoteAction_serialization.setDefaultValueLiteral("JSON_BODY");
     remoteActionClass.getEStructuralFeatures().push(remoteAction_serialization);
     FennecuiPackage.Literals.REMOTE_ACTION__SERIALIZATION = remoteAction_serialization;
 
@@ -1954,6 +2179,7 @@ export class FennecuiPackage extends BasicEPackage {
     remoteAction_contentType.setName('contentType');
     remoteAction_contentType.setLowerBound(0);
     remoteAction_contentType.setUpperBound(1);
+    remoteAction_contentType.setDefaultValueLiteral("application/json");
     remoteActionClass.getEStructuralFeatures().push(remoteAction_contentType);
     FennecuiPackage.Literals.REMOTE_ACTION__CONTENT_TYPE = remoteAction_contentType;
 
@@ -1971,6 +2197,7 @@ export class FennecuiPackage extends BasicEPackage {
     remoteAction_connectionTimeoutMs.setName('connectionTimeoutMs');
     remoteAction_connectionTimeoutMs.setLowerBound(0);
     remoteAction_connectionTimeoutMs.setUpperBound(1);
+    remoteAction_connectionTimeoutMs.setDefaultValueLiteral("10000");
     remoteActionClass.getEStructuralFeatures().push(remoteAction_connectionTimeoutMs);
     FennecuiPackage.Literals.REMOTE_ACTION__CONNECTION_TIMEOUT_MS = remoteAction_connectionTimeoutMs;
 
@@ -1979,6 +2206,7 @@ export class FennecuiPackage extends BasicEPackage {
     remoteAction_readTimeoutMs.setName('readTimeoutMs');
     remoteAction_readTimeoutMs.setLowerBound(0);
     remoteAction_readTimeoutMs.setUpperBound(1);
+    remoteAction_readTimeoutMs.setDefaultValueLiteral("30000");
     remoteActionClass.getEStructuralFeatures().push(remoteAction_readTimeoutMs);
     FennecuiPackage.Literals.REMOTE_ACTION__READ_TIMEOUT_MS = remoteAction_readTimeoutMs;
 
@@ -1996,6 +2224,7 @@ export class FennecuiPackage extends BasicEPackage {
     remoteAction_executionMode.setName('executionMode');
     remoteAction_executionMode.setLowerBound(0);
     remoteAction_executionMode.setUpperBound(1);
+    remoteAction_executionMode.setDefaultValueLiteral("SYNC");
     remoteActionClass.getEStructuralFeatures().push(remoteAction_executionMode);
     FennecuiPackage.Literals.REMOTE_ACTION__EXECUTION_MODE = remoteAction_executionMode;
 
@@ -2055,6 +2284,7 @@ export class FennecuiPackage extends BasicEPackage {
     actionParameter_type.setName('type');
     actionParameter_type.setLowerBound(0);
     actionParameter_type.setUpperBound(1);
+    actionParameter_type.setDefaultValueLiteral("STRING");
     actionParameterClass.getEStructuralFeatures().push(actionParameter_type);
     FennecuiPackage.Literals.ACTION_PARAMETER__TYPE = actionParameter_type;
 
@@ -2063,6 +2293,7 @@ export class FennecuiPackage extends BasicEPackage {
     actionParameter_required.setName('required');
     actionParameter_required.setLowerBound(0);
     actionParameter_required.setUpperBound(1);
+    actionParameter_required.setDefaultValueLiteral("false");
     actionParameterClass.getEStructuralFeatures().push(actionParameter_required);
     FennecuiPackage.Literals.ACTION_PARAMETER__REQUIRED = actionParameter_required;
 
@@ -2104,6 +2335,7 @@ export class FennecuiPackage extends BasicEPackage {
     inputSpecification_includeSelection.setName('includeSelection');
     inputSpecification_includeSelection.setLowerBound(0);
     inputSpecification_includeSelection.setUpperBound(1);
+    inputSpecification_includeSelection.setDefaultValueLiteral("true");
     inputSpecificationClass.getEStructuralFeatures().push(inputSpecification_includeSelection);
     FennecuiPackage.Literals.INPUT_SPECIFICATION__INCLUDE_SELECTION = inputSpecification_includeSelection;
 
@@ -2112,6 +2344,7 @@ export class FennecuiPackage extends BasicEPackage {
     inputSpecification_includeSchema.setName('includeSchema');
     inputSpecification_includeSchema.setLowerBound(0);
     inputSpecification_includeSchema.setUpperBound(1);
+    inputSpecification_includeSchema.setDefaultValueLiteral("false");
     inputSpecificationClass.getEStructuralFeatures().push(inputSpecification_includeSchema);
     FennecuiPackage.Literals.INPUT_SPECIFICATION__INCLUDE_SCHEMA = inputSpecification_includeSchema;
 
@@ -2120,6 +2353,7 @@ export class FennecuiPackage extends BasicEPackage {
     inputSpecification_schemaScope.setName('schemaScope');
     inputSpecification_schemaScope.setLowerBound(0);
     inputSpecification_schemaScope.setUpperBound(1);
+    inputSpecification_schemaScope.setDefaultValueLiteral("REFERENCED");
     inputSpecificationClass.getEStructuralFeatures().push(inputSpecification_schemaScope);
     FennecuiPackage.Literals.INPUT_SPECIFICATION__SCHEMA_SCOPE = inputSpecification_schemaScope;
 
@@ -2154,6 +2388,7 @@ export class FennecuiPackage extends BasicEPackage {
     oclFilter_scope.setName('scope');
     oclFilter_scope.setLowerBound(0);
     oclFilter_scope.setUpperBound(1);
+    oclFilter_scope.setDefaultValueLiteral("RESOURCE");
     oclFilterClass.getEStructuralFeatures().push(oclFilter_scope);
     FennecuiPackage.Literals.OCL_FILTER__SCOPE = oclFilter_scope;
 
@@ -2179,6 +2414,7 @@ export class FennecuiPackage extends BasicEPackage {
     authConfiguration_authType.setName('authType');
     authConfiguration_authType.setLowerBound(0);
     authConfiguration_authType.setUpperBound(1);
+    authConfiguration_authType.setDefaultValueLiteral("NONE");
     authConfigurationClass.getEStructuralFeatures().push(authConfiguration_authType);
     FennecuiPackage.Literals.AUTH_CONFIGURATION__AUTH_TYPE = authConfiguration_authType;
 
@@ -2203,6 +2439,7 @@ export class FennecuiPackage extends BasicEPackage {
     authConfiguration_apiKeyHeader.setName('apiKeyHeader');
     authConfiguration_apiKeyHeader.setLowerBound(0);
     authConfiguration_apiKeyHeader.setUpperBound(1);
+    authConfiguration_apiKeyHeader.setDefaultValueLiteral("X-API-Key");
     authConfigurationClass.getEStructuralFeatures().push(authConfiguration_apiKeyHeader);
     FennecuiPackage.Literals.AUTH_CONFIGURATION__API_KEY_HEADER = authConfiguration_apiKeyHeader;
 
@@ -2227,6 +2464,7 @@ export class FennecuiPackage extends BasicEPackage {
     authConfiguration_scopes.setName('scopes');
     authConfiguration_scopes.setLowerBound(0);
     authConfiguration_scopes.setUpperBound(1);
+    authConfiguration_scopes.setDefaultValueLiteral("openid profile email");
     authConfigurationClass.getEStructuralFeatures().push(authConfiguration_scopes);
     FennecuiPackage.Literals.AUTH_CONFIGURATION__SCOPES = authConfiguration_scopes;
 
@@ -2252,6 +2490,7 @@ export class FennecuiPackage extends BasicEPackage {
     retryConfiguration_maxRetries.setName('maxRetries');
     retryConfiguration_maxRetries.setLowerBound(0);
     retryConfiguration_maxRetries.setUpperBound(1);
+    retryConfiguration_maxRetries.setDefaultValueLiteral("3");
     retryConfigurationClass.getEStructuralFeatures().push(retryConfiguration_maxRetries);
     FennecuiPackage.Literals.RETRY_CONFIGURATION__MAX_RETRIES = retryConfiguration_maxRetries;
 
@@ -2260,6 +2499,7 @@ export class FennecuiPackage extends BasicEPackage {
     retryConfiguration_retryDelayMs.setName('retryDelayMs');
     retryConfiguration_retryDelayMs.setLowerBound(0);
     retryConfiguration_retryDelayMs.setUpperBound(1);
+    retryConfiguration_retryDelayMs.setDefaultValueLiteral("1000");
     retryConfigurationClass.getEStructuralFeatures().push(retryConfiguration_retryDelayMs);
     FennecuiPackage.Literals.RETRY_CONFIGURATION__RETRY_DELAY_MS = retryConfiguration_retryDelayMs;
 
@@ -2268,6 +2508,7 @@ export class FennecuiPackage extends BasicEPackage {
     retryConfiguration_backoffMultiplier.setName('backoffMultiplier');
     retryConfiguration_backoffMultiplier.setLowerBound(0);
     retryConfiguration_backoffMultiplier.setUpperBound(1);
+    retryConfiguration_backoffMultiplier.setDefaultValueLiteral("2.0");
     retryConfigurationClass.getEStructuralFeatures().push(retryConfiguration_backoffMultiplier);
     FennecuiPackage.Literals.RETRY_CONFIGURATION__BACKOFF_MULTIPLIER = retryConfiguration_backoffMultiplier;
 
@@ -2317,6 +2558,7 @@ export class FennecuiPackage extends BasicEPackage {
     asyncConfiguration_pollIntervalMs.setName('pollIntervalMs');
     asyncConfiguration_pollIntervalMs.setLowerBound(0);
     asyncConfiguration_pollIntervalMs.setUpperBound(1);
+    asyncConfiguration_pollIntervalMs.setDefaultValueLiteral("2000");
     asyncConfigurationClass.getEStructuralFeatures().push(asyncConfiguration_pollIntervalMs);
     FennecuiPackage.Literals.ASYNC_CONFIGURATION__POLL_INTERVAL_MS = asyncConfiguration_pollIntervalMs;
 
@@ -2325,6 +2567,7 @@ export class FennecuiPackage extends BasicEPackage {
     asyncConfiguration_maxPollAttempts.setName('maxPollAttempts');
     asyncConfiguration_maxPollAttempts.setLowerBound(0);
     asyncConfiguration_maxPollAttempts.setUpperBound(1);
+    asyncConfiguration_maxPollAttempts.setDefaultValueLiteral("150");
     asyncConfigurationClass.getEStructuralFeatures().push(asyncConfiguration_maxPollAttempts);
     FennecuiPackage.Literals.ASYNC_CONFIGURATION__MAX_POLL_ATTEMPTS = asyncConfiguration_maxPollAttempts;
 
@@ -2333,6 +2576,7 @@ export class FennecuiPackage extends BasicEPackage {
     asyncConfiguration_timeoutMs.setName('timeoutMs');
     asyncConfiguration_timeoutMs.setLowerBound(0);
     asyncConfiguration_timeoutMs.setUpperBound(1);
+    asyncConfiguration_timeoutMs.setDefaultValueLiteral("300000");
     asyncConfigurationClass.getEStructuralFeatures().push(asyncConfiguration_timeoutMs);
     FennecuiPackage.Literals.ASYNC_CONFIGURATION__TIMEOUT_MS = asyncConfiguration_timeoutMs;
 
@@ -2408,6 +2652,7 @@ export class FennecuiPackage extends BasicEPackage {
     artifactMapping_fileHandling.setName('fileHandling');
     artifactMapping_fileHandling.setLowerBound(0);
     artifactMapping_fileHandling.setUpperBound(1);
+    artifactMapping_fileHandling.setDefaultValueLiteral("AUTO");
     artifactMappingClass.getEStructuralFeatures().push(artifactMapping_fileHandling);
     FennecuiPackage.Literals.ARTIFACT_MAPPING__FILE_HANDLING = artifactMapping_fileHandling;
 
@@ -2416,6 +2661,7 @@ export class FennecuiPackage extends BasicEPackage {
     artifactMapping_xmiImportMode.setName('xmiImportMode');
     artifactMapping_xmiImportMode.setLowerBound(0);
     artifactMapping_xmiImportMode.setUpperBound(1);
+    artifactMapping_xmiImportMode.setDefaultValueLiteral("NEW_RESOURCE");
     artifactMappingClass.getEStructuralFeatures().push(artifactMapping_xmiImportMode);
     FennecuiPackage.Literals.ARTIFACT_MAPPING__XMI_IMPORT_MODE = artifactMapping_xmiImportMode;
 
@@ -2449,6 +2695,7 @@ export class FennecuiPackage extends BasicEPackage {
     eventActionMapping_enabled.setName('enabled');
     eventActionMapping_enabled.setLowerBound(0);
     eventActionMapping_enabled.setUpperBound(1);
+    eventActionMapping_enabled.setDefaultValueLiteral("true");
     eventActionMappingClass.getEStructuralFeatures().push(eventActionMapping_enabled);
     FennecuiPackage.Literals.EVENT_ACTION_MAPPING__ENABLED = eventActionMapping_enabled;
 
@@ -2457,6 +2704,7 @@ export class FennecuiPackage extends BasicEPackage {
     eventActionMapping_order.setName('order');
     eventActionMapping_order.setLowerBound(0);
     eventActionMapping_order.setUpperBound(1);
+    eventActionMapping_order.setDefaultValueLiteral("0");
     eventActionMappingClass.getEStructuralFeatures().push(eventActionMapping_order);
     FennecuiPackage.Literals.EVENT_ACTION_MAPPING__ORDER = eventActionMapping_order;
 
@@ -2499,6 +2747,7 @@ export class FennecuiPackage extends BasicEPackage {
     eventActionMapping_debounceMs.setName('debounceMs');
     eventActionMapping_debounceMs.setLowerBound(0);
     eventActionMapping_debounceMs.setUpperBound(1);
+    eventActionMapping_debounceMs.setDefaultValueLiteral("0");
     eventActionMappingClass.getEStructuralFeatures().push(eventActionMapping_debounceMs);
     FennecuiPackage.Literals.EVENT_ACTION_MAPPING__DEBOUNCE_MS = eventActionMapping_debounceMs;
 
@@ -2507,6 +2756,7 @@ export class FennecuiPackage extends BasicEPackage {
     eventActionMapping_executeMode.setName('executeMode');
     eventActionMapping_executeMode.setLowerBound(0);
     eventActionMapping_executeMode.setUpperBound(1);
+    eventActionMapping_executeMode.setDefaultValueLiteral("ALL");
     eventActionMappingClass.getEStructuralFeatures().push(eventActionMapping_executeMode);
     FennecuiPackage.Literals.EVENT_ACTION_MAPPING__EXECUTE_MODE = eventActionMapping_executeMode;
 
@@ -2599,6 +2849,7 @@ export class FennecuiPackage extends BasicEPackage {
     domainEvent_targetScope.setName('targetScope');
     domainEvent_targetScope.setLowerBound(0);
     domainEvent_targetScope.setUpperBound(1);
+    domainEvent_targetScope.setDefaultValueLiteral("TYPE_AND_SUBTYPES");
     domainEventClass.getEStructuralFeatures().push(domainEvent_targetScope);
     FennecuiPackage.Literals.DOMAIN_EVENT__TARGET_SCOPE = domainEvent_targetScope;
 
@@ -2649,6 +2900,7 @@ export class FennecuiPackage extends BasicEPackage {
     referenceSelectionRule_ownerScope.setName('ownerScope');
     referenceSelectionRule_ownerScope.setLowerBound(0);
     referenceSelectionRule_ownerScope.setUpperBound(1);
+    referenceSelectionRule_ownerScope.setDefaultValueLiteral("TYPE_ONLY");
     referenceSelectionRuleClass.getEStructuralFeatures().push(referenceSelectionRule_ownerScope);
     FennecuiPackage.Literals.REFERENCE_SELECTION_RULE__OWNER_SCOPE = referenceSelectionRule_ownerScope;
 
@@ -2665,6 +2917,7 @@ export class FennecuiPackage extends BasicEPackage {
     referenceSelectionRule_mode.setName('mode');
     referenceSelectionRule_mode.setLowerBound(0);
     referenceSelectionRule_mode.setUpperBound(1);
+    referenceSelectionRule_mode.setDefaultValueLiteral("DEFAULT_ALL");
     referenceSelectionRuleClass.getEStructuralFeatures().push(referenceSelectionRule_mode);
     FennecuiPackage.Literals.REFERENCE_SELECTION_RULE__MODE = referenceSelectionRule_mode;
 
@@ -2681,6 +2934,7 @@ export class FennecuiPackage extends BasicEPackage {
     referenceSelectionRule_priority.setName('priority');
     referenceSelectionRule_priority.setLowerBound(0);
     referenceSelectionRule_priority.setUpperBound(1);
+    referenceSelectionRule_priority.setDefaultValueLiteral("0");
     referenceSelectionRuleClass.getEStructuralFeatures().push(referenceSelectionRule_priority);
     FennecuiPackage.Literals.REFERENCE_SELECTION_RULE__PRIORITY = referenceSelectionRule_priority;
 
@@ -2689,6 +2943,7 @@ export class FennecuiPackage extends BasicEPackage {
     referenceSelectionRule_enabled.setName('enabled');
     referenceSelectionRule_enabled.setLowerBound(0);
     referenceSelectionRule_enabled.setUpperBound(1);
+    referenceSelectionRule_enabled.setDefaultValueLiteral("true");
     referenceSelectionRuleClass.getEStructuralFeatures().push(referenceSelectionRule_enabled);
     FennecuiPackage.Literals.REFERENCE_SELECTION_RULE__ENABLED = referenceSelectionRule_enabled;
 
@@ -2732,6 +2987,7 @@ export class FennecuiPackage extends BasicEPackage {
     candidateFilter_language.setName('language');
     candidateFilter_language.setLowerBound(0);
     candidateFilter_language.setUpperBound(1);
+    candidateFilter_language.setDefaultValueLiteral("OCL");
     candidateFilterClass.getEStructuralFeatures().push(candidateFilter_language);
     FennecuiPackage.Literals.CANDIDATE_FILTER__LANGUAGE = candidateFilter_language;
 
@@ -2765,6 +3021,7 @@ export class FennecuiPackage extends BasicEPackage {
     candidatePresentation_language.setName('language');
     candidatePresentation_language.setLowerBound(0);
     candidatePresentation_language.setUpperBound(1);
+    candidatePresentation_language.setDefaultValueLiteral("OCL");
     candidatePresentationClass.getEStructuralFeatures().push(candidatePresentation_language);
     FennecuiPackage.Literals.CANDIDATE_PRESENTATION__LANGUAGE = candidatePresentation_language;
 
@@ -2799,6 +3056,7 @@ export class FennecuiPackage extends BasicEPackage {
     storageLocationRule_scope.setName('scope');
     storageLocationRule_scope.setLowerBound(0);
     storageLocationRule_scope.setUpperBound(1);
+    storageLocationRule_scope.setDefaultValueLiteral("TYPE_ONLY");
     storageLocationRuleClass.getEStructuralFeatures().push(storageLocationRule_scope);
     FennecuiPackage.Literals.STORAGE_LOCATION_RULE__SCOPE = storageLocationRule_scope;
 
@@ -2823,6 +3081,7 @@ export class FennecuiPackage extends BasicEPackage {
     storageLocationRule_createFolder.setName('createFolder');
     storageLocationRule_createFolder.setLowerBound(0);
     storageLocationRule_createFolder.setUpperBound(1);
+    storageLocationRule_createFolder.setDefaultValueLiteral("true");
     storageLocationRuleClass.getEStructuralFeatures().push(storageLocationRule_createFolder);
     FennecuiPackage.Literals.STORAGE_LOCATION_RULE__CREATE_FOLDER = storageLocationRule_createFolder;
 
@@ -2831,6 +3090,7 @@ export class FennecuiPackage extends BasicEPackage {
     storageLocationRule_separateFile.setName('separateFile');
     storageLocationRule_separateFile.setLowerBound(0);
     storageLocationRule_separateFile.setUpperBound(1);
+    storageLocationRule_separateFile.setDefaultValueLiteral("false");
     storageLocationRuleClass.getEStructuralFeatures().push(storageLocationRule_separateFile);
     FennecuiPackage.Literals.STORAGE_LOCATION_RULE__SEPARATE_FILE = storageLocationRule_separateFile;
 
@@ -2847,6 +3107,7 @@ export class FennecuiPackage extends BasicEPackage {
     storageLocationRule_priority.setName('priority');
     storageLocationRule_priority.setLowerBound(0);
     storageLocationRule_priority.setUpperBound(1);
+    storageLocationRule_priority.setDefaultValueLiteral("0");
     storageLocationRuleClass.getEStructuralFeatures().push(storageLocationRule_priority);
     FennecuiPackage.Literals.STORAGE_LOCATION_RULE__PRIORITY = storageLocationRule_priority;
 
@@ -2855,6 +3116,7 @@ export class FennecuiPackage extends BasicEPackage {
     storageLocationRule_enabled.setName('enabled');
     storageLocationRule_enabled.setLowerBound(0);
     storageLocationRule_enabled.setUpperBound(1);
+    storageLocationRule_enabled.setDefaultValueLiteral("true");
     storageLocationRuleClass.getEStructuralFeatures().push(storageLocationRule_enabled);
     FennecuiPackage.Literals.STORAGE_LOCATION_RULE__ENABLED = storageLocationRule_enabled;
 
@@ -2914,6 +3176,7 @@ export class FennecuiPackage extends BasicEPackage {
     layoutConfig_primarySidebarWidth.setName('primarySidebarWidth');
     layoutConfig_primarySidebarWidth.setLowerBound(0);
     layoutConfig_primarySidebarWidth.setUpperBound(1);
+    layoutConfig_primarySidebarWidth.setDefaultValueLiteral("260");
     layoutConfigClass.getEStructuralFeatures().push(layoutConfig_primarySidebarWidth);
     FennecuiPackage.Literals.LAYOUT_CONFIG__PRIMARY_SIDEBAR_WIDTH = layoutConfig_primarySidebarWidth;
 
@@ -2922,6 +3185,7 @@ export class FennecuiPackage extends BasicEPackage {
     layoutConfig_secondarySidebarWidth.setName('secondarySidebarWidth');
     layoutConfig_secondarySidebarWidth.setLowerBound(0);
     layoutConfig_secondarySidebarWidth.setUpperBound(1);
+    layoutConfig_secondarySidebarWidth.setDefaultValueLiteral("300");
     layoutConfigClass.getEStructuralFeatures().push(layoutConfig_secondarySidebarWidth);
     FennecuiPackage.Literals.LAYOUT_CONFIG__SECONDARY_SIDEBAR_WIDTH = layoutConfig_secondarySidebarWidth;
 
@@ -2930,6 +3194,7 @@ export class FennecuiPackage extends BasicEPackage {
     layoutConfig_panelAreaHeight.setName('panelAreaHeight');
     layoutConfig_panelAreaHeight.setLowerBound(0);
     layoutConfig_panelAreaHeight.setUpperBound(1);
+    layoutConfig_panelAreaHeight.setDefaultValueLiteral("200");
     layoutConfigClass.getEStructuralFeatures().push(layoutConfig_panelAreaHeight);
     FennecuiPackage.Literals.LAYOUT_CONFIG__PANEL_AREA_HEIGHT = layoutConfig_panelAreaHeight;
 
@@ -2938,6 +3203,7 @@ export class FennecuiPackage extends BasicEPackage {
     layoutConfig_primarySidebarVisible.setName('primarySidebarVisible');
     layoutConfig_primarySidebarVisible.setLowerBound(0);
     layoutConfig_primarySidebarVisible.setUpperBound(1);
+    layoutConfig_primarySidebarVisible.setDefaultValueLiteral("true");
     layoutConfigClass.getEStructuralFeatures().push(layoutConfig_primarySidebarVisible);
     FennecuiPackage.Literals.LAYOUT_CONFIG__PRIMARY_SIDEBAR_VISIBLE = layoutConfig_primarySidebarVisible;
 
@@ -2946,6 +3212,7 @@ export class FennecuiPackage extends BasicEPackage {
     layoutConfig_secondarySidebarVisible.setName('secondarySidebarVisible');
     layoutConfig_secondarySidebarVisible.setLowerBound(0);
     layoutConfig_secondarySidebarVisible.setUpperBound(1);
+    layoutConfig_secondarySidebarVisible.setDefaultValueLiteral("true");
     layoutConfigClass.getEStructuralFeatures().push(layoutConfig_secondarySidebarVisible);
     FennecuiPackage.Literals.LAYOUT_CONFIG__SECONDARY_SIDEBAR_VISIBLE = layoutConfig_secondarySidebarVisible;
 
@@ -2954,6 +3221,7 @@ export class FennecuiPackage extends BasicEPackage {
     layoutConfig_panelAreaVisible.setName('panelAreaVisible');
     layoutConfig_panelAreaVisible.setLowerBound(0);
     layoutConfig_panelAreaVisible.setUpperBound(1);
+    layoutConfig_panelAreaVisible.setDefaultValueLiteral("false");
     layoutConfigClass.getEStructuralFeatures().push(layoutConfig_panelAreaVisible);
     FennecuiPackage.Literals.LAYOUT_CONFIG__PANEL_AREA_VISIBLE = layoutConfig_panelAreaVisible;
 
@@ -2962,6 +3230,7 @@ export class FennecuiPackage extends BasicEPackage {
     layoutConfig_activityBarVisible.setName('activityBarVisible');
     layoutConfig_activityBarVisible.setLowerBound(0);
     layoutConfig_activityBarVisible.setUpperBound(1);
+    layoutConfig_activityBarVisible.setDefaultValueLiteral("true");
     layoutConfigClass.getEStructuralFeatures().push(layoutConfig_activityBarVisible);
     FennecuiPackage.Literals.LAYOUT_CONFIG__ACTIVITY_BAR_VISIBLE = layoutConfig_activityBarVisible;
 
@@ -2970,6 +3239,7 @@ export class FennecuiPackage extends BasicEPackage {
     layoutConfig_statusBarVisible.setName('statusBarVisible');
     layoutConfig_statusBarVisible.setLowerBound(0);
     layoutConfig_statusBarVisible.setUpperBound(1);
+    layoutConfig_statusBarVisible.setDefaultValueLiteral("true");
     layoutConfigClass.getEStructuralFeatures().push(layoutConfig_statusBarVisible);
     FennecuiPackage.Literals.LAYOUT_CONFIG__STATUS_BAR_VISIBLE = layoutConfig_statusBarVisible;
 
@@ -3029,6 +3299,7 @@ export class FennecuiPackage extends BasicEPackage {
     openEditor_active.setName('active');
     openEditor_active.setLowerBound(0);
     openEditor_active.setUpperBound(1);
+    openEditor_active.setDefaultValueLiteral("false");
     openEditorClass.getEStructuralFeatures().push(openEditor_active);
     FennecuiPackage.Literals.OPEN_EDITOR__ACTIVE = openEditor_active;
 
@@ -3054,6 +3325,7 @@ export class FennecuiPackage extends BasicEPackage {
     panelPosition_location.setName('location');
     panelPosition_location.setLowerBound(0);
     panelPosition_location.setUpperBound(1);
+    panelPosition_location.setDefaultValueLiteral("PRIMARY");
     panelPositionClass.getEStructuralFeatures().push(panelPosition_location);
     FennecuiPackage.Literals.PANEL_POSITION__LOCATION = panelPosition_location;
 
@@ -3062,6 +3334,7 @@ export class FennecuiPackage extends BasicEPackage {
     panelPosition_order.setName('order');
     panelPosition_order.setLowerBound(0);
     panelPosition_order.setUpperBound(1);
+    panelPosition_order.setDefaultValueLiteral("0");
     panelPositionClass.getEStructuralFeatures().push(panelPosition_order);
     FennecuiPackage.Literals.PANEL_POSITION__ORDER = panelPosition_order;
 
@@ -3079,6 +3352,7 @@ export class FennecuiPackage extends BasicEPackage {
     uiDefaults_defaultLabelMode.setName('defaultLabelMode');
     uiDefaults_defaultLabelMode.setLowerBound(0);
     uiDefaults_defaultLabelMode.setUpperBound(1);
+    uiDefaults_defaultLabelMode.setDefaultValueLiteral("NAME");
     uiDefaultsClass.getEStructuralFeatures().push(uiDefaults_defaultLabelMode);
     FennecuiPackage.Literals.UI_DEFAULTS__DEFAULT_LABEL_MODE = uiDefaults_defaultLabelMode;
 
@@ -3087,6 +3361,7 @@ export class FennecuiPackage extends BasicEPackage {
     uiDefaults_showQualifiedNames.setName('showQualifiedNames');
     uiDefaults_showQualifiedNames.setLowerBound(0);
     uiDefaults_showQualifiedNames.setUpperBound(1);
+    uiDefaults_showQualifiedNames.setDefaultValueLiteral("false");
     uiDefaultsClass.getEStructuralFeatures().push(uiDefaults_showQualifiedNames);
     FennecuiPackage.Literals.UI_DEFAULTS__SHOW_QUALIFIED_NAMES = uiDefaults_showQualifiedNames;
 
@@ -3095,6 +3370,7 @@ export class FennecuiPackage extends BasicEPackage {
     uiDefaults_unknownTypeLabel.setName('unknownTypeLabel');
     uiDefaults_unknownTypeLabel.setLowerBound(0);
     uiDefaults_unknownTypeLabel.setUpperBound(1);
+    uiDefaults_unknownTypeLabel.setDefaultValueLiteral("<unnamed>");
     uiDefaultsClass.getEStructuralFeatures().push(uiDefaults_unknownTypeLabel);
     FennecuiPackage.Literals.UI_DEFAULTS__UNKNOWN_TYPE_LABEL = uiDefaults_unknownTypeLabel;
 
@@ -3145,6 +3421,7 @@ export class FennecuiPackage extends BasicEPackage {
     treeView_enabled.setName('enabled');
     treeView_enabled.setLowerBound(0);
     treeView_enabled.setUpperBound(1);
+    treeView_enabled.setDefaultValueLiteral("true");
     treeViewClass.getEStructuralFeatures().push(treeView_enabled);
     FennecuiPackage.Literals.TREE_VIEW__ENABLED = treeView_enabled;
 
@@ -3162,6 +3439,7 @@ export class FennecuiPackage extends BasicEPackage {
     treeView_showInActivityBar.setName('showInActivityBar');
     treeView_showInActivityBar.setLowerBound(0);
     treeView_showInActivityBar.setUpperBound(1);
+    treeView_showInActivityBar.setDefaultValueLiteral("false");
     treeViewClass.getEStructuralFeatures().push(treeView_showInActivityBar);
     FennecuiPackage.Literals.TREE_VIEW__SHOW_IN_ACTIVITY_BAR = treeView_showInActivityBar;
 
@@ -3178,6 +3456,7 @@ export class FennecuiPackage extends BasicEPackage {
     treeView_perspectiveOrder.setName('perspectiveOrder');
     treeView_perspectiveOrder.setLowerBound(0);
     treeView_perspectiveOrder.setUpperBound(1);
+    treeView_perspectiveOrder.setDefaultValueLiteral("100");
     treeViewClass.getEStructuralFeatures().push(treeView_perspectiveOrder);
     FennecuiPackage.Literals.TREE_VIEW__PERSPECTIVE_ORDER = treeView_perspectiveOrder;
 
@@ -3211,6 +3490,7 @@ export class FennecuiPackage extends BasicEPackage {
     treeFilter_scope.setName('scope');
     treeFilter_scope.setLowerBound(0);
     treeFilter_scope.setUpperBound(1);
+    treeFilter_scope.setDefaultValueLiteral("TYPE_ONLY");
     treeFilterClass.getEStructuralFeatures().push(treeFilter_scope);
     FennecuiPackage.Literals.TREE_FILTER__SCOPE = treeFilter_scope;
 
@@ -3227,6 +3507,7 @@ export class FennecuiPackage extends BasicEPackage {
     treeFilter_hidden.setName('hidden');
     treeFilter_hidden.setLowerBound(0);
     treeFilter_hidden.setUpperBound(1);
+    treeFilter_hidden.setDefaultValueLiteral("true");
     treeFilterClass.getEStructuralFeatures().push(treeFilter_hidden);
     FennecuiPackage.Literals.TREE_FILTER__HIDDEN = treeFilter_hidden;
 
@@ -3244,6 +3525,7 @@ export class FennecuiPackage extends BasicEPackage {
     packageResolverChain_autoResolveReferences.setName('autoResolveReferences');
     packageResolverChain_autoResolveReferences.setLowerBound(0);
     packageResolverChain_autoResolveReferences.setUpperBound(1);
+    packageResolverChain_autoResolveReferences.setDefaultValueLiteral("true");
     packageResolverChainClass.getEStructuralFeatures().push(packageResolverChain_autoResolveReferences);
     FennecuiPackage.Literals.PACKAGE_RESOLVER_CHAIN__AUTO_RESOLVE_REFERENCES = packageResolverChain_autoResolveReferences;
 
@@ -3252,6 +3534,7 @@ export class FennecuiPackage extends BasicEPackage {
     packageResolverChain_maxResolutionDepth.setName('maxResolutionDepth');
     packageResolverChain_maxResolutionDepth.setLowerBound(0);
     packageResolverChain_maxResolutionDepth.setUpperBound(1);
+    packageResolverChain_maxResolutionDepth.setDefaultValueLiteral("-1");
     packageResolverChainClass.getEStructuralFeatures().push(packageResolverChain_maxResolutionDepth);
     FennecuiPackage.Literals.PACKAGE_RESOLVER_CHAIN__MAX_RESOLUTION_DEPTH = packageResolverChain_maxResolutionDepth;
 
@@ -3294,6 +3577,7 @@ export class FennecuiPackage extends BasicEPackage {
     packageResolver_enabled.setName('enabled');
     packageResolver_enabled.setLowerBound(0);
     packageResolver_enabled.setUpperBound(1);
+    packageResolver_enabled.setDefaultValueLiteral("true");
     packageResolverClass.getEStructuralFeatures().push(packageResolver_enabled);
     FennecuiPackage.Literals.PACKAGE_RESOLVER__ENABLED = packageResolver_enabled;
 
@@ -3318,6 +3602,7 @@ export class FennecuiPackage extends BasicEPackage {
     packageResolver_stage.setName('stage');
     packageResolver_stage.setLowerBound(0);
     packageResolver_stage.setUpperBound(1);
+    packageResolver_stage.setDefaultValueLiteral("release");
     packageResolverClass.getEStructuralFeatures().push(packageResolver_stage);
     FennecuiPackage.Literals.PACKAGE_RESOLVER__STAGE = packageResolver_stage;
 
@@ -3391,6 +3676,7 @@ export class FennecuiPackage extends BasicEPackage {
     atlasConnection_autoConnect.setName('autoConnect');
     atlasConnection_autoConnect.setLowerBound(0);
     atlasConnection_autoConnect.setUpperBound(1);
+    atlasConnection_autoConnect.setDefaultValueLiteral("true");
     atlasConnectionClass.getEStructuralFeatures().push(atlasConnection_autoConnect);
     FennecuiPackage.Literals.ATLAS_CONNECTION__AUTO_CONNECT = atlasConnection_autoConnect;
 
@@ -3399,6 +3685,7 @@ export class FennecuiPackage extends BasicEPackage {
     atlasConnection_enabled.setName('enabled');
     atlasConnection_enabled.setLowerBound(0);
     atlasConnection_enabled.setUpperBound(1);
+    atlasConnection_enabled.setDefaultValueLiteral("true");
     atlasConnectionClass.getEStructuralFeatures().push(atlasConnection_enabled);
     FennecuiPackage.Literals.ATLAS_CONNECTION__ENABLED = atlasConnection_enabled;
 
@@ -3451,6 +3738,1380 @@ export class FennecuiPackage extends BasicEPackage {
     customIconDefinitionClass.getEStructuralFeatures().push(customIconDefinition_keywords);
     FennecuiPackage.Literals.CUSTOM_ICON_DEFINITION__KEYWORDS = customIconDefinition_keywords;
 
+    // Create PatternKind enum
+    const patternKindEnumType = new BasicEEnum();
+    patternKindEnumType.setName('PatternKind');
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("GLOB");
+      literal.setValue(0);
+      literal.setLiteral("GLOB");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(PatternKind.GLOB);
+      patternKindEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("REGEX");
+      literal.setValue(1);
+      literal.setLiteral("REGEX");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(PatternKind.REGEX);
+      patternKindEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("SUFFIX");
+      literal.setValue(2);
+      literal.setLiteral("SUFFIX");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(PatternKind.SUFFIX);
+      patternKindEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("PREFIX");
+      literal.setValue(3);
+      literal.setLiteral("PREFIX");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(PatternKind.PREFIX);
+      patternKindEnumType.addLiteral(literal);
+    }
+    {
+      const annotation = new BasicEAnnotation();
+      annotation.setSource("http://www.eclipse.org/emf/2002/GenModel");
+      annotation.getDetails().putByKey("documentation", "Kind of file pattern used for resource discovery.");
+      patternKindEnumType.getEAnnotations().push(annotation);
+    }
+    FennecuiPackage.Literals.PATTERN_KIND = patternKindEnumType;
+    this.getEClassifiers().push(patternKindEnumType);
+
+    // Create IconLibrary enum
+    const iconLibraryEnumType = new BasicEEnum();
+    iconLibraryEnumType.setName('IconLibrary');
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("MATERIAL_SYMBOLS");
+      literal.setValue(0);
+      literal.setLiteral("MATERIAL_SYMBOLS");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(IconLibrary.MATERIAL_SYMBOLS);
+      iconLibraryEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("FONT_AWESOME");
+      literal.setValue(1);
+      literal.setLiteral("FONT_AWESOME");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(IconLibrary.FONT_AWESOME);
+      iconLibraryEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("LUCIDE");
+      literal.setValue(2);
+      literal.setLiteral("LUCIDE");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(IconLibrary.LUCIDE);
+      iconLibraryEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("CUSTOM");
+      literal.setValue(3);
+      literal.setLiteral("CUSTOM");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(IconLibrary.CUSTOM);
+      iconLibraryEnumType.addLiteral(literal);
+    }
+    {
+      const annotation = new BasicEAnnotation();
+      annotation.setSource("http://www.eclipse.org/emf/2002/GenModel");
+      annotation.getDetails().putByKey("documentation", "Known icon libraries for UI rendering.");
+      iconLibraryEnumType.getEAnnotations().push(annotation);
+    }
+    FennecuiPackage.Literals.ICON_LIBRARY = iconLibraryEnumType;
+    this.getEClassifiers().push(iconLibraryEnumType);
+
+    // Create LabelMode enum
+    const labelModeEnumType = new BasicEEnum();
+    labelModeEnumType.setName('LabelMode');
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("ID");
+      literal.setValue(0);
+      literal.setLiteral("ID");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(LabelMode.ID);
+      labelModeEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("NAME");
+      literal.setValue(1);
+      literal.setLiteral("NAME");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(LabelMode.NAME);
+      labelModeEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("TEMPLATE");
+      literal.setValue(2);
+      literal.setLiteral("TEMPLATE");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(LabelMode.TEMPLATE);
+      labelModeEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("OCL");
+      literal.setValue(3);
+      literal.setLiteral("OCL");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(LabelMode.OCL);
+      labelModeEnumType.addLiteral(literal);
+    }
+    {
+      const annotation = new BasicEAnnotation();
+      annotation.setSource("http://www.eclipse.org/emf/2002/GenModel");
+      annotation.getDetails().putByKey("documentation", "Strategy for computing object labels in the UI.");
+      labelModeEnumType.getEAnnotations().push(annotation);
+    }
+    FennecuiPackage.Literals.LABEL_MODE = labelModeEnumType;
+    this.getEClassifiers().push(labelModeEnumType);
+
+    // Create MappingScope enum
+    const mappingScopeEnumType = new BasicEEnum();
+    mappingScopeEnumType.setName('MappingScope');
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("TYPE_ONLY");
+      literal.setValue(0);
+      literal.setLiteral("TYPE_ONLY");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(MappingScope.TYPE_ONLY);
+      mappingScopeEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("TYPE_AND_SUBTYPES");
+      literal.setValue(1);
+      literal.setLiteral("TYPE_AND_SUBTYPES");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(MappingScope.TYPE_AND_SUBTYPES);
+      mappingScopeEnumType.addLiteral(literal);
+    }
+    {
+      const annotation = new BasicEAnnotation();
+      annotation.setSource("http://www.eclipse.org/emf/2002/GenModel");
+      annotation.getDetails().putByKey("documentation", "Scope for type-based rules: exact type or including subtypes.");
+      mappingScopeEnumType.getEAnnotations().push(annotation);
+    }
+    FennecuiPackage.Literals.MAPPING_SCOPE = mappingScopeEnumType;
+    this.getEClassifiers().push(mappingScopeEnumType);
+
+    // Create FilterType enum
+    const filterTypeEnumType = new BasicEEnum();
+    filterTypeEnumType.setName('FilterType');
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("ECLASS_TYPE");
+      literal.setValue(0);
+      literal.setLiteral("ECLASS_TYPE");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(FilterType.ECLASS_TYPE);
+      filterTypeEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("ELEMENT");
+      literal.setValue(1);
+      literal.setLiteral("ELEMENT");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(FilterType.ELEMENT);
+      filterTypeEnumType.addLiteral(literal);
+    }
+    {
+      const annotation = new BasicEAnnotation();
+      annotation.setSource("http://www.eclipse.org/emf/2002/GenModel");
+      annotation.getDetails().putByKey("documentation", "Type of tree view filter.");
+      filterTypeEnumType.getEAnnotations().push(annotation);
+    }
+    FennecuiPackage.Literals.FILTER_TYPE = filterTypeEnumType;
+    this.getEClassifiers().push(filterTypeEnumType);
+
+    // Create FontWeight enum
+    const fontWeightEnumType = new BasicEEnum();
+    fontWeightEnumType.setName('FontWeight');
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("NORMAL");
+      literal.setValue(0);
+      literal.setLiteral("NORMAL");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(FontWeight.NORMAL);
+      fontWeightEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("BOLD");
+      literal.setValue(1);
+      literal.setLiteral("BOLD");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(FontWeight.BOLD);
+      fontWeightEnumType.addLiteral(literal);
+    }
+    {
+      const annotation = new BasicEAnnotation();
+      annotation.setSource("http://www.eclipse.org/emf/2002/GenModel");
+      annotation.getDetails().putByKey("documentation", "Font weight for text styling.");
+      fontWeightEnumType.getEAnnotations().push(annotation);
+    }
+    FennecuiPackage.Literals.FONT_WEIGHT = fontWeightEnumType;
+    this.getEClassifiers().push(fontWeightEnumType);
+
+    // Create SortDirection enum
+    const sortDirectionEnumType = new BasicEEnum();
+    sortDirectionEnumType.setName('SortDirection');
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("ASC");
+      literal.setValue(0);
+      literal.setLiteral("ASC");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(SortDirection.ASC);
+      sortDirectionEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("DESC");
+      literal.setValue(1);
+      literal.setLiteral("DESC");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(SortDirection.DESC);
+      sortDirectionEnumType.addLiteral(literal);
+    }
+    {
+      const annotation = new BasicEAnnotation();
+      annotation.setSource("http://www.eclipse.org/emf/2002/GenModel");
+      annotation.getDetails().putByKey("documentation", "Direction for sorting operations.");
+      sortDirectionEnumType.getEAnnotations().push(annotation);
+    }
+    FennecuiPackage.Literals.SORT_DIRECTION = sortDirectionEnumType;
+    this.getEClassifiers().push(sortDirectionEnumType);
+
+    // Create Visibility enum
+    const visibilityEnumType = new BasicEEnum();
+    visibilityEnumType.setName('Visibility');
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("DEFAULT");
+      literal.setValue(0);
+      literal.setLiteral("DEFAULT");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(Visibility.DEFAULT);
+      visibilityEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("VISIBLE");
+      literal.setValue(1);
+      literal.setLiteral("VISIBLE");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(Visibility.VISIBLE);
+      visibilityEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("HIDDEN");
+      literal.setValue(2);
+      literal.setLiteral("HIDDEN");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(Visibility.HIDDEN);
+      visibilityEnumType.addLiteral(literal);
+    }
+    {
+      const annotation = new BasicEAnnotation();
+      annotation.setSource("http://www.eclipse.org/emf/2002/GenModel");
+      annotation.getDetails().putByKey("documentation", "Visibility state for inspector features.");
+      visibilityEnumType.getEAnnotations().push(annotation);
+    }
+    FennecuiPackage.Literals.VISIBILITY = visibilityEnumType;
+    this.getEClassifiers().push(visibilityEnumType);
+
+    // Create ActionScope enum
+    const actionScopeEnumType = new BasicEEnum();
+    actionScopeEnumType.setName('ActionScope');
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("OBJECT");
+      literal.setValue(0);
+      literal.setLiteral("OBJECT");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(ActionScope.OBJECT);
+      actionScopeEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("EDITOR");
+      literal.setValue(1);
+      literal.setLiteral("EDITOR");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(ActionScope.EDITOR);
+      actionScopeEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("BOTH");
+      literal.setValue(2);
+      literal.setLiteral("BOTH");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(ActionScope.BOTH);
+      actionScopeEnumType.addLiteral(literal);
+    }
+    {
+      const annotation = new BasicEAnnotation();
+      annotation.setSource("http://www.eclipse.org/emf/2002/GenModel");
+      annotation.getDetails().putByKey("documentation", "Context where a quick action is available.");
+      actionScopeEnumType.getEAnnotations().push(annotation);
+    }
+    FennecuiPackage.Literals.ACTION_SCOPE = actionScopeEnumType;
+    this.getEClassifiers().push(actionScopeEnumType);
+
+    // Create ActionType enum
+    const actionTypeEnumType = new BasicEEnum();
+    actionTypeEnumType.setName('ActionType');
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("QUERY");
+      literal.setValue(0);
+      literal.setLiteral("QUERY");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(ActionType.QUERY);
+      actionTypeEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("VALIDATION");
+      literal.setValue(1);
+      literal.setLiteral("VALIDATION");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(ActionType.VALIDATION);
+      actionTypeEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("DOCUMENTATION");
+      literal.setValue(2);
+      literal.setLiteral("DOCUMENTATION");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(ActionType.DOCUMENTATION);
+      actionTypeEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("TRANSFORMATION");
+      literal.setValue(3);
+      literal.setLiteral("TRANSFORMATION");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(ActionType.TRANSFORMATION);
+      actionTypeEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("CUSTOM");
+      literal.setValue(4);
+      literal.setLiteral("CUSTOM");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(ActionType.CUSTOM);
+      actionTypeEnumType.addLiteral(literal);
+    }
+    {
+      const annotation = new BasicEAnnotation();
+      annotation.setSource("http://www.eclipse.org/emf/2002/GenModel");
+      annotation.getDetails().putByKey("documentation", "Classification of action purpose.");
+      actionTypeEnumType.getEAnnotations().push(annotation);
+    }
+    FennecuiPackage.Literals.ACTION_TYPE = actionTypeEnumType;
+    this.getEClassifiers().push(actionTypeEnumType);
+
+    // Create HttpMethod enum
+    const httpMethodEnumType = new BasicEEnum();
+    httpMethodEnumType.setName('HttpMethod');
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("GET");
+      literal.setValue(0);
+      literal.setLiteral("GET");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(HttpMethod.GET);
+      httpMethodEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("POST");
+      literal.setValue(1);
+      literal.setLiteral("POST");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(HttpMethod.POST);
+      httpMethodEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("PUT");
+      literal.setValue(2);
+      literal.setLiteral("PUT");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(HttpMethod.PUT);
+      httpMethodEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("PATCH");
+      literal.setValue(3);
+      literal.setLiteral("PATCH");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(HttpMethod.PATCH);
+      httpMethodEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("DELETE");
+      literal.setValue(4);
+      literal.setLiteral("DELETE");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(HttpMethod.DELETE);
+      httpMethodEnumType.addLiteral(literal);
+    }
+    {
+      const annotation = new BasicEAnnotation();
+      annotation.setSource("http://www.eclipse.org/emf/2002/GenModel");
+      annotation.getDetails().putByKey("documentation", "HTTP method for remote action endpoints.");
+      httpMethodEnumType.getEAnnotations().push(annotation);
+    }
+    FennecuiPackage.Literals.HTTP_METHOD = httpMethodEnumType;
+    this.getEClassifiers().push(httpMethodEnumType);
+
+    // Create SerializationType enum
+    const serializationTypeEnumType = new BasicEEnum();
+    serializationTypeEnumType.setName('SerializationType');
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("QUERY_PARAMS");
+      literal.setValue(0);
+      literal.setLiteral("QUERY_PARAMS");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(SerializationType.QUERY_PARAMS);
+      serializationTypeEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("JSON_BODY");
+      literal.setValue(1);
+      literal.setLiteral("JSON_BODY");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(SerializationType.JSON_BODY);
+      serializationTypeEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("XMI_BODY");
+      literal.setValue(2);
+      literal.setLiteral("XMI_BODY");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(SerializationType.XMI_BODY);
+      serializationTypeEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("MULTIPART");
+      literal.setValue(3);
+      literal.setLiteral("MULTIPART");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(SerializationType.MULTIPART);
+      serializationTypeEnumType.addLiteral(literal);
+    }
+    {
+      const annotation = new BasicEAnnotation();
+      annotation.setSource("http://www.eclipse.org/emf/2002/GenModel");
+      annotation.getDetails().putByKey("documentation", "How action input data is serialized for remote transport.");
+      serializationTypeEnumType.getEAnnotations().push(annotation);
+    }
+    FennecuiPackage.Literals.SERIALIZATION_TYPE = serializationTypeEnumType;
+    this.getEClassifiers().push(serializationTypeEnumType);
+
+    // Create AuthType enum
+    const authTypeEnumType = new BasicEEnum();
+    authTypeEnumType.setName('AuthType');
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("NONE");
+      literal.setValue(0);
+      literal.setLiteral("NONE");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(AuthType.NONE);
+      authTypeEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("BASIC");
+      literal.setValue(1);
+      literal.setLiteral("BASIC");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(AuthType.BASIC);
+      authTypeEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("BEARER");
+      literal.setValue(2);
+      literal.setLiteral("BEARER");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(AuthType.BEARER);
+      authTypeEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("API_KEY");
+      literal.setValue(3);
+      literal.setLiteral("API_KEY");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(AuthType.API_KEY);
+      authTypeEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("OAUTH2");
+      literal.setValue(4);
+      literal.setLiteral("OAUTH2");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(AuthType.OAUTH2);
+      authTypeEnumType.addLiteral(literal);
+    }
+    {
+      const annotation = new BasicEAnnotation();
+      annotation.setSource("http://www.eclipse.org/emf/2002/GenModel");
+      annotation.getDetails().putByKey("documentation", "Authentication method for remote action endpoints.");
+      authTypeEnumType.getEAnnotations().push(annotation);
+    }
+    FennecuiPackage.Literals.AUTH_TYPE = authTypeEnumType;
+    this.getEClassifiers().push(authTypeEnumType);
+
+    // Create ExecutionMode enum
+    const executionModeEnumType = new BasicEEnum();
+    executionModeEnumType.setName('ExecutionMode');
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("SYNC");
+      literal.setValue(0);
+      literal.setLiteral("SYNC");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(ExecutionMode.SYNC);
+      executionModeEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("ASYNC");
+      literal.setValue(1);
+      literal.setLiteral("ASYNC");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(ExecutionMode.ASYNC);
+      executionModeEnumType.addLiteral(literal);
+    }
+    {
+      const annotation = new BasicEAnnotation();
+      annotation.setSource("http://www.eclipse.org/emf/2002/GenModel");
+      annotation.getDetails().putByKey("documentation", "Whether a remote action is executed synchronously or asynchronously.");
+      executionModeEnumType.getEAnnotations().push(annotation);
+    }
+    FennecuiPackage.Literals.EXECUTION_MODE = executionModeEnumType;
+    this.getEClassifiers().push(executionModeEnumType);
+
+    // Create ParameterType enum
+    const parameterTypeEnumType = new BasicEEnum();
+    parameterTypeEnumType.setName('ParameterType');
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("STRING");
+      literal.setValue(0);
+      literal.setLiteral("STRING");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(ParameterType.STRING);
+      parameterTypeEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("NUMBER");
+      literal.setValue(1);
+      literal.setLiteral("NUMBER");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(ParameterType.NUMBER);
+      parameterTypeEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("BOOLEAN");
+      literal.setValue(2);
+      literal.setLiteral("BOOLEAN");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(ParameterType.BOOLEAN);
+      parameterTypeEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("DATE");
+      literal.setValue(3);
+      literal.setLiteral("DATE");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(ParameterType.DATE);
+      parameterTypeEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("ENUM");
+      literal.setValue(4);
+      literal.setLiteral("ENUM");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(ParameterType.ENUM);
+      parameterTypeEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("FILE");
+      literal.setValue(5);
+      literal.setLiteral("FILE");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(ParameterType.FILE);
+      parameterTypeEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("ECLASS_REF");
+      literal.setValue(6);
+      literal.setLiteral("ECLASS_REF");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(ParameterType.ECLASS_REF);
+      parameterTypeEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("EOBJECT_REF");
+      literal.setValue(7);
+      literal.setLiteral("EOBJECT_REF");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(ParameterType.EOBJECT_REF);
+      parameterTypeEnumType.addLiteral(literal);
+    }
+    {
+      const annotation = new BasicEAnnotation();
+      annotation.setSource("http://www.eclipse.org/emf/2002/GenModel");
+      annotation.getDetails().putByKey("documentation", "Data type of an action parameter.");
+      parameterTypeEnumType.getEAnnotations().push(annotation);
+    }
+    FennecuiPackage.Literals.PARAMETER_TYPE = parameterTypeEnumType;
+    this.getEClassifiers().push(parameterTypeEnumType);
+
+    // Create ReturnType enum
+    const returnTypeEnumType = new BasicEEnum();
+    returnTypeEnumType.setName('ReturnType');
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("FILE");
+      literal.setValue(0);
+      literal.setLiteral("FILE");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(ReturnType.FILE);
+      returnTypeEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("VALIDATION_MESSAGES");
+      literal.setValue(1);
+      literal.setLiteral("VALIDATION_MESSAGES");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(ReturnType.VALIDATION_MESSAGES);
+      returnTypeEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("MARKDOWN");
+      literal.setValue(2);
+      literal.setLiteral("MARKDOWN");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(ReturnType.MARKDOWN);
+      returnTypeEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("XMI");
+      literal.setValue(3);
+      literal.setLiteral("XMI");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(ReturnType.XMI);
+      returnTypeEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("JSON");
+      literal.setValue(4);
+      literal.setLiteral("JSON");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(ReturnType.JSON);
+      returnTypeEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("HTML");
+      literal.setValue(5);
+      literal.setLiteral("HTML");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(ReturnType.HTML);
+      returnTypeEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("IMAGE");
+      literal.setValue(6);
+      literal.setLiteral("IMAGE");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(ReturnType.IMAGE);
+      returnTypeEnumType.addLiteral(literal);
+    }
+    {
+      const annotation = new BasicEAnnotation();
+      annotation.setSource("http://www.eclipse.org/emf/2002/GenModel");
+      annotation.getDetails().putByKey("documentation", "Type of artifact returned by an action.");
+      returnTypeEnumType.getEAnnotations().push(annotation);
+    }
+    FennecuiPackage.Literals.RETURN_TYPE = returnTypeEnumType;
+    this.getEClassifiers().push(returnTypeEnumType);
+
+    // Create FileHandling enum
+    const fileHandlingEnumType = new BasicEEnum();
+    fileHandlingEnumType.setName('FileHandling');
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("DOWNLOAD");
+      literal.setValue(0);
+      literal.setLiteral("DOWNLOAD");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(FileHandling.DOWNLOAD);
+      fileHandlingEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("WORKSPACE_SAVE");
+      literal.setValue(1);
+      literal.setLiteral("WORKSPACE_SAVE");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(FileHandling.WORKSPACE_SAVE);
+      fileHandlingEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("OPEN");
+      literal.setValue(2);
+      literal.setLiteral("OPEN");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(FileHandling.OPEN);
+      fileHandlingEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("AUTO");
+      literal.setValue(3);
+      literal.setLiteral("AUTO");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(FileHandling.AUTO);
+      fileHandlingEnumType.addLiteral(literal);
+    }
+    {
+      const annotation = new BasicEAnnotation();
+      annotation.setSource("http://www.eclipse.org/emf/2002/GenModel");
+      annotation.getDetails().putByKey("documentation", "How a file artifact should be handled after action execution.");
+      fileHandlingEnumType.getEAnnotations().push(annotation);
+    }
+    FennecuiPackage.Literals.FILE_HANDLING = fileHandlingEnumType;
+    this.getEClassifiers().push(fileHandlingEnumType);
+
+    // Create XmiImportMode enum
+    const xmiImportModeEnumType = new BasicEEnum();
+    xmiImportModeEnumType.setName('XmiImportMode');
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("NEW_RESOURCE");
+      literal.setValue(0);
+      literal.setLiteral("NEW_RESOURCE");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(XmiImportMode.NEW_RESOURCE);
+      xmiImportModeEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("REPLACE_RESOURCE");
+      literal.setValue(1);
+      literal.setLiteral("REPLACE_RESOURCE");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(XmiImportMode.REPLACE_RESOURCE);
+      xmiImportModeEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("MERGE_INTO_EXISTING");
+      literal.setValue(2);
+      literal.setLiteral("MERGE_INTO_EXISTING");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(XmiImportMode.MERGE_INTO_EXISTING);
+      xmiImportModeEnumType.addLiteral(literal);
+    }
+    {
+      const annotation = new BasicEAnnotation();
+      annotation.setSource("http://www.eclipse.org/emf/2002/GenModel");
+      annotation.getDetails().putByKey("documentation", "How XMI result artifacts are imported into the working resource set.");
+      xmiImportModeEnumType.getEAnnotations().push(annotation);
+    }
+    FennecuiPackage.Literals.XMI_IMPORT_MODE = xmiImportModeEnumType;
+    this.getEClassifiers().push(xmiImportModeEnumType);
+
+    // Create ExecutionEnvironment enum
+    const executionEnvironmentEnumType = new BasicEEnum();
+    executionEnvironmentEnumType.setName('ExecutionEnvironment');
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("MAIN_THREAD");
+      literal.setValue(0);
+      literal.setLiteral("MAIN_THREAD");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(ExecutionEnvironment.MAIN_THREAD);
+      executionEnvironmentEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("WEB_WORKER");
+      literal.setValue(1);
+      literal.setLiteral("WEB_WORKER");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(ExecutionEnvironment.WEB_WORKER);
+      executionEnvironmentEnumType.addLiteral(literal);
+    }
+    {
+      const annotation = new BasicEAnnotation();
+      annotation.setSource("http://www.eclipse.org/emf/2002/GenModel");
+      annotation.getDetails().putByKey("documentation", "Execution environment for internal action handlers.");
+      executionEnvironmentEnumType.getEAnnotations().push(annotation);
+    }
+    FennecuiPackage.Literals.EXECUTION_ENVIRONMENT = executionEnvironmentEnumType;
+    this.getEClassifiers().push(executionEnvironmentEnumType);
+
+    // Create LifecycleEventType enum
+    const lifecycleEventTypeEnumType = new BasicEEnum();
+    lifecycleEventTypeEnumType.setName('LifecycleEventType');
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("WORKSPACE_OPENED");
+      literal.setValue(0);
+      literal.setLiteral("WORKSPACE_OPENED");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(LifecycleEventType.WORKSPACE_OPENED);
+      lifecycleEventTypeEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("WORKSPACE_CLOSED");
+      literal.setValue(1);
+      literal.setLiteral("WORKSPACE_CLOSED");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(LifecycleEventType.WORKSPACE_CLOSED);
+      lifecycleEventTypeEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("PERSPECTIVE_CHANGED");
+      literal.setValue(2);
+      literal.setLiteral("PERSPECTIVE_CHANGED");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(LifecycleEventType.PERSPECTIVE_CHANGED);
+      lifecycleEventTypeEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("FILE_SAVED");
+      literal.setValue(3);
+      literal.setLiteral("FILE_SAVED");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(LifecycleEventType.FILE_SAVED);
+      lifecycleEventTypeEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("FILE_OPENED");
+      literal.setValue(4);
+      literal.setLiteral("FILE_OPENED");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(LifecycleEventType.FILE_OPENED);
+      lifecycleEventTypeEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("MODEL_LOADED");
+      literal.setValue(5);
+      literal.setLiteral("MODEL_LOADED");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(LifecycleEventType.MODEL_LOADED);
+      lifecycleEventTypeEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("MODEL_UNLOADED");
+      literal.setValue(6);
+      literal.setLiteral("MODEL_UNLOADED");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(LifecycleEventType.MODEL_UNLOADED);
+      lifecycleEventTypeEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("VALIDATION_COMPLETED");
+      literal.setValue(7);
+      literal.setLiteral("VALIDATION_COMPLETED");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(LifecycleEventType.VALIDATION_COMPLETED);
+      lifecycleEventTypeEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("EDITOR_ACTIVATED");
+      literal.setValue(8);
+      literal.setLiteral("EDITOR_ACTIVATED");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(LifecycleEventType.EDITOR_ACTIVATED);
+      lifecycleEventTypeEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("EDITOR_DEACTIVATED");
+      literal.setValue(9);
+      literal.setLiteral("EDITOR_DEACTIVATED");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(LifecycleEventType.EDITOR_DEACTIVATED);
+      lifecycleEventTypeEnumType.addLiteral(literal);
+    }
+    {
+      const annotation = new BasicEAnnotation();
+      annotation.setSource("http://www.eclipse.org/emf/2002/GenModel");
+      annotation.getDetails().putByKey("documentation", "Application lifecycle events that can trigger actions.");
+      lifecycleEventTypeEnumType.getEAnnotations().push(annotation);
+    }
+    FennecuiPackage.Literals.LIFECYCLE_EVENT_TYPE = lifecycleEventTypeEnumType;
+    this.getEClassifiers().push(lifecycleEventTypeEnumType);
+
+    // Create DomainChangeType enum
+    const domainChangeTypeEnumType = new BasicEEnum();
+    domainChangeTypeEnumType.setName('DomainChangeType');
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("CREATE");
+      literal.setValue(0);
+      literal.setLiteral("CREATE");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(DomainChangeType.CREATE);
+      domainChangeTypeEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("DELETE");
+      literal.setValue(1);
+      literal.setLiteral("DELETE");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(DomainChangeType.DELETE);
+      domainChangeTypeEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("SET");
+      literal.setValue(2);
+      literal.setLiteral("SET");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(DomainChangeType.SET);
+      domainChangeTypeEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("ADD");
+      literal.setValue(3);
+      literal.setLiteral("ADD");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(DomainChangeType.ADD);
+      domainChangeTypeEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("REMOVE");
+      literal.setValue(4);
+      literal.setLiteral("REMOVE");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(DomainChangeType.REMOVE);
+      domainChangeTypeEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("MOVE");
+      literal.setValue(5);
+      literal.setLiteral("MOVE");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(DomainChangeType.MOVE);
+      domainChangeTypeEnumType.addLiteral(literal);
+    }
+    {
+      const annotation = new BasicEAnnotation();
+      annotation.setSource("http://www.eclipse.org/emf/2002/GenModel");
+      annotation.getDetails().putByKey("documentation", "Type of domain model change that can trigger actions.");
+      domainChangeTypeEnumType.getEAnnotations().push(annotation);
+    }
+    FennecuiPackage.Literals.DOMAIN_CHANGE_TYPE = domainChangeTypeEnumType;
+    this.getEClassifiers().push(domainChangeTypeEnumType);
+
+    // Create ExecuteMode enum
+    const executeModeEnumType = new BasicEEnum();
+    executeModeEnumType.setName('ExecuteMode');
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("ALL");
+      literal.setValue(0);
+      literal.setLiteral("ALL");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(ExecuteMode.ALL);
+      executeModeEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("FIRST_MATCH");
+      literal.setValue(1);
+      literal.setLiteral("FIRST_MATCH");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(ExecuteMode.FIRST_MATCH);
+      executeModeEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("SEQUENTIAL");
+      literal.setValue(2);
+      literal.setLiteral("SEQUENTIAL");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(ExecuteMode.SEQUENTIAL);
+      executeModeEnumType.addLiteral(literal);
+    }
+    {
+      const annotation = new BasicEAnnotation();
+      annotation.setSource("http://www.eclipse.org/emf/2002/GenModel");
+      annotation.getDetails().putByKey("documentation", "How multiple actions in an event mapping are executed.");
+      executeModeEnumType.getEAnnotations().push(annotation);
+    }
+    FennecuiPackage.Literals.EXECUTE_MODE = executeModeEnumType;
+    this.getEClassifiers().push(executeModeEnumType);
+
+    // Create ModelSourceKind enum
+    const modelSourceKindEnumType = new BasicEEnum();
+    modelSourceKindEnumType.setName('ModelSourceKind');
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("ECORE");
+      literal.setValue(0);
+      literal.setLiteral("ECORE");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(ModelSourceKind.ECORE);
+      modelSourceKindEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("GENMODEL");
+      literal.setValue(1);
+      literal.setLiteral("GENMODEL");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(ModelSourceKind.GENMODEL);
+      modelSourceKindEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("XMI");
+      literal.setValue(2);
+      literal.setLiteral("XMI");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(ModelSourceKind.XMI);
+      modelSourceKindEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("EMF_PACKAGE_CLASS");
+      literal.setValue(3);
+      literal.setLiteral("EMF_PACKAGE_CLASS");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(ModelSourceKind.EMF_PACKAGE_CLASS);
+      modelSourceKindEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("CUSTOM");
+      literal.setValue(4);
+      literal.setLiteral("CUSTOM");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(ModelSourceKind.CUSTOM);
+      modelSourceKindEnumType.addLiteral(literal);
+    }
+    {
+      const annotation = new BasicEAnnotation();
+      annotation.setSource("http://www.eclipse.org/emf/2002/GenModel");
+      annotation.getDetails().putByKey("documentation", "Kind of model source for bootstrapping the editor's internal model factory.");
+      modelSourceKindEnumType.getEAnnotations().push(annotation);
+    }
+    FennecuiPackage.Literals.MODEL_SOURCE_KIND = modelSourceKindEnumType;
+    this.getEClassifiers().push(modelSourceKindEnumType);
+
+    // Create ResolutionStrategy enum
+    const resolutionStrategyEnumType = new BasicEEnum();
+    resolutionStrategyEnumType.setName('ResolutionStrategy');
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("RELATIVE_TO_CONFIG");
+      literal.setValue(0);
+      literal.setLiteral("RELATIVE_TO_CONFIG");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(ResolutionStrategy.RELATIVE_TO_CONFIG);
+      resolutionStrategyEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("RELATIVE_TO_WORKSPACE");
+      literal.setValue(1);
+      literal.setLiteral("RELATIVE_TO_WORKSPACE");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(ResolutionStrategy.RELATIVE_TO_WORKSPACE);
+      resolutionStrategyEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("ABSOLUTE_OR_URI");
+      literal.setValue(2);
+      literal.setLiteral("ABSOLUTE_OR_URI");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(ResolutionStrategy.ABSOLUTE_OR_URI);
+      resolutionStrategyEnumType.addLiteral(literal);
+    }
+    {
+      const annotation = new BasicEAnnotation();
+      annotation.setSource("http://www.eclipse.org/emf/2002/GenModel");
+      annotation.getDetails().putByKey("documentation", "Strategy for resolving relative paths and URIs.");
+      resolutionStrategyEnumType.getEAnnotations().push(annotation);
+    }
+    FennecuiPackage.Literals.RESOLUTION_STRATEGY = resolutionStrategyEnumType;
+    this.getEClassifiers().push(resolutionStrategyEnumType);
+
+    // Create SelectionMode enum
+    const selectionModeEnumType = new BasicEEnum();
+    selectionModeEnumType.setName('SelectionMode');
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("DEFAULT_ALL");
+      literal.setValue(0);
+      literal.setLiteral("DEFAULT_ALL");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(SelectionMode.DEFAULT_ALL);
+      selectionModeEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("FILTERED_ONLY");
+      literal.setValue(1);
+      literal.setLiteral("FILTERED_ONLY");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(SelectionMode.FILTERED_ONLY);
+      selectionModeEnumType.addLiteral(literal);
+    }
+    {
+      const annotation = new BasicEAnnotation();
+      annotation.setSource("http://www.eclipse.org/emf/2002/GenModel");
+      annotation.getDetails().putByKey("documentation", "Mode for candidate selection when setting references.");
+      selectionModeEnumType.getEAnnotations().push(annotation);
+    }
+    FennecuiPackage.Literals.SELECTION_MODE = selectionModeEnumType;
+    this.getEClassifiers().push(selectionModeEnumType);
+
+    // Create PanelLocation enum
+    const panelLocationEnumType = new BasicEEnum();
+    panelLocationEnumType.setName('PanelLocation');
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("PRIMARY");
+      literal.setValue(0);
+      literal.setLiteral("PRIMARY");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(PanelLocation.PRIMARY);
+      panelLocationEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("SECONDARY");
+      literal.setValue(1);
+      literal.setLiteral("SECONDARY");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(PanelLocation.SECONDARY);
+      panelLocationEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("BOTTOM");
+      literal.setValue(2);
+      literal.setLiteral("BOTTOM");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(PanelLocation.BOTTOM);
+      panelLocationEnumType.addLiteral(literal);
+    }
+    {
+      const annotation = new BasicEAnnotation();
+      annotation.setSource("http://www.eclipse.org/emf/2002/GenModel");
+      annotation.getDetails().putByKey("documentation", "Available locations for panels in the layout.");
+      panelLocationEnumType.getEAnnotations().push(annotation);
+    }
+    FennecuiPackage.Literals.PANEL_LOCATION = panelLocationEnumType;
+    this.getEClassifiers().push(panelLocationEnumType);
+
+    // Create PackageResolverKind enum
+    const packageResolverKindEnumType = new BasicEEnum();
+    packageResolverKindEnumType.setName('PackageResolverKind');
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("LOCAL");
+      literal.setValue(0);
+      literal.setLiteral("LOCAL");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(PackageResolverKind.LOCAL);
+      packageResolverKindEnumType.addLiteral(literal);
+    }
+    {
+      const literal = new BasicEEnumLiteral();
+      literal.setName("MODEL_ATLAS");
+      literal.setValue(1);
+      literal.setLiteral("MODEL_ATLAS");
+      // the generated string constant is the literal's instance, so
+      // createFromString returns the value the generated type declares (#53)
+      literal.setInstance(PackageResolverKind.MODEL_ATLAS);
+      packageResolverKindEnumType.addLiteral(literal);
+    }
+    {
+      const annotation = new BasicEAnnotation();
+      annotation.setSource("http://www.eclipse.org/emf/2002/GenModel");
+      annotation.getDetails().putByKey("documentation", "Kind of package resolver for cascaded EPackage resolution.");
+      packageResolverKindEnumType.getEAnnotations().push(annotation);
+    }
+    FennecuiPackage.Literals.PACKAGE_RESOLVER_KIND = packageResolverKindEnumType;
+    this.getEClassifiers().push(packageResolverKindEnumType);
+
 
     // ============================================
     // Set ESuperTypes (must be done after all classes are created)
@@ -3465,8 +5126,15 @@ export class FennecuiPackage extends BasicEPackage {
     (FennecuiPackage.Literals.CUSTOM_EVENT as BasicEClass).getESuperTypes().push(FennecuiPackage.Literals.EVENT_SPEC);
 
     // ============================================
-    // Set ETypes for EReferences (must be done after all classes are created)
+    // Set ETypes for all features (must be done after all classes are created).
+    // An EAttribute without eType leaves the XMI reader no EDataType to
+    // convert against - every value would arrive as a raw string (#37)
     // ============================================
+    (FennecuiPackage.Literals.EDITOR_CONFIG__ID as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.EDITOR_CONFIG__NAME as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.EDITOR_CONFIG__DESCRIPTION as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.EDITOR_CONFIG__CONFIG_FILE_EXTENSIONS as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.EDITOR_CONFIG__ENABLED as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EBoolean')!);
     (FennecuiPackage.Literals.EDITOR_CONFIG__MODEL_SOURCES as BasicEReference).setEType(FennecuiPackage.Literals.MODEL_SOURCE);
     (FennecuiPackage.Literals.EDITOR_CONFIG__MODEL_REPOSITORIES as BasicEReference).setEType(FennecuiPackage.Literals.MODEL_REPOSITORY);
     (FennecuiPackage.Literals.EDITOR_CONFIG__INSTANCE_SOURCES as BasicEReference).setEType(FennecuiPackage.Literals.INSTANCE_SOURCE);
@@ -3488,42 +5156,306 @@ export class FennecuiPackage extends BasicEPackage {
     (FennecuiPackage.Literals.EDITOR_CONFIG__UI_DEFAULTS as BasicEReference).setEType(FennecuiPackage.Literals.UI_DEFAULTS);
     (FennecuiPackage.Literals.EDITOR_CONFIG__LAYOUT_CONFIG as BasicEReference).setEType(FennecuiPackage.Literals.LAYOUT_CONFIG);
     (FennecuiPackage.Literals.EDITOR_CONFIG__TREE_VIEWS as BasicEReference).setEType(FennecuiPackage.Literals.TREE_VIEW);
+    (FennecuiPackage.Literals.EDITOR_CONFIG__ACTIVE_VIEW_ID as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
     (FennecuiPackage.Literals.EDITOR_CONFIG__PACKAGE_RESOLVER_CHAIN as BasicEReference).setEType(FennecuiPackage.Literals.PACKAGE_RESOLVER_CHAIN);
     (FennecuiPackage.Literals.EDITOR_CONFIG__ATLAS_CONNECTIONS as BasicEReference).setEType(FennecuiPackage.Literals.ATLAS_CONNECTION);
     (FennecuiPackage.Literals.EDITOR_CONFIG__CUSTOM_ICON_LIBRARIES as BasicEReference).setEType(FennecuiPackage.Literals.CUSTOM_ICON_DEFINITION);
+    (FennecuiPackage.Literals.EDITOR_CONFIG__FIELD_RULES as BasicEReference).setEType(FennecuiPackage.Literals.FIELD_RULE);
+    (FennecuiPackage.Literals.FIELD_RULE__CLASS_NS_URI as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.FIELD_RULE__CLASS_NAME as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.FIELD_RULE__ATTRIBUTE_NAME as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.FIELD_RULE__INCLUDE_SUBCLASSES as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EBoolean')!);
+    (FennecuiPackage.Literals.FIELD_RULE__SUGGESTIONS as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.FIELD_RULE__UI_DEFAULT as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.FIELD_RULE__BACKEND_DEFAULT as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.FIELD_RULE__HIDDEN as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EBoolean')!);
+    (FennecuiPackage.Literals.FIELD_RULE__HEAD as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EBoolean')!);
+    (FennecuiPackage.Literals.FIELD_RULE__INSTANCE_SOURCE as BasicEReference).setEType(FennecuiPackage.Literals.INSTANCE_SOURCE);
+    (FennecuiPackage.Literals.MODEL_SOURCE__ID as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.MODEL_SOURCE__NAME as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.MODEL_SOURCE__KIND as BasicEAttribute).setEType(FennecuiPackage.Literals.MODEL_SOURCE_KIND);
+    (FennecuiPackage.Literals.MODEL_SOURCE__LOCATION as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.MODEL_SOURCE__RESOLUTION as BasicEAttribute).setEType(FennecuiPackage.Literals.RESOLUTION_STRATEGY);
+    (FennecuiPackage.Literals.MODEL_SOURCE__REGISTER_PACKAGES as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EBoolean')!);
+    (FennecuiPackage.Literals.MODEL_SOURCE__ENABLED as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EBoolean')!);
+    (FennecuiPackage.Literals.INSTANCE_SOURCE__ID as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.INSTANCE_SOURCE__NAME as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.INSTANCE_SOURCE__LOCATION as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.INSTANCE_SOURCE__RESOLUTION as BasicEAttribute).setEType(FennecuiPackage.Literals.RESOLUTION_STRATEGY);
+    (FennecuiPackage.Literals.INSTANCE_SOURCE__ENABLED as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EBoolean')!);
+    (FennecuiPackage.Literals.MODEL_REPOSITORY__ID as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.MODEL_REPOSITORY__NAME as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.MODEL_REPOSITORY__BASE_LOCATION as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.MODEL_REPOSITORY__RESOLUTION as BasicEAttribute).setEType(FennecuiPackage.Literals.RESOLUTION_STRATEGY);
+    (FennecuiPackage.Literals.MODEL_REPOSITORY__RECURSIVE as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EBoolean')!);
+    (FennecuiPackage.Literals.MODEL_REPOSITORY__ENABLED as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EBoolean')!);
     (FennecuiPackage.Literals.MODEL_REPOSITORY__PATTERNS as BasicEReference).setEType(FennecuiPackage.Literals.FILE_PATTERN);
     (FennecuiPackage.Literals.MODEL_REPOSITORY__LOAD_PROFILE as BasicEReference).setEType(FennecuiPackage.Literals.LOAD_PROFILE);
+    (FennecuiPackage.Literals.IMPORT_RULE__ID as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.IMPORT_RULE__NAME as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.IMPORT_RULE__BASE_FOLDER as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.IMPORT_RULE__RECURSIVE as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EBoolean')!);
+    (FennecuiPackage.Literals.IMPORT_RULE__ORDER as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EInt')!);
+    (FennecuiPackage.Literals.IMPORT_RULE__ENABLED as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EBoolean')!);
     (FennecuiPackage.Literals.IMPORT_RULE__PATTERNS as BasicEReference).setEType(FennecuiPackage.Literals.FILE_PATTERN);
     (FennecuiPackage.Literals.IMPORT_RULE__LOAD_PROFILE as BasicEReference).setEType(FennecuiPackage.Literals.LOAD_PROFILE);
+    (FennecuiPackage.Literals.FILE_PATTERN__KIND as BasicEAttribute).setEType(FennecuiPackage.Literals.PATTERN_KIND);
+    (FennecuiPackage.Literals.FILE_PATTERN__EXPRESSION as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.FILE_PATTERN__EXCLUDE as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EBoolean')!);
+    (FennecuiPackage.Literals.LOAD_PROFILE__ID as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.LOAD_PROFILE__NAME as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.LOAD_PROFILE__RESOLVE_PROXIES as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EBoolean')!);
+    (FennecuiPackage.Literals.LOAD_PROFILE__DEMAND_LOAD as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EBoolean')!);
+    (FennecuiPackage.Literals.LOAD_PROFILE__ENCODING as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
     (FennecuiPackage.Literals.LOAD_PROFILE__OPTIONS as BasicEReference).setEType(FennecuiPackage.Literals.KEY_VALUE);
+    (FennecuiPackage.Literals.KEY_VALUE__KEY as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.KEY_VALUE__VALUE as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.EDITOR_BINDING__PATTERN as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.EDITOR_BINDING__NS_U_R_I as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.EDITOR_BINDING__EDITOR_ID as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.EDITOR_BINDING__ENABLED as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EBoolean')!);
+    (FennecuiPackage.Literals.ICON_MAPPING__TARGET_TYPE_URI as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.ICON_MAPPING__SCOPE as BasicEAttribute).setEType(FennecuiPackage.Literals.MAPPING_SCOPE);
+    (FennecuiPackage.Literals.ICON_MAPPING__PRIORITY as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EInt')!);
     (FennecuiPackage.Literals.ICON_MAPPING__ICON as BasicEReference).setEType(FennecuiPackage.Literals.ICON_SPEC);
+    (FennecuiPackage.Literals.UTF8_ICON__GLYPH as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.LIBRARY_ICON__LIBRARY as BasicEAttribute).setEType(FennecuiPackage.Literals.ICON_LIBRARY);
+    (FennecuiPackage.Literals.LIBRARY_ICON__NAME as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.LIBRARY_ICON__VARIANT as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.LABEL_RULE__TARGET_TYPE_URI as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.LABEL_RULE__SCOPE as BasicEAttribute).setEType(FennecuiPackage.Literals.MAPPING_SCOPE);
+    (FennecuiPackage.Literals.LABEL_RULE__MODE as BasicEAttribute).setEType(FennecuiPackage.Literals.LABEL_MODE);
+    (FennecuiPackage.Literals.LABEL_RULE__PRIORITY as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EInt')!);
+    (FennecuiPackage.Literals.LABEL_RULE__FALLBACK_MODE as BasicEAttribute).setEType(FennecuiPackage.Literals.LABEL_MODE);
     (FennecuiPackage.Literals.LABEL_RULE__TEMPLATE as BasicEReference).setEType(FennecuiPackage.Literals.LABEL_TEMPLATE);
+    (FennecuiPackage.Literals.LABEL_RULE__OCL_EXPRESSION as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.LABEL_TEMPLATE__PATTERN as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
     (FennecuiPackage.Literals.LABEL_TEMPLATE__BINDINGS as BasicEReference).setEType(FennecuiPackage.Literals.ATTRIBUTE_BINDING);
+    (FennecuiPackage.Literals.ATTRIBUTE_BINDING__PLACEHOLDER as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.ATTRIBUTE_BINDING__FEATURE_NAME as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.ATTRIBUTE_BINDING__FORMAT as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.HIGHLIGHT_RULE__TARGET_TYPE_URI as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.HIGHLIGHT_RULE__SCOPE as BasicEAttribute).setEType(FennecuiPackage.Literals.MAPPING_SCOPE);
+    (FennecuiPackage.Literals.HIGHLIGHT_RULE__CONDITION as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.HIGHLIGHT_RULE__PRIORITY as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EInt')!);
     (FennecuiPackage.Literals.HIGHLIGHT_RULE__STYLE as BasicEReference).setEType(FennecuiPackage.Literals.STYLE);
+    (FennecuiPackage.Literals.STYLE__FONT_WEIGHT as BasicEAttribute).setEType(FennecuiPackage.Literals.FONT_WEIGHT);
+    (FennecuiPackage.Literals.STYLE__ITALIC as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EBoolean')!);
+    (FennecuiPackage.Literals.STYLE__UNDERLINE as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EBoolean')!);
+    (FennecuiPackage.Literals.STYLE__FOREGROUND as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.STYLE__BACKGROUND as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.STYLE__BADGE_TEXT as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
     (FennecuiPackage.Literals.STYLE__BADGE_ICON as BasicEReference).setEType(FennecuiPackage.Literals.ICON_SPEC);
+    (FennecuiPackage.Literals.DECORATOR_RULE__ID as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.DECORATOR_RULE__NAME as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.DECORATOR_RULE__TARGET_TYPE_URI as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.DECORATOR_RULE__SCOPE as BasicEAttribute).setEType(FennecuiPackage.Literals.MAPPING_SCOPE);
+    (FennecuiPackage.Literals.DECORATOR_RULE__CONDITION as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.DECORATOR_RULE__PRIORITY as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EInt')!);
+    (FennecuiPackage.Literals.DECORATOR_RULE__ENABLED as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EBoolean')!);
+    (FennecuiPackage.Literals.DECORATOR_RULE__BADGE_TEXT as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
     (FennecuiPackage.Literals.DECORATOR_RULE__BADGE_ICON as BasicEReference).setEType(FennecuiPackage.Literals.ICON_SPEC);
     (FennecuiPackage.Literals.DECORATOR_RULE__OVERLAY_STYLE as BasicEReference).setEType(FennecuiPackage.Literals.STYLE);
+    (FennecuiPackage.Literals.SORT_RULE__OWNER_TYPE_URI as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.SORT_RULE__SCOPE as BasicEAttribute).setEType(FennecuiPackage.Literals.MAPPING_SCOPE);
+    (FennecuiPackage.Literals.SORT_RULE__CONTAINMENT_FEATURE as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.SORT_RULE__PRIORITY as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EInt')!);
     (FennecuiPackage.Literals.SORT_RULE__KEYS as BasicEReference).setEType(FennecuiPackage.Literals.SORT_KEY);
+    (FennecuiPackage.Literals.SORT_KEY__FEATURE_NAME as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.SORT_KEY__DIRECTION as BasicEAttribute).setEType(FennecuiPackage.Literals.SORT_DIRECTION);
+    (FennecuiPackage.Literals.SORT_KEY__CASE_INSENSITIVE as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EBoolean')!);
+    (FennecuiPackage.Literals.SORT_KEY__NULLS_LAST as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EBoolean')!);
+    (FennecuiPackage.Literals.FEATURE_RULE__TARGET_TYPE_URI as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.FEATURE_RULE__SCOPE as BasicEAttribute).setEType(FennecuiPackage.Literals.MAPPING_SCOPE);
+    (FennecuiPackage.Literals.FEATURE_RULE__FEATURE_NAME as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.FEATURE_RULE__VISIBILITY as BasicEAttribute).setEType(FennecuiPackage.Literals.VISIBILITY);
+    (FennecuiPackage.Literals.FEATURE_RULE__READ_ONLY as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EBoolean')!);
+    (FennecuiPackage.Literals.FEATURE_RULE__GROUP as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.FEATURE_RULE__ORDER as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EInt')!);
+    (FennecuiPackage.Literals.FEATURE_RULE__CONDITION as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.FEATURE_RULE__PRIORITY as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EInt')!);
+    (FennecuiPackage.Literals.ABSTRACT_ACTION__ACTION_ID as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.ABSTRACT_ACTION__LABEL as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.ABSTRACT_ACTION__DESCRIPTION as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
     (FennecuiPackage.Literals.ABSTRACT_ACTION__ICON as BasicEReference).setEType(FennecuiPackage.Literals.ICON_SPEC);
+    (FennecuiPackage.Literals.ABSTRACT_ACTION__ACTION_TYPE as BasicEAttribute).setEType(FennecuiPackage.Literals.ACTION_TYPE);
+    (FennecuiPackage.Literals.ABSTRACT_ACTION__ACTION_SCOPE as BasicEAttribute).setEType(FennecuiPackage.Literals.ACTION_SCOPE);
+    (FennecuiPackage.Literals.ABSTRACT_ACTION__TARGET_TYPE_URI as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.ABSTRACT_ACTION__TARGET_SCOPE as BasicEAttribute).setEType(FennecuiPackage.Literals.MAPPING_SCOPE);
+    (FennecuiPackage.Literals.ABSTRACT_ACTION__PERSPECTIVE_IDS as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.ABSTRACT_ACTION__AVAILABLE_WHEN as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.ABSTRACT_ACTION__ENABLED_WHEN as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.ABSTRACT_ACTION__ORDER as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EInt')!);
+    (FennecuiPackage.Literals.ABSTRACT_ACTION__ENABLED as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EBoolean')!);
     (FennecuiPackage.Literals.ABSTRACT_ACTION__INPUT_SPEC as BasicEReference).setEType(FennecuiPackage.Literals.INPUT_SPECIFICATION);
     (FennecuiPackage.Literals.ABSTRACT_ACTION__PARAMETERS as BasicEReference).setEType(FennecuiPackage.Literals.ACTION_PARAMETER);
+    (FennecuiPackage.Literals.ABSTRACT_ACTION__RETURN_TYPES as BasicEAttribute).setEType(FennecuiPackage.Literals.RETURN_TYPE);
+    (FennecuiPackage.Literals.ABSTRACT_ACTION__MENU_GROUP as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.ABSTRACT_ACTION__MENU_ORDER as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EInt')!);
+    (FennecuiPackage.Literals.ABSTRACT_ACTION__KEYBINDING as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.INTERNAL_ACTION__HANDLER_ID as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.INTERNAL_ACTION__EXECUTION_ENVIRONMENT as BasicEAttribute).setEType(FennecuiPackage.Literals.EXECUTION_ENVIRONMENT);
+    (FennecuiPackage.Literals.INTERNAL_ACTION__TIMEOUT_MS as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EInt')!);
+    (FennecuiPackage.Literals.REMOTE_ACTION__ENDPOINT_URL as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.REMOTE_ACTION__HTTP_METHOD as BasicEAttribute).setEType(FennecuiPackage.Literals.HTTP_METHOD);
+    (FennecuiPackage.Literals.REMOTE_ACTION__SERIALIZATION as BasicEAttribute).setEType(FennecuiPackage.Literals.SERIALIZATION_TYPE);
+    (FennecuiPackage.Literals.REMOTE_ACTION__CONTENT_TYPE as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
     (FennecuiPackage.Literals.REMOTE_ACTION__AUTH_CONFIG as BasicEReference).setEType(FennecuiPackage.Literals.AUTH_CONFIGURATION);
+    (FennecuiPackage.Literals.REMOTE_ACTION__CONNECTION_TIMEOUT_MS as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EInt')!);
+    (FennecuiPackage.Literals.REMOTE_ACTION__READ_TIMEOUT_MS as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EInt')!);
     (FennecuiPackage.Literals.REMOTE_ACTION__RETRY_CONFIG as BasicEReference).setEType(FennecuiPackage.Literals.RETRY_CONFIGURATION);
+    (FennecuiPackage.Literals.REMOTE_ACTION__EXECUTION_MODE as BasicEAttribute).setEType(FennecuiPackage.Literals.EXECUTION_MODE);
     (FennecuiPackage.Literals.REMOTE_ACTION__ASYNC_CONFIG as BasicEReference).setEType(FennecuiPackage.Literals.ASYNC_CONFIGURATION);
     (FennecuiPackage.Literals.REMOTE_ACTION__RESPONSE_MAPPING as BasicEReference).setEType(FennecuiPackage.Literals.RESPONSE_MAPPING);
+    (FennecuiPackage.Literals.ACTION_PARAMETER__NAME as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.ACTION_PARAMETER__DISPLAY_NAME as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.ACTION_PARAMETER__DESCRIPTION as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.ACTION_PARAMETER__TYPE as BasicEAttribute).setEType(FennecuiPackage.Literals.PARAMETER_TYPE);
+    (FennecuiPackage.Literals.ACTION_PARAMETER__REQUIRED as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EBoolean')!);
+    (FennecuiPackage.Literals.ACTION_PARAMETER__DEFAULT_VALUE as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.ACTION_PARAMETER__ENUM_VALUES as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.ACTION_PARAMETER__VALIDATION_EXPRESSION as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.INPUT_SPECIFICATION__INCLUDE_SELECTION as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EBoolean')!);
+    (FennecuiPackage.Literals.INPUT_SPECIFICATION__INCLUDE_SCHEMA as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EBoolean')!);
+    (FennecuiPackage.Literals.INPUT_SPECIFICATION__SCHEMA_SCOPE as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
     (FennecuiPackage.Literals.INPUT_SPECIFICATION__OCL_FILTERS as BasicEReference).setEType(FennecuiPackage.Literals.OCL_FILTER);
+    (FennecuiPackage.Literals.OCL_FILTER__EXPRESSION as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.OCL_FILTER__SCOPE as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.OCL_FILTER__ALIAS as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.AUTH_CONFIGURATION__AUTH_TYPE as BasicEAttribute).setEType(FennecuiPackage.Literals.AUTH_TYPE);
+    (FennecuiPackage.Literals.AUTH_CONFIGURATION__CREDENTIAL_REF as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.AUTH_CONFIGURATION__TOKEN_ENDPOINT as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.AUTH_CONFIGURATION__API_KEY_HEADER as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.AUTH_CONFIGURATION__AUTHORIZATION_ENDPOINT as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.AUTH_CONFIGURATION__CLIENT_ID as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.AUTH_CONFIGURATION__SCOPES as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.AUTH_CONFIGURATION__LOGOUT_ENDPOINT as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.RETRY_CONFIGURATION__MAX_RETRIES as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EInt')!);
+    (FennecuiPackage.Literals.RETRY_CONFIGURATION__RETRY_DELAY_MS as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EInt')!);
+    (FennecuiPackage.Literals.RETRY_CONFIGURATION__BACKOFF_MULTIPLIER as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EDouble')!);
+    (FennecuiPackage.Literals.RETRY_CONFIGURATION__RETRY_ON_STATUS as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EInt')!);
+    (FennecuiPackage.Literals.ASYNC_CONFIGURATION__STATUS_ENDPOINT as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.ASYNC_CONFIGURATION__RESULT_ENDPOINT as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.ASYNC_CONFIGURATION__CANCEL_ENDPOINT as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.ASYNC_CONFIGURATION__POLL_INTERVAL_MS as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EInt')!);
+    (FennecuiPackage.Literals.ASYNC_CONFIGURATION__MAX_POLL_ATTEMPTS as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EInt')!);
+    (FennecuiPackage.Literals.ASYNC_CONFIGURATION__TIMEOUT_MS as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EInt')!);
+    (FennecuiPackage.Literals.RESPONSE_MAPPING__STATUS_PATH as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.RESPONSE_MAPPING__DATA_PATH as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.RESPONSE_MAPPING__ERROR_PATH as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
     (FennecuiPackage.Literals.RESPONSE_MAPPING__ARTIFACT_MAPPINGS as BasicEReference).setEType(FennecuiPackage.Literals.ARTIFACT_MAPPING);
+    (FennecuiPackage.Literals.ARTIFACT_MAPPING__RETURN_TYPE as BasicEAttribute).setEType(FennecuiPackage.Literals.RETURN_TYPE);
+    (FennecuiPackage.Literals.ARTIFACT_MAPPING__SOURCE_PATH as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.ARTIFACT_MAPPING__FILE_HANDLING as BasicEAttribute).setEType(FennecuiPackage.Literals.FILE_HANDLING);
+    (FennecuiPackage.Literals.ARTIFACT_MAPPING__XMI_IMPORT_MODE as BasicEAttribute).setEType(FennecuiPackage.Literals.XMI_IMPORT_MODE);
+    (FennecuiPackage.Literals.EVENT_ACTION_MAPPING__NAME as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.EVENT_ACTION_MAPPING__DESCRIPTION as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.EVENT_ACTION_MAPPING__ENABLED as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EBoolean')!);
+    (FennecuiPackage.Literals.EVENT_ACTION_MAPPING__ORDER as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EInt')!);
     (FennecuiPackage.Literals.EVENT_ACTION_MAPPING__EVENT as BasicEReference).setEType(FennecuiPackage.Literals.EVENT_SPEC);
+    (FennecuiPackage.Literals.EVENT_ACTION_MAPPING__CONDITION as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.EVENT_ACTION_MAPPING__ACTION_REFS as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
     (FennecuiPackage.Literals.EVENT_ACTION_MAPPING__PARAMETER_OVERRIDES as BasicEReference).setEType(FennecuiPackage.Literals.PARAMETER_OVERRIDE);
+    (FennecuiPackage.Literals.EVENT_ACTION_MAPPING__DEBOUNCE_MS as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EInt')!);
+    (FennecuiPackage.Literals.EVENT_ACTION_MAPPING__EXECUTE_MODE as BasicEAttribute).setEType(FennecuiPackage.Literals.EXECUTE_MODE);
+    (FennecuiPackage.Literals.PARAMETER_OVERRIDE__PARAMETER_NAME as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.PARAMETER_OVERRIDE__VALUE_EXPRESSION as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.LIFECYCLE_EVENT__EVENT_TYPE as BasicEAttribute).setEType(FennecuiPackage.Literals.LIFECYCLE_EVENT_TYPE);
+    (FennecuiPackage.Literals.DOMAIN_EVENT__CHANGE_TYPE as BasicEAttribute).setEType(FennecuiPackage.Literals.DOMAIN_CHANGE_TYPE);
+    (FennecuiPackage.Literals.DOMAIN_EVENT__FEATURE_NAME as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.DOMAIN_EVENT__TARGET_TYPE_URI as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.DOMAIN_EVENT__TARGET_SCOPE as BasicEAttribute).setEType(FennecuiPackage.Literals.MAPPING_SCOPE);
+    (FennecuiPackage.Literals.CUSTOM_EVENT__EVENT_ID as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.CUSTOM_EVENT__SOURCE_MODULE_ID as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.REFERENCE_SELECTION_RULE__OWNER_TYPE_URI as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.REFERENCE_SELECTION_RULE__OWNER_SCOPE as BasicEAttribute).setEType(FennecuiPackage.Literals.MAPPING_SCOPE);
+    (FennecuiPackage.Literals.REFERENCE_SELECTION_RULE__REFERENCE_FEATURE as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.REFERENCE_SELECTION_RULE__MODE as BasicEAttribute).setEType(FennecuiPackage.Literals.SELECTION_MODE);
+    (FennecuiPackage.Literals.REFERENCE_SELECTION_RULE__CONDITION as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.REFERENCE_SELECTION_RULE__PRIORITY as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EInt')!);
+    (FennecuiPackage.Literals.REFERENCE_SELECTION_RULE__ENABLED as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EBoolean')!);
     (FennecuiPackage.Literals.REFERENCE_SELECTION_RULE__FILTER as BasicEReference).setEType(FennecuiPackage.Literals.CANDIDATE_FILTER);
     (FennecuiPackage.Literals.REFERENCE_SELECTION_RULE__PRESENTATION as BasicEReference).setEType(FennecuiPackage.Literals.CANDIDATE_PRESENTATION);
+    (FennecuiPackage.Literals.CANDIDATE_FILTER__FILTER_EXPRESSION as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.CANDIDATE_FILTER__LANGUAGE as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.CANDIDATE_FILTER__EXPLANATION as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.CANDIDATE_PRESENTATION__LABEL_EXPRESSION as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.CANDIDATE_PRESENTATION__LANGUAGE as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
     (FennecuiPackage.Literals.CANDIDATE_PRESENTATION__SORT_KEYS as BasicEReference).setEType(FennecuiPackage.Literals.SORT_KEY);
+    (FennecuiPackage.Literals.STORAGE_LOCATION_RULE__TARGET_TYPE_URI as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.STORAGE_LOCATION_RULE__SCOPE as BasicEAttribute).setEType(FennecuiPackage.Literals.MAPPING_SCOPE);
+    (FennecuiPackage.Literals.STORAGE_LOCATION_RULE__FOLDER_PATH as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.STORAGE_LOCATION_RULE__FILE_NAME_PATTERN as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.STORAGE_LOCATION_RULE__CREATE_FOLDER as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EBoolean')!);
+    (FennecuiPackage.Literals.STORAGE_LOCATION_RULE__SEPARATE_FILE as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EBoolean')!);
+    (FennecuiPackage.Literals.STORAGE_LOCATION_RULE__CONDITION as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.STORAGE_LOCATION_RULE__PRIORITY as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EInt')!);
+    (FennecuiPackage.Literals.STORAGE_LOCATION_RULE__ENABLED as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EBoolean')!);
     (FennecuiPackage.Literals.STORAGE_LOCATION_RULE__PATH_BINDINGS as BasicEReference).setEType(FennecuiPackage.Literals.ATTRIBUTE_BINDING);
+    (FennecuiPackage.Literals.NAMESPACE_MAPPING__NS_URI as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.NAMESPACE_MAPPING__PACKAGE_CLASS as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.NAMESPACE_MAPPING__GEN_MODEL_URI as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.LAYOUT_CONFIG__PRIMARY_SIDEBAR_WIDTH as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EInt')!);
+    (FennecuiPackage.Literals.LAYOUT_CONFIG__SECONDARY_SIDEBAR_WIDTH as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EInt')!);
+    (FennecuiPackage.Literals.LAYOUT_CONFIG__PANEL_AREA_HEIGHT as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EInt')!);
+    (FennecuiPackage.Literals.LAYOUT_CONFIG__PRIMARY_SIDEBAR_VISIBLE as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EBoolean')!);
+    (FennecuiPackage.Literals.LAYOUT_CONFIG__SECONDARY_SIDEBAR_VISIBLE as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EBoolean')!);
+    (FennecuiPackage.Literals.LAYOUT_CONFIG__PANEL_AREA_VISIBLE as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EBoolean')!);
+    (FennecuiPackage.Literals.LAYOUT_CONFIG__ACTIVITY_BAR_VISIBLE as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EBoolean')!);
+    (FennecuiPackage.Literals.LAYOUT_CONFIG__STATUS_BAR_VISIBLE as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EBoolean')!);
+    (FennecuiPackage.Literals.LAYOUT_CONFIG__ACTIVE_ACTIVITY_ID as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
     (FennecuiPackage.Literals.LAYOUT_CONFIG__PANEL_POSITIONS as BasicEReference).setEType(FennecuiPackage.Literals.PANEL_POSITION);
     (FennecuiPackage.Literals.LAYOUT_CONFIG__OPEN_EDITORS as BasicEReference).setEType(FennecuiPackage.Literals.OPEN_EDITOR);
+    (FennecuiPackage.Literals.OPEN_EDITOR__FILE_PATH as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.OPEN_EDITOR__EDITOR_ID as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.OPEN_EDITOR__ACTIVE as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EBoolean')!);
+    (FennecuiPackage.Literals.PANEL_POSITION__PANEL_ID as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.PANEL_POSITION__LOCATION as BasicEAttribute).setEType(FennecuiPackage.Literals.PANEL_LOCATION);
+    (FennecuiPackage.Literals.PANEL_POSITION__ORDER as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EInt')!);
+    (FennecuiPackage.Literals.UI_DEFAULTS__DEFAULT_LABEL_MODE as BasicEAttribute).setEType(FennecuiPackage.Literals.LABEL_MODE);
+    (FennecuiPackage.Literals.UI_DEFAULTS__SHOW_QUALIFIED_NAMES as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EBoolean')!);
+    (FennecuiPackage.Literals.UI_DEFAULTS__UNKNOWN_TYPE_LABEL as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
     (FennecuiPackage.Literals.UI_DEFAULTS__UNKNOWN_TYPE_ICON as BasicEReference).setEType(FennecuiPackage.Literals.UTF8_ICON);
+    (FennecuiPackage.Literals.TREE_VIEW__ID as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.TREE_VIEW__NAME as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.TREE_VIEW__DESCRIPTION as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.TREE_VIEW__ENABLED as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EBoolean')!);
     (FennecuiPackage.Literals.TREE_VIEW__FILTERS as BasicEReference).setEType(FennecuiPackage.Literals.TREE_FILTER);
+    (FennecuiPackage.Literals.TREE_VIEW__SHOW_IN_ACTIVITY_BAR as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EBoolean')!);
+    (FennecuiPackage.Literals.TREE_VIEW__PERSPECTIVE_ICON as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.TREE_VIEW__PERSPECTIVE_ORDER as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EInt')!);
+    (FennecuiPackage.Literals.TREE_FILTER__FILTER_TYPE as BasicEAttribute).setEType(FennecuiPackage.Literals.FILTER_TYPE);
+    (FennecuiPackage.Literals.TREE_FILTER__TARGET_TYPE_URI as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.TREE_FILTER__SCOPE as BasicEAttribute).setEType(FennecuiPackage.Literals.MAPPING_SCOPE);
+    (FennecuiPackage.Literals.TREE_FILTER__ELEMENT_URI as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.TREE_FILTER__HIDDEN as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EBoolean')!);
+    (FennecuiPackage.Literals.PACKAGE_RESOLVER_CHAIN__AUTO_RESOLVE_REFERENCES as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EBoolean')!);
+    (FennecuiPackage.Literals.PACKAGE_RESOLVER_CHAIN__MAX_RESOLUTION_DEPTH as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EInt')!);
     (FennecuiPackage.Literals.PACKAGE_RESOLVER_CHAIN__RESOLVERS as BasicEReference).setEType(FennecuiPackage.Literals.PACKAGE_RESOLVER);
+    (FennecuiPackage.Literals.PACKAGE_RESOLVER__NAME as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.PACKAGE_RESOLVER__KIND as BasicEAttribute).setEType(FennecuiPackage.Literals.PACKAGE_RESOLVER_KIND);
+    (FennecuiPackage.Literals.PACKAGE_RESOLVER__ENABLED as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EBoolean')!);
+    (FennecuiPackage.Literals.PACKAGE_RESOLVER__BASE_URL as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.PACKAGE_RESOLVER__SCOPE_NAME as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.PACKAGE_RESOLVER__STAGE as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.PACKAGE_RESOLVER__TOKEN as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.ATLAS_CONNECTION__NAME as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.ATLAS_CONNECTION__BASE_URL as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.ATLAS_CONNECTION__SCOPE_NAME as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.ATLAS_CONNECTION__TOKEN as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.ATLAS_CONNECTION__AUTH_KIND as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.ATLAS_CONNECTION__USER as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.ATLAS_CONNECTION__AUTO_CONNECT as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EBoolean')!);
+    (FennecuiPackage.Literals.ATLAS_CONNECTION__ENABLED as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EBoolean')!);
+    (FennecuiPackage.Literals.CUSTOM_ICON_DEFINITION__ID as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.CUSTOM_ICON_DEFINITION__LABEL as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.CUSTOM_ICON_DEFINITION__CATEGORY as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.CUSTOM_ICON_DEFINITION__DATA_URL as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+    (FennecuiPackage.Literals.CUSTOM_ICON_DEFINITION__KEYWORDS as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
+
+    // ============================================
+    // Set EOpposites (must be done after all features are created) (#59)
+    // ============================================
 
     // ============================================
     // Register XML name mappings from ExtendedMetaData annotations

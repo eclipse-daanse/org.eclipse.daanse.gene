@@ -6,10 +6,11 @@
  */
 
 import { BasicEObject } from '@emfts/core';
-import type { EClass, EStructuralFeature } from '@emfts/core';
-import type { ArtifactMapping } from './ArtifactMapping';
-import type { ResponseMapping } from './ResponseMapping';
-import { FennecuiPackage } from './FennecuiPackage';
+import { createContainmentEList } from '@emfts/core';
+import type { EClass, EStructuralFeature, EList, EReference } from '@emfts/core';
+import type { ArtifactMapping } from './ArtifactMapping.js';
+import type { ResponseMapping } from './ResponseMapping.js';
+import { FennecuiPackage } from './FennecuiPackage.js';
 
 /**
  * Implementation of ResponseMapping
@@ -26,7 +27,7 @@ export class ResponseMappingImpl extends BasicEObject implements ResponseMapping
   private _statusPath?: string;
   private _dataPath?: string;
   private _errorPath?: string;
-  private _artifactMappings: ArtifactMapping[] = [];
+  private _artifactMappings!: EList<ArtifactMapping>;
 
   /**
    * Returns the EClass of this object
@@ -108,28 +109,11 @@ export class ResponseMappingImpl extends BasicEObject implements ResponseMapping
     }
   }
 
-  get artifactMappings(): ArtifactMapping[] {
-    return this._artifactMappings;
-  }
-
-  set artifactMappings(value: ArtifactMapping[]) {
-    const oldValue = this._artifactMappings;
-    this._artifactMappings = value;
-    if (this.eDeliver()) {
-      this.eNotify({
-        getNotifier: () => this,
-        getEventType: () => 1, // SET
-        getFeature: () => this.eClass().getEStructuralFeature(ResponseMappingImpl.ARTIFACT_MAPPINGS),
-        getOldValue: () => oldValue,
-        getNewValue: () => value,
-        getPosition: () => -1,
-        wasSet: () => true,
-        isTouch: () => false,
-        isReset: () => false,
-        getFeatureID: () => ResponseMappingImpl.ARTIFACT_MAPPINGS,
-        merge: () => false
-      });
+  get artifactMappings(): EList<ArtifactMapping> {
+    if (!this._artifactMappings) {
+      this._artifactMappings = createContainmentEList<any>(this, this.eClass().getEStructuralFeature('artifactMappings') as EReference);
     }
+    return this._artifactMappings;
   }
 
   // Reflective API
@@ -172,7 +156,8 @@ export class ResponseMappingImpl extends BasicEObject implements ResponseMapping
         super.eSet(feature, newValue);
         break;
       case ResponseMappingImpl.ARTIFACT_MAPPINGS:
-        this.artifactMappings = newValue as ArtifactMapping[];
+        this.artifactMappings.clear();
+        this.artifactMappings.addAll(newValue as any[]);
         super.eSet(feature, newValue);
         break;
       default:
@@ -193,7 +178,7 @@ export class ResponseMappingImpl extends BasicEObject implements ResponseMapping
       case ResponseMappingImpl.ERROR_PATH:
         return this._errorPath !== undefined;
       case ResponseMappingImpl.ARTIFACT_MAPPINGS:
-        return this._artifactMappings !== undefined && this._artifactMappings.length > 0;
+        return this._artifactMappings !== undefined && !this._artifactMappings.isEmpty();
       default:
         return super.eIsSet(feature);
     }
@@ -215,7 +200,7 @@ export class ResponseMappingImpl extends BasicEObject implements ResponseMapping
         this._errorPath = undefined;
         return;
       case ResponseMappingImpl.ARTIFACT_MAPPINGS:
-        this._artifactMappings = [];
+        if (this._artifactMappings) this._artifactMappings.clear();
         return;
       default:
         super.eUnset(feature);

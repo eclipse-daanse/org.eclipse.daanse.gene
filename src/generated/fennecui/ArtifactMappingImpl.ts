@@ -7,11 +7,11 @@
 
 import { BasicEObject } from '@emfts/core';
 import type { EClass, EStructuralFeature } from '@emfts/core';
-import type { ReturnType } from './ReturnType';
-import { FileHandling } from './FileHandling';
-import { XmiImportMode } from './XmiImportMode';
-import type { ArtifactMapping } from './ArtifactMapping';
-import { FennecuiPackage } from './FennecuiPackage';
+import { ReturnType } from './ReturnType.js';
+import { FileHandling } from './FileHandling.js';
+import { XmiImportMode } from './XmiImportMode.js';
+import type { ArtifactMapping } from './ArtifactMapping.js';
+import { FennecuiPackage } from './FennecuiPackage.js';
 
 /**
  * Implementation of ArtifactMapping
@@ -25,7 +25,7 @@ export class ArtifactMappingImpl extends BasicEObject implements ArtifactMapping
   static readonly XMI_IMPORT_MODE: number = 3;
 
   // Private fields
-  private _returnType?: ReturnType;
+  private _returnType: ReturnType = ReturnType.FILE;
   private _sourcePath?: string;
   private _fileHandling: FileHandling = FileHandling.AUTO;
   private _xmiImportMode: XmiImportMode = XmiImportMode.NEW_RESOURCE;
@@ -189,7 +189,7 @@ export class ArtifactMappingImpl extends BasicEObject implements ArtifactMapping
     const featureID = this.eClass().getFeatureID(feature);
     switch (featureID) {
       case ArtifactMappingImpl.RETURN_TYPE:
-        return this._returnType !== undefined;
+        return this._returnType !== ReturnType.FILE;
       case ArtifactMappingImpl.SOURCE_PATH:
         return this._sourcePath !== undefined;
       case ArtifactMappingImpl.FILE_HANDLING:
@@ -208,7 +208,7 @@ export class ArtifactMappingImpl extends BasicEObject implements ArtifactMapping
     const featureID = this.eClass().getFeatureID(feature);
     switch (featureID) {
       case ArtifactMappingImpl.RETURN_TYPE:
-        this._returnType = undefined;
+        this._returnType = ReturnType.FILE;
         return;
       case ArtifactMappingImpl.SOURCE_PATH:
         this._sourcePath = undefined;

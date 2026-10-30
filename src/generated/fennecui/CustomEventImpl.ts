@@ -6,10 +6,10 @@
  */
 
 import type { EClass, EStructuralFeature } from '@emfts/core';
-import type { EventSpec } from './EventSpec';
-import { EventSpecImpl } from './EventSpecImpl';
-import type { CustomEvent } from './CustomEvent';
-import { FennecuiPackage } from './FennecuiPackage';
+import type { EventSpec } from './EventSpec.js';
+import { EventSpecImpl } from './EventSpecImpl.js';
+import type { CustomEvent } from './CustomEvent.js';
+import { FennecuiPackage } from './FennecuiPackage.js';
 
 /**
  * Implementation of CustomEvent

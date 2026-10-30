@@ -6,10 +6,10 @@
  */
 
 import type { EClass, EStructuralFeature } from '@emfts/core';
-import type { AbstractAction } from './AbstractAction';
-import { AbstractActionImpl } from './AbstractActionImpl';
-import type { QuickAction } from './QuickAction';
-import { FennecuiPackage } from './FennecuiPackage';
+import type { AbstractAction } from './AbstractAction.js';
+import { AbstractActionImpl } from './AbstractActionImpl.js';
+import type { QuickAction } from './QuickAction.js';
+import { FennecuiPackage } from './FennecuiPackage.js';
 
 /**
  * Implementation of QuickAction

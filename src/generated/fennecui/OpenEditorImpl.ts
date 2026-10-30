@@ -7,8 +7,8 @@
 
 import { BasicEObject } from '@emfts/core';
 import type { EClass, EStructuralFeature } from '@emfts/core';
-import type { OpenEditor } from './OpenEditor';
-import { FennecuiPackage } from './FennecuiPackage';
+import type { OpenEditor } from './OpenEditor.js';
+import { FennecuiPackage } from './FennecuiPackage.js';
 
 /**
  * Implementation of OpenEditor
@@ -21,8 +21,8 @@ export class OpenEditorImpl extends BasicEObject implements OpenEditor {
   static readonly ACTIVE: number = 2;
 
   // Private fields
-  private _filePath: string = "";
-  private _editorId: string = "";
+  private _filePath?: string;
+  private _editorId?: string;
   private _active: boolean = false;
 
   /**
@@ -154,9 +154,9 @@ export class OpenEditorImpl extends BasicEObject implements OpenEditor {
     const featureID = this.eClass().getFeatureID(feature);
     switch (featureID) {
       case OpenEditorImpl.FILE_PATH:
-        return this._filePath !== "";
+        return this._filePath !== undefined;
       case OpenEditorImpl.EDITOR_ID:
-        return this._editorId !== "";
+        return this._editorId !== undefined;
       case OpenEditorImpl.ACTIVE:
         return this._active !== false;
       default:
@@ -171,10 +171,10 @@ export class OpenEditorImpl extends BasicEObject implements OpenEditor {
     const featureID = this.eClass().getFeatureID(feature);
     switch (featureID) {
       case OpenEditorImpl.FILE_PATH:
-        this._filePath = "";
+        this._filePath = undefined;
         return;
       case OpenEditorImpl.EDITOR_ID:
-        this._editorId = "";
+        this._editorId = undefined;
         return;
       case OpenEditorImpl.ACTIVE:
         this._active = false;
