@@ -45,6 +45,12 @@ export interface TreeViewState {
 // Shared singleton state
 let sharedInstance: ReturnType<typeof useViews> | null = null
 
+/** The scope of the instance editor - the one whose choice is kept in the workspace */
+export const DEFAULT_VIEW_SCOPE = 'instance'
+
+/** Further scopes (one per editor, e.g. "cwm"): same views, own choice of the active one */
+const scopedInstances = new Map<string, ReturnType<typeof useViews>>()
+
 // PerspectiveManager reference (set via DI during module activation)
 let perspectiveManagerRef: any = null
 
@@ -154,12 +160,16 @@ function markEditorConfigDirty(): void {
   }
 }
 
-export function useViews() {
+/**
+ * @param shared the view definitions of another instance - this one then only
+ *   keeps its own choice of the active view, which is not written to the workspace
+ */
+export function useViews(shared?: { views: Ref<TreeViewState[]>; version: Ref<number> }) {
   // State
-  const views = ref<TreeViewState[]>([])
+  const views = shared?.views ?? ref<TreeViewState[]>([])
   const activeViewId = ref<string | null>(null)
   const defaultViewId = ref<string | null>(null)  // View selected via dropdown (for Model Editor)
-  const version = ref(0)
+  const version = shared?.version ?? ref(0)
 
   // Computed: Active view
   const activeView = computed<TreeViewState | null>(() => {
@@ -291,7 +301,8 @@ export function useViews() {
     activeViewId.value = id
     defaultViewId.value = id  // Remember as default for Model Editor
     version.value++
-    markEditorConfigDirty()
+    // Only the default scope's choice is part of the workspace
+    if (!shared) markEditorConfigDirty()
   }
 
   /**
@@ -757,15 +768,25 @@ export function useViews() {
 }
 
 /**
- * Get or create a shared views instance (singleton)
+ * Get or create the shared views instance of an editor scope.
+ *
+ * All scopes share the view definitions of the workspace; each one chooses its
+ * active view on its own, so a filter set in the instance editor does not
+ * filter the CWM editor's tree and vice versa.
  */
-export function useSharedViews(): ReturnType<typeof useViews> {
+export function useSharedViews(scope: string = DEFAULT_VIEW_SCOPE): ReturnType<typeof useViews> {
   if (!sharedInstance) {
     console.log('[useSharedViews] Creating new shared instance')
     sharedInstance = useViews()
   }
+  if (scope === DEFAULT_VIEW_SCOPE) return sharedInstance
 
-  return sharedInstance
+  let scoped = scopedInstances.get(scope)
+  if (!scoped) {
+    scoped = useViews({ views: sharedInstance.views, version: sharedInstance.version })
+    scopedInstances.set(scope, scoped)
+  }
+  return scoped
 }
 
 /**

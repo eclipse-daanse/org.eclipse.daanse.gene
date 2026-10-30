@@ -13,6 +13,7 @@
 import { ref, watch, type Ref, type WatchStopHandle } from 'tsm:vue'
 import type { Resource } from '@emfts/core'
 import { useInstanceTree, type SharedState } from './useInstanceTree'
+import { DEFAULT_VIEW_SCOPE } from './useViews'
 
 /*
  * A tab holds the same bundle as the shared state: resources, active resource,
@@ -86,6 +87,15 @@ export function instanzTabIdFuer(filePath: string): string {
   return `instance:${filePath}`
 }
 
+/**
+ * The editor a tab belongs to, from its id (`<editor>:<path>`, e.g.
+ * `cwm:a.xmi`) - each editor filters its trees with its own view.
+ */
+function viewScopeOf(tabId: string): string {
+  const colon = tabId.indexOf(':')
+  return colon > 0 ? tabId.slice(0, colon) : DEFAULT_VIEW_SCOPE
+}
+
 /** Das Dokument des Tabs; beim ersten Aufruf wird es angelegt. */
 export function instanzTabDokument(tabId: string): SharedState {
   let dokument = dokumente.get(tabId)
@@ -95,7 +105,7 @@ export function instanzTabDokument(tabId: string): SharedState {
     dokument = {
       resources,
       activeResource,
-      instance: useInstanceTree(resources, activeResource),
+      instance: useInstanceTree(resources, activeResource, viewScopeOf(tabId)),
       isLoading: ref(false),
       loadingName: ref('')
     }

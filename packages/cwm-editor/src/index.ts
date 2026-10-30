@@ -8,7 +8,8 @@
  */
 
 import type { ModuleContext } from '@eclipse-daanse/tsm'
-import { CwmEditorTab, CwmContextView } from './components'
+import { markRaw } from 'tsm:vue'
+import { CwmEditorTab, CwmContextView, CwmViewFilter } from './components'
 import { diagramRegistry } from './composables/diagrams'
 import { actionRegistry } from './composables/actions'
 import {
@@ -18,7 +19,7 @@ import {
   setFieldDefaultsFileSystem
 } from './composables/fieldDefaults'
 import { setDocumentFileSystem } from './composables/documentFiles'
-import { cwmMenu } from './composables/toolbar'
+import { cwmMenu, CWM_VIEW_SCOPE } from './composables/toolbar'
 
 export { CwmEditorTab, CwmContextView, ContextObjectRow, ColumnsTable, ReferencesTable, DiagramArea, FieldRulesDialog } from './components'
 export { sectionFor, tableView, isDescription, isTable, slug, objectSlug, type DocSection as DocSectionModel, type TableView } from './composables/documentation'
@@ -50,7 +51,12 @@ export async function activate(context: ModuleContext): Promise<void> {
   const eventBus = context.services.get<any>('gene.eventbus')
   context.services.get<any>('gene.menu.registry')?.registerMenu('cwm-editor', cwmMenu(
     () => context.services.get<any>('gene.editor.front')?.frontTabId?.(),
-    (event, payload) => eventBus?.emit(event, payload)
+    (event, payload) => eventBus?.emit(event, payload),
+    {
+      popover: markRaw(CwmViewFilter),
+      // The CWM scope of the views, looked up late: the instance tree may activate after this plugin
+      active: () => !!context.services.get<any>('ui.instance-tree.views')?.useSharedViews?.(CWM_VIEW_SCOPE)?.activeViewId?.value
+    }
   ))
   context.log.info('CWM Editor plugin activated')
 }

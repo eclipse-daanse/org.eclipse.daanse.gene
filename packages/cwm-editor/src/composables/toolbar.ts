@@ -18,6 +18,9 @@ function stored(key: string, fallback: boolean) {
   return value
 }
 
+/** The CWM tabs filter their tree with their own view, not the instance editor's (tab ids `cwm:<path>`) */
+export const CWM_VIEW_SCOPE = 'cwm'
+
 /** Outline numbers on the rows */
 export const numbering = stored('cwm.editor.numbering', false)
 
@@ -35,8 +38,18 @@ export function registerTabTools(tabId: string, tools: CwmTabTools): () => void 
   return () => { if (tabs.get(tabId) === tools) tabs.delete(tabId) }
 }
 
+/** The view filter in the menu: its popover and whether a view is active */
+export interface CwmViewFilterItem {
+  popover: any
+  active: () => boolean
+}
+
 /** The menu of the CWM tabs; `frontTabId` names the tab in front */
-export function cwmMenu(frontTabId: () => string | undefined, emit: (event: string, payload?: any) => void): any[] {
+export function cwmMenu(
+  frontTabId: () => string | undefined,
+  emit: (event: string, payload?: any) => void,
+  viewFilter?: CwmViewFilterItem
+): any[] {
   const front = () => {
     const id = frontTabId()
     return id ? tabs.get(id) ?? null : null
@@ -71,6 +84,17 @@ export function cwmMenu(frontTabId: () => string | undefined, emit: (event: stri
       active: () => numbering.value,
       action: () => { numbering.value = !numbering.value }
     },
+    ...(viewFilter ? [
+      { id: 'cwm.sep-views', separator: true, icon: '', label: '', action: () => {} },
+      {
+        id: 'cwm.views',
+        icon: 'pi pi-filter',
+        label: 'Views & Filter',
+        active: viewFilter.active,
+        popover: viewFilter.popover,
+        action: () => {}
+      }
+    ] : []),
     { id: 'cwm.sep2', separator: true, icon: '', label: '', action: () => {} },
     {
       id: 'cwm.iconSettings',

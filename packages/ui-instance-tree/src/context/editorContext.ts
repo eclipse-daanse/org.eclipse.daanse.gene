@@ -139,6 +139,9 @@ export interface EditorContext {
   selectedKeys: Ref<Record<string, boolean>>
   expandedKeys: Ref<Record<string, boolean>>
 
+  /** The view filter of the editor the tree belongs to (instance mode only) */
+  views?: ReturnType<typeof import('../composables/useViews').useViews>
+
   // Selection
   selectObject: (obj: EObject | null) => void
   selectNode: (node: TreeNode) => void

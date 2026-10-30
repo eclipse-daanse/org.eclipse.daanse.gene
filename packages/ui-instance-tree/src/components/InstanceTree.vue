@@ -679,7 +679,8 @@ const addMenuItems = computed(() => {
 })
 
 // Available classes for creating instances (filtered by active view)
-const views = useSharedViews()
+// The view filter of this tree's editor; the instance editor's when the context has none
+const views = ctx.views ?? useSharedViews()
 const availableClasses = computed(() => {
   const classes: any[] = []
   for (const pkg of ctxAllPackages.value) {
@@ -1160,7 +1161,6 @@ const contextMenuItems = computed(() => {
   }
 
   // View/Filter options
-  const views = useSharedViews()
   if (views.activeView.value) {
     items.push({ separator: true })
 

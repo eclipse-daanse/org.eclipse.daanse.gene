@@ -21,7 +21,7 @@ import {
 import { copyDeep, checkContainment, addToContainment, acceptingReferences, type ContainmentResult } from 'model-editing'
 import type { InstanceTreeNode, TreeSelection, AnyTreeNode } from '../types'
 import { getObjectId, getObjectLabel, getObjectIcon, getObjectIconInfo } from '../types'
-import { useSharedViews } from './useViews'
+import { useSharedViews, DEFAULT_VIEW_SCOPE } from './useViews'
 
 // Shared resource set for creating new resources
 let resourceSet: BasicResourceSet | null = null
@@ -206,11 +206,16 @@ class TreeContentAdapter extends EContentAdapter {
 
 /**
  * Composable for managing instance tree state
+ *
+ * @param viewScope whose view filter applies to the tree - each editor has its own
  */
 export function useInstanceTree(
   resources: Ref<Resource[]>,
-  activeResource: Ref<Resource | null>
+  activeResource: Ref<Resource | null>,
+  viewScope: string = DEFAULT_VIEW_SCOPE
 ) {
+  const views = useSharedViews(viewScope)
+
   // Selection state - PrimeVue Tree expects selectionKeys as { 'key': true } object
   const selectedKeys = ref<Record<string, boolean>>({})
   const selectedObject = ref<EObject | null>(null)
@@ -288,7 +293,6 @@ export function useInstanceTree(
     const _d = dirtyVersion.value
 
     // Also access views version for reactivity
-    const views = useSharedViews()
     const _viewVersion = views.version.value
 
     nodeCache.clear()
@@ -1467,6 +1471,9 @@ export function useInstanceTree(
 
 
   return {
+    // The view filter of this tree's editor
+    views,
+
     // Zwischenablage (#63)
     clipboard,
     hasClipboardContent,
