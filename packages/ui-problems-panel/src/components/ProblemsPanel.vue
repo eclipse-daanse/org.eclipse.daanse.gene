@@ -65,6 +65,20 @@ const filteredIssues = computed(() => {
   return result
 })
 
+/** A row of the table: the issue without its EObject, plus whether it has one */
+type IssueRow = Omit<OclValidationIssue, 'object'> & { hasObject: boolean }
+
+/*
+ * The table gets rows without the EObject. PrimeVue's DataTable hands its rows
+ * to a VirtualScroller that watches them deeply - with the object in the row,
+ * every update walked the whole model behind it (seconds on a large file).
+ */
+const rows = computed<IssueRow[]>(() =>
+  filteredIssues.value.map(({ object, ...rest }) => ({ ...rest, hasObject: !!object })))
+
+/** The issue behind a row, to reach its object */
+const issueById = computed(() => new Map(filteredIssues.value.map(i => [i.id, i])))
+
 // Unique class names for filter dropdown
 const classNameOptions = computed(() => {
   const names = new Set<string>()
@@ -78,9 +92,10 @@ const classNameOptions = computed(() => {
 })
 
 // Handle row selection
-function onRowSelect(event: { data: OclValidationIssue }) {
-  if (event.data.object) {
-    emit('select-object', event.data.object)
+function onRowSelect(event: { data: IssueRow }) {
+  const object = issueById.value.get(event.data.id)?.object
+  if (object) {
+    emit('select-object', object)
   }
 }
 
@@ -191,7 +206,7 @@ function clearSearch() {
 
     <!-- Issues table -->
     <DataTable
-      :value="filteredIssues"
+      :value="rows"
       selectionMode="single"
       dataKey="id"
       scrollable
@@ -231,7 +246,7 @@ function clearSearch() {
       <!-- Object/Location column -->
       <Column field="objectLabel" header="Location" style="width: 180px">
         <template #body="{ data }">
-          <template v-if="data.object">
+          <template v-if="data.hasObject">
             <span class="object-label">{{ data.objectLabel }}</span>
           </template>
           <template v-else-if="data.filePath">
