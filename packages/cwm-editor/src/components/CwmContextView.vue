@@ -57,7 +57,19 @@ const shut = reactive(new Set<any>())
 const shownRows = computed(() =>
   visibleRows(rows.value, collapsed, opened).filter(r => shut.size === 0 || !r.ancestors.some(a => shut.has(a)))
 )
-const headRows = computed(() => new Set(shownRows.value.filter(r => shut.has(r.object) || rowMode(r, collapsed, opened) === 'head').map(r => r.object)))
+/*
+ * Outline: every row as its head, nothing hidden - the whole tree at a
+ * glance. A row opened on its own (its chevron) shows in full meanwhile.
+ */
+const outline = ref(false)
+const headRows = computed(() => new Set(shownRows.value
+  .filter(r => shut.has(r.object) || (outline.value ? !opened.has(r.object) : rowMode(r, collapsed, opened) === 'head'))
+  .map(r => r.object)))
+
+function toggleOutline(): void {
+  outline.value = !outline.value
+  opened.clear()
+}
 
 function toggleShut(o: any): void {
   if (shut.has(o)) shut.delete(o)
@@ -453,6 +465,22 @@ function foldAll(o: any): void {
   for (const r of rows.value) if (r.ancestors[r.ancestors.length - 1] === o) opened.delete(r.object)
 }
 
+/** Every element with children to its head - the toolbar's "Alle minimieren" */
+function collapseAll(): void {
+  outline.value = false
+  opened.clear()
+  for (const r of rows.value) if (r.hasChildren) collapsed.add(r.object)
+  void nextTick(() => rootEl.value?.scrollTo({ top: 0 }))
+}
+
+/** Everything in full again, closed elements and the outline included - "Alle maximieren" */
+function expandAll(): void {
+  outline.value = false
+  collapsed.clear()
+  opened.clear()
+  shut.clear()
+}
+
 /** One child of a folded element: in full, or back to its head */
 function toggleOpened(o: any): void {
   if (opened.has(o)) opened.delete(o)
@@ -582,7 +610,16 @@ function showAsContext(o: any): void {
   void nextTick(() => rootEl.value?.scrollTo({ top: 0 }))
 }
 
-defineExpose({ setContext: showAsContext, openFieldRules: () => openFieldRules(), objects: everything, modelClasses })
+defineExpose({
+  setContext: showAsContext,
+  openFieldRules: () => openFieldRules(),
+  collapseAll,
+  expandAll,
+  toggleOutline,
+  outlineOn: () => outline.value,
+  objects: everything,
+  modelClasses
+})
 </script>
 
 <template>
@@ -645,7 +682,7 @@ defineExpose({ setContext: showAsContext, openFieldRules: () => openFieldRules()
         :number="numbers.get(row.object)"
         :head="headRows.has(row.object)"
         :opened="opened.has(row.object)"
-        :parent-folded="collapsed.has(row.ancestors[row.ancestors.length - 1])"
+        :parent-folded="outline || collapsed.has(row.ancestors[row.ancestors.length - 1])"
         :numbering="numbering"
         :version="version"
         @toggle="toggle(row.object)"

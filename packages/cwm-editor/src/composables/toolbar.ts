@@ -26,6 +26,13 @@ export const numbering = stored('cwm.editor.numbering', false)
 
 export interface CwmTabTools {
   openFieldRules: () => void
+  /** Every element with children to its head */
+  collapseAll: () => void
+  /** Everything in full again */
+  expandAll: () => void
+  /** Every row as its head, nothing hidden - on or off */
+  toggleOutline: () => void
+  outlineOn: () => boolean
   toggleOverview: () => void
   overviewOpen: () => boolean
 }
@@ -51,6 +58,13 @@ export function cwmMenu(
   viewFilter?: CwmViewFilterItem
 ): any[] {
   const front = () => {
+    /*
+     * The menu asks while it renders. Reading the map's size first makes
+     * that render depend on every registration - asked by key alone, a tab
+     * that was not in front yet left no dependency, and the buttons stayed
+     * disabled after it came forward.
+     */
+    void tabs.size
     const id = frontTabId()
     return id ? tabs.get(id) ?? null : null
   }
@@ -62,6 +76,30 @@ export function cwmMenu(
       action: () => emit('save-instances-request')
     },
     { id: 'cwm.sep1', separator: true, icon: '', label: '', action: () => {} },
+    {
+      id: 'cwm.collapseAll',
+      icon: 'pi pi-angle-double-up',
+      label: 'Alle minimieren',
+      disabled: () => !front(),
+      action: () => front()?.collapseAll()
+    },
+    {
+      id: 'cwm.expandAll',
+      icon: 'pi pi-angle-double-down',
+      label: 'Alle maximieren',
+      disabled: () => !front(),
+      action: () => front()?.expandAll()
+    },
+    {
+      id: 'cwm.outline',
+      icon: 'pi pi-list',
+      label: 'Nur Köpfe - alle Ebenen bleiben sichtbar',
+      // Optional call: a tab registered by an older module (HMR) may lack it
+      active: () => !!front()?.outlineOn?.(),
+      disabled: () => !front(),
+      action: () => front()?.toggleOutline()
+    },
+    { id: 'cwm.sep-fold', separator: true, icon: '', label: '', action: () => {} },
     {
       id: 'cwm.overview',
       icon: 'pi pi-table',

@@ -32,7 +32,16 @@ const ModelBrowser = tsm?.getService('ui.model-browser.components')?.ModelBrowse
 /** The object on top of the context view; the tree marks it (PH-3) */
 const topObject = shallowRef<any>(null)
 
-const contextView = ref<{ setContext: (object: any) => void; openFieldRules: () => void; objects: any[]; modelClasses: any[] } | null>(null)
+const contextView = ref<{
+  setContext: (object: any) => void
+  openFieldRules: () => void
+  collapseAll: () => void
+  expandAll: () => void
+  toggleOutline: () => void
+  outlineOn: () => boolean
+  objects: any[]
+  modelClasses: any[]
+} | null>(null)
 
 /* ── glossary beside the context view ────────────────────────────── */
 
@@ -63,6 +72,10 @@ const version = computed<number>(() => ctx?.version?.value ?? 0)
 /* The toolbar's overview and field rules act on this tab while it is in front */
 onBeforeUnmount(registerTabTools(props.tabId, {
   openFieldRules: () => contextView.value?.openFieldRules(),
+  collapseAll: () => contextView.value?.collapseAll(),
+  expandAll: () => contextView.value?.expandAll(),
+  toggleOutline: () => contextView.value?.toggleOutline(),
+  outlineOn: () => !!contextView.value?.outlineOn(),
   toggleOverview: () => { glossaryOpen.value = !glossaryOpen.value },
   overviewOpen: () => glossaryOpen.value
 }))

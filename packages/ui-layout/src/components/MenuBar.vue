@@ -72,24 +72,55 @@ function loadMenu() {
 
   if (!menuRegistry) return
   items.value = menuRegistry.getMenu(perspId) || []
+  menuVersion.value++
 }
 
 const hasItems = computed(() => items.value.length > 0)
 
+/*
+ * Bumped by every loadMenu. The registry hands back the same array for the
+ * same menu, so a tab switch within one editor changed nothing reactive -
+ * and the buttons kept the state of the tab before (disabled, since that
+ * one's tools were gone). Reading this while rendering re-asks them.
+ */
+const menuVersion = ref(0)
+
+/*
+ * An item's state callback that throws must not take the whole bar down:
+ * one failing render left every button as it was, with no way to recover
+ * short of a reload. Such an item counts as disabled, and the error is
+ * logged once per item and reason.
+ */
+const reported = new Set<string>()
+
+function stateOf(item: ToolbarItem, which: 'disabled' | 'active' | 'loading', fallback: boolean): boolean {
+  const value = item[which]
+  if (typeof value !== 'function') return !!value
+  try {
+    return !!value()
+  } catch (e) {
+    const key = `${item.id}:${which}:${String(e)}`
+    if (!reported.has(key)) {
+      reported.add(key)
+      console.warn(`[MenuBar] ${which}() of "${item.id}" failed:`, e)
+    }
+    return fallback
+  }
+}
+
 function isDisabled(item: ToolbarItem): boolean {
-  if (typeof item.disabled === 'function') return item.disabled()
-  return !!item.disabled
+  void menuVersion.value
+  return stateOf(item, 'disabled', true)
 }
 
 function isActive(item: ToolbarItem): boolean {
-  if (typeof item.active === 'function') return item.active()
-  return !!item.active
+  void menuVersion.value
+  return stateOf(item, 'active', false)
 }
 
 function isLoading(item: ToolbarItem): boolean {
   if (executingId.value === item.id) return true
-  if (typeof item.loading === 'function') return item.loading()
-  return !!item.loading
+  return stateOf(item, 'loading', false)
 }
 
 async function executeItem(item: ToolbarItem, event?: MouseEvent) {
