@@ -192,6 +192,33 @@ orthogonalen Metamodell (ChangeRequest CR-2 im Pflichtenheft):
   und bietet `suggestions` als Auswahlliste bei freier Eingabe. `createIn`
   schreibt die `backendDefault`s in jedes neue Objekt.
 
+### Feldregeln in der Workspace-Datei (2026-10-30)
+
+Die Regeln liegen nicht mehr in eigenen Dateien, sondern in der `.wsp`:
+`EditorConfig.fieldRules` mit `FieldRule` (`learn/fennec-generic-ui.ecore`).
+Klasse und Attribut stehen als Namen drin (`classNsUri`, `className`,
+`attributeName`), nicht als Referenz – die Datei liest sich ohne aufgelöstes
+Metamodell.
+
+- **Geltung:** `instanceSource` verweist auf eine `InstanceSource` der `.wsp`;
+  gesetzt gilt die Regel nur für diese Resource, ungesetzt im ganzen Workspace.
+  Die nähere Regel gewinnt: für dasselbe Attribut schlägt die Resource-Regel
+  die Workspace-Regel, innerhalb einer Geltung die speziellste Klasse. Der
+  Kopf (`head`) ist je Klasse und Geltung eindeutig.
+- **Dialog:** Spalte „Gilt für“ mit Workspace und den Instanzquellen; die
+  Resource, aus der der Dialog geöffnet wurde, steht auch dann zur Wahl, wenn
+  der Workspace sie noch nicht führt – beim Wählen wird sie als `InstanceSource`
+  eingetragen. „Speichern“ schreibt die Workspace-Datei.
+- **Ältere Workspaces:** `*.fielddefaults.xmi` werden beim Laden des Workspace
+  in die `.wsp` übernommen (als Workspace-Regeln, ohne Dubletten), die `.wsp`
+  wird geschrieben und die Dateien werden gelöscht (`deleteFile` im
+  Dateisystemdienst, nur lokale Ordner). Klappt das nicht, gelten sie weiter
+  so wie sie sind.
+- **Codegen:** `src/generated/fennecui` kommt wieder aus `npm run generate`
+  (`@emfts/codegen` 0.0.2-next.13). Das Generat spricht `EList` statt Arrays
+  und liefert `editorBindings` und `fieldRules` selbst; der Laufzeit-Fixup
+  (`editorConfigFixup.ts`) ist damit weg.
+
 ## Mermaid-Darstellung (2026-10-09)
 
 - Abhängigkeit `mermaid` (^12.1.0) im Plugin `cwm-editor`; geladen erst beim
@@ -257,7 +284,7 @@ Grundlage: daanse `resource.relational.privilege/model/privilege.ecore` (im Work
 
 ## Feldregel-Auge, Kinder eingeklappt, Nummerierung (2026-10-23)
 
-- **Auge** neben jedem Attribut und jeder Referenz (beim Überfahren, neben ⚙): blendet das Feld per Feldregel für die Klasse des Elements und alle erbenden Klassen aus (`includeSubclasses`, `hidden`); bei ausgeblendeten (mit „alle anzeigen“ sichtbaren) Feldern zeigt es wieder an. Die Regel wird angelegt oder angepasst und die Feldregel-Datei gespeichert (`setFieldHidden` in `fieldDefaults.ts`).
+- **Auge** neben jedem Attribut und jeder Referenz (beim Überfahren, neben ⚙): blendet das Feld per Feldregel für die Klasse des Elements und alle erbenden Klassen aus (`includeSubclasses`, `hidden`); bei ausgeblendeten (mit „alle anzeigen“ sichtbaren) Feldern zeigt es wieder an. Die Regel wird angelegt oder angepasst (workspaceweit) und die Workspace-Datei gespeichert (`setFieldHidden` in `fieldDefaults.ts`).
 - **Tagged Values** als Einstellungen im Modell (`composables/taggedValues.ts`, CWM `ModelElement.taggedValue`); TaggedValues erscheinen nicht als Zeilen.
   - `gene.children = collapsed`: Kinder zuerst eingeklappt (Standard ausgeklappt, ohne Tag). Gilt beim ersten Anzeigen und bei Änderung des Tags; manuelles Auf-/Zuklappen bleibt.
   - `gene.numbering`: `restart` (Ebene beginnt neu bei 1), `deeper` / `higher` (Element samt Teilbaum eine Ebene tiefer/höher nummeriert), `none` (Element samt Teilbaum ohne Nummer, zählt nicht mit); ohne Tag normal.

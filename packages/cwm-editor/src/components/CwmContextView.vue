@@ -24,7 +24,7 @@ import { classifiers } from '../composables/attributes'
 import { setCreatedHook } from '../composables/creation'
 import { childrenDefault, outlineNumbers } from '../composables/taggedValues'
 import { numbering } from '../composables/toolbar'
-import { backendDefaults } from '../composables/fieldDefaults'
+import { backendDefaults, resourcePathOf } from '../composables/fieldDefaults'
 import { applyBackendDefaults } from '../composables/rowContent'
 import { buildGrantIndex } from '../composables/grants'
 
@@ -345,7 +345,10 @@ function reportTiming(what: string, t0: number, t1: number): void {
 }
 
 function openFieldRules(o?: any, attributeName?: string): void {
-  fieldRulesHost.value?.open(o, attributeName)
+  // The resource of the row, else of the context: a rule may be limited to it
+  const path = resourcePathOf(o ?? contextObject.value)
+  const from = path ? { path, name: path.split('/').pop() ?? path } : null
+  fieldRulesHost.value?.open(o, attributeName, from)
 }
 
 /** Classes of the loaded objects and their supertypes - what a rule can name */

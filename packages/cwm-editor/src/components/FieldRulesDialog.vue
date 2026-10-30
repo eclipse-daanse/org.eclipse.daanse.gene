@@ -1,12 +1,16 @@
 <script setup lang="ts">
 /**
  * Editor for the field rules (CR-2): one table row per FieldRule of the
- * workspace's *.fielddefaults.xmi - class, attribute, suggested values, UI
- * default, hidden, head (shown as the object's title). The cells follow
- * the attribute's type: an enum's UI default is chosen from its literals,
- * yes/no from yes and no, a number is a number; suggestions are for text
- * only. Changes apply at once;
- * "Speichern" writes the file through EMF's serializer.
+ * workspace file (.wsp) - class, attribute, where it applies, suggested
+ * values, UI default, hidden, head (shown as the object's title). The cells
+ * follow the attribute's type: an enum's UI default is chosen from its
+ * literals, yes/no from yes and no, a number is a number; suggestions are
+ * for text only. Changes apply at once; "Speichern" writes the workspace
+ * file through EMF's serializer.
+ *
+ * "Gilt für": the whole workspace, or one resource of it - the nearer rule
+ * wins. The resource of the row the dialog was opened from is offered even
+ * when the workspace does not list it yet; choosing it registers the file.
  *
  * Opened from the context view's header, or from a field with its class
  * and attribute preselected. A GenE dialog: the rules as a table (a search
@@ -16,15 +20,17 @@ import { computed, nextTick, onMounted, ref, shallowRef, toRaw, watch } from 'ts
 import { Button, Checkbox, Dialog, Dropdown, InputText, ProgressBar } from 'tsm:primevue'
 import {
   addRule,
-  editableFieldDefaultsFile,
+  configRules,
   fieldDefaultsFiles,
   fieldDefaultsVersion,
+  fieldRulesDirty,
+  fieldRulesFilePath,
+  instanceSourceOptions,
   removeRule,
-  ruleObjects,
+  ruleResource,
   ruleTargetNames,
-  saveFieldDefaultsFile,
-  setRuleValue,
-  type FieldDefaultsFile
+  saveFieldRules,
+  setRuleValue
 } from '../composables/fieldDefaults'
 import { many } from '../composables/documentation'
 import { kindOf } from '../composables/rowContent'
@@ -34,11 +40,12 @@ const props = defineProps<{
   classes: any[]
   /** Class and attribute to start with */
   focus?: { eClass: any; attributeName: string } | null
+  /** The resource the dialog was opened from - a rule can be limited to it */
+  resource?: { path: string; name: string } | null
 }>()
 
 const emit = defineEmits<{ close: [] }>()
 
-const file = shallowRef<FieldDefaultsFile | null>(null)
 const status = ref('')
 const error = ref('')
 const highlighted = shallowRef<any>(null)
@@ -55,12 +62,46 @@ onMounted(() => requestAnimationFrame(() => requestAnimationFrame(() => { ready.
 
 const rows = computed(() => {
   void fieldDefaultsVersion.value
-  const f = file.value
-  return f ? ruleObjects(f).map(rule => {
+  return configRules().map(rule => {
     const names = ruleTargetNames(rule)
-    return { rule, ...names, values: valuesOf(rule), type: typeOf(names.className, names.nsUri, names.attributeName) }
-  }) : []
+    return {
+      rule,
+      ...names,
+      resource: ruleResource(rule) ?? '',
+      values: valuesOf(rule),
+      type: typeOf(names.className, names.nsUri, names.attributeName)
+    }
+  })
 })
+
+/* ── scope: the whole workspace or one of its resources ───────────── */
+
+const WORKSPACE = ''
+
+/** The choices of "Gilt für": the workspace, its instance sources, and the resource opened from */
+const scopeOptions = computed(() => {
+  void fieldDefaultsVersion.value
+  const options = [{ label: 'Workspace', value: WORKSPACE }]
+  const sources = instanceSourceOptions()
+  for (const s of sources) options.push({ label: s.name, value: s.location })
+  const own = props.resource
+  if (own?.path && !sources.some(s => s.location === own.path || s.location.endsWith('/' + own.path) || own.path.endsWith('/' + s.location))) {
+    options.push({ label: `${own.name} (noch nicht im Workspace)`, value: own.path })
+  }
+  return options
+})
+
+/** The option a rule's resource matches - the locations may differ by a prefix */
+function scopeValue(resource: string): string {
+  if (!resource) return WORKSPACE
+  const hit = scopeOptions.value.find(o => o.value && (o.value === resource || o.value.endsWith('/' + resource) || resource.endsWith('/' + o.value)))
+  return hit?.value ?? resource
+}
+
+function onScope(rule: any, event: Event): void {
+  setRuleValue(rule, 'resource', (event.target as HTMLSelectElement).value)
+  status.value = ''
+}
 
 /** The rules the search leaves: class or attribute contains it */
 const ruleFilter = ref('')
@@ -110,6 +151,8 @@ function valuesOf(rule: any) {
 const newClass = shallowRef<any>(null)
 const newAttribute = ref('')
 const newIncludeSubclasses = ref(false)
+/** Where the new rule applies - the workspace unless chosen otherwise */
+const newScope = ref(WORKSPACE)
 
 const sortedClasses = computed(() =>
   [...props.classes].sort((a, b) => String(a.getName?.()).localeCompare(String(b.getName?.())))
@@ -146,10 +189,13 @@ function classLabel(c: any): string {
 const attributeOptions = computed(() => attributes.value.map((a: any) => ({ label: featureLabel(a), value: a.getName() })))
 
 function add(): void {
-  const f = file.value
   const attr = attributes.value.find((a: any) => a.getName() === newAttribute.value)
-  if (!f || !newClass.value || !attr) return
-  const rule = addRule(f, newClass.value, attr, newIncludeSubclasses.value)
+  if (!newClass.value || !attr) return
+  const rule = addRule(newClass.value, attr, { includeSubclasses: newIncludeSubclasses.value, resource: newScope.value || null })
+  if (!rule) {
+    error.value = 'Kein Workspace geöffnet - die Regeln liegen in der Workspace-Datei'
+    return
+  }
   newAttribute.value = ''
   status.value = ''
   void reveal(rule)
@@ -158,18 +204,18 @@ function add(): void {
 /* ── editing ──────────────────────────────────────────────────────── */
 
 function onText(rule: any, field: 'uiDefault' | 'backendDefault', event: Event): void {
-  if (file.value) setRuleValue(file.value, rule, field, (event.target as HTMLInputElement | HTMLSelectElement).value.trim())
+  setRuleValue(rule, field, (event.target as HTMLInputElement | HTMLSelectElement).value.trim())
   status.value = ''
 }
 
 function onSuggestions(rule: any, event: Event): void {
   const list = (event.target as HTMLInputElement).value.split(',').map(s => s.trim()).filter(Boolean)
-  if (file.value) setRuleValue(file.value, rule, 'suggestions', list)
+  setRuleValue(rule, 'suggestions', list)
   status.value = ''
 }
 
 function onFlag(rule: any, field: 'hidden' | 'includeSubclasses' | 'head', value: boolean): void {
-  if (file.value) setRuleValue(file.value, rule, field, value)
+  setRuleValue(rule, field, value)
   status.value = ''
 }
 
@@ -179,18 +225,16 @@ function close(): void {
 }
 
 function remove(rule: any): void {
-  if (file.value) removeRule(file.value, rule)
+  removeRule(rule)
   status.value = ''
 }
 
 async function save(): Promise<void> {
-  const f = file.value
-  if (!f) return
   error.value = ''
   status.value = ''
   try {
-    await saveFieldDefaultsFile(f)
-    status.value = `Gespeichert: ${f.path}`
+    await saveFieldRules()
+    status.value = `Gespeichert: ${fieldRulesFilePath() ?? 'Workspace'}`
   } catch (e) {
     error.value = `Speichern fehlgeschlagen: ${e instanceof Error ? e.message : e}`
   }
@@ -206,8 +250,7 @@ async function reveal(rule: any): Promise<void> {
 
 /* ── opening ──────────────────────────────────────────────────────── */
 
-watch(() => props.focus, async (focus) => {
-  file.value = await editableFieldDefaultsFile()
+watch(() => props.focus, (focus) => {
   if (!focus) return
   const className = focus.eClass?.getName?.()
   const existing = rows.value.find(r => r.className === className && r.attributeName === focus.attributeName)
@@ -219,11 +262,17 @@ watch(() => props.focus, async (focus) => {
   }
 }, { immediate: true })
 
+/** The workspace file's dirty flag - the rules are part of it */
 const dirty = computed(() => {
   void fieldDefaultsVersion.value
-  return !!file.value?.dirty
+  return fieldRulesDirty()
 })
-const fileCount = computed(() => fieldDefaultsFiles.size)
+const filePath = computed(() => {
+  void fieldDefaultsVersion.value
+  return fieldRulesFilePath()
+})
+/** Legacy *.fielddefaults.xmi files: still applied, no longer edited here */
+const legacyCount = computed(() => fieldDefaultsFiles.size)
 </script>
 
 <template>
@@ -241,10 +290,10 @@ const fileCount = computed(() => fieldDefaultsFiles.size)
     </div>
     <div v-else class="field-rules">
       <div class="top">
-        <span class="file" :title="fileCount > 1 ? 'Weitere Dateien werden angewendet, aber hier nicht bearbeitet' : ''">
+        <span class="file" :title="legacyCount > 0 ? 'Ältere *.fielddefaults.xmi werden angewendet, aber hier nicht bearbeitet' : 'Die Regeln liegen in der Workspace-Datei'">
           <i class="pi pi-file"></i>
-          {{ file?.path }}<span v-if="dirty" class="dirty" title="Ungespeicherte Änderungen"> ●</span>
-          <span v-if="fileCount > 1" class="more-files">(+{{ fileCount - 1 }} weitere)</span>
+          {{ filePath ?? 'Kein Workspace geöffnet' }}<span v-if="dirty" class="dirty" title="Ungespeicherte Änderungen"> ●</span>
+          <span v-if="legacyCount > 0" class="more-files">(+{{ legacyCount }} ältere {{ legacyCount === 1 ? 'Datei' : 'Dateien' }}, nur lesend)</span>
         </span>
         <span class="search">
           <i class="pi pi-search"></i>
@@ -259,6 +308,7 @@ const fileCount = computed(() => fieldDefaultsFiles.size)
               <th>Klasse</th>
               <th class="center" title="Die Regel gilt auch für alle Klassen, die von dieser Klasse erben">Erbende</th>
               <th>Attribut</th>
+              <th title="Workspace: die Regel gilt in jeder Datei; eine Datei: nur dort, und vor einer Workspace-Regel">Gilt für</th>
               <th>Vorschläge</th>
               <th>UI-Default</th>
               <th class="center" title="Erst nach „alle anzeigen“ sichtbar">Ausblenden</th>
@@ -278,6 +328,12 @@ const fileCount = computed(() => fieldDefaultsFiles.size)
                 />
               </td>
               <td class="attr">{{ r.attributeName || '?' }}</td>
+              <td>
+                <select class="cell scope" :value="scopeValue(r.resource)" aria-label="Gilt für" @change="onScope(r.rule, $event)">
+                  <option v-for="o in scopeOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
+                  <option v-if="r.resource && !scopeOptions.some(o => o.value === scopeValue(r.resource))" :value="r.resource">{{ r.resource }}</option>
+                </select>
+              </td>
               <!-- Suggestions are for text; other types have their own choice -->
               <td>
                 <input
@@ -342,7 +398,7 @@ const fileCount = computed(() => fieldDefaultsFiles.size)
               </td>
             </tr>
             <tr v-if="shownRows.length === 0">
-              <td colspan="8" class="none">{{ rows.length ? 'Keine Regel passt zur Suche' : 'Noch keine Regeln' }}</td>
+              <td colspan="9" class="none">{{ rows.length ? 'Keine Regel passt zur Suche' : 'Noch keine Regeln' }}</td>
             </tr>
           </tbody>
         </table>
@@ -377,6 +433,15 @@ const fileCount = computed(() => fieldDefaultsFiles.size)
             <Checkbox v-model="newIncludeSubclasses" binary input-id="new-rule-subclasses" />
             <span>erbende Klassen</span>
           </label>
+          <Dropdown
+            v-model="newScope"
+            :options="scopeOptions"
+            option-label="label"
+            option-value="value"
+            class="add-scope"
+            aria-label="Gilt für"
+            title="Workspace: die Regel gilt in jeder Datei; eine Datei: nur dort"
+          />
           <Button label="Hinzufügen" icon="pi pi-plus" size="small" :disabled="!newClass || !newAttribute" @click="add" />
         </div>
       </div>
@@ -611,6 +676,15 @@ tr:hover .remove {
 
 .add-attr {
   flex: 1 1 14rem;
+}
+
+.add-scope {
+  flex: 0 1 12rem;
+}
+
+.cell.scope {
+  min-width: 8rem;
+  max-width: 14rem;
 }
 
 .subclasses {

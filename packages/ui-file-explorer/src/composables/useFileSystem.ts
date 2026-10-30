@@ -661,6 +661,39 @@ export function useFileSystem() {
   }
 
   /**
+   * Delete a file - in local folders only; the other sources cannot write
+   * either. The parent folder is found by the entry's path, with or without
+   * the source's name in front.
+   */
+  async function deleteFile(entry: FileEntry): Promise<void> {
+    if (entry.isDirectory) throw new Error('Cannot delete a directory here')
+
+    const source = getSource(entry.sourceId)
+    if (!source) throw new Error('Source not found')
+
+    switch (source.type) {
+      case 'local': {
+        const rootHandle = source.data.handle as FileSystemDirectoryHandle
+        const slash = entry.path.lastIndexOf('/')
+        const parentPath = slash >= 0 ? entry.path.slice(0, slash) : ''
+        let dirHandle: FileSystemDirectoryHandle
+        try {
+          dirHandle = await getDirectoryHandle(rootHandle, parentPath)
+        } catch (e) {
+          const prefix = `${source.name}/`
+          if (!parentPath.startsWith(prefix) && parentPath !== source.name) throw e
+          dirHandle = await getDirectoryHandle(rootHandle, parentPath === source.name ? '' : parentPath.slice(prefix.length))
+        }
+        await dirHandle.removeEntry(entry.name)
+        await refreshSource(entry.sourceId)
+        break
+      }
+      default:
+        throw new Error(`Deleting files is not supported for ${source.type} sources`)
+    }
+  }
+
+  /**
    * Write a file with its content in one step - creating it or replacing it.
    *
    * For content that comes from elsewhere (a download from the Atlas): the
@@ -944,6 +977,7 @@ export function useFileSystem() {
     writeTextFile,
     createFolder,
     createFile,
+    deleteFile,
     writeNewTextFile,
     createWorkspace,
     getFileByPath,

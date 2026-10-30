@@ -15,9 +15,12 @@ const props = defineProps<{
 const isOpen = ref(false)
 const focus = shallowRef<{ eClass: any; attributeName: string } | null>(null)
 const classList = shallowRef<any[]>([])
+/** The resource of the row opened from - a rule can be limited to it */
+const resource = shallowRef<{ path: string; name: string } | null>(null)
 
-function open(o?: any, attributeName?: string): void {
+function open(o?: any, attributeName?: string, from?: { path: string; name: string } | null): void {
   focus.value = o && attributeName ? { eClass: toRaw(o).eClass(), attributeName } : null
+  resource.value = from ?? null
   classList.value = props.classes()
   isOpen.value = true
 }
@@ -26,5 +29,5 @@ defineExpose({ open })
 </script>
 
 <template>
-  <FieldRulesDialog v-if="isOpen" :classes="classList" :focus="focus" @close="isOpen = false" />
+  <FieldRulesDialog v-if="isOpen" :classes="classList" :focus="focus" :resource="resource" @close="isOpen = false" />
 </template>

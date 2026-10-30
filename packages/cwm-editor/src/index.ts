@@ -16,6 +16,7 @@ import {
   addFieldDefaultsFromXmi,
   registerFieldDefaultsPackage,
   reloadWorkspaceFieldDefaults,
+  setEditorConfigForFieldRules,
   setFieldDefaultsFileSystem
 } from './composables/fieldDefaults'
 import { setDocumentFileSystem } from './composables/documentFiles'
@@ -39,12 +40,14 @@ export async function activate(context: ModuleContext): Promise<void> {
   // Actions menu per EClass (PH-4); plugins add their own
   context.services.register('ui.cwm-editor.actions', actionRegistry)
 
-  // Field defaults (CR-2): own metamodel, rules from *.fielddefaults.xmi of the workspace
+  // Field rules (CR-2): kept in the workspace file; legacy *.fielddefaults.xmi are still read
   await registerFieldDefaultsPackage()
   setFieldDefaultsFileSystem(context.services.get('gene.filesystem') ?? null)
   setDocumentFileSystem(context.services.get('gene.filesystem') ?? null)
   window.addEventListener(WORKSPACE_LOADED, onWorkspaceLoaded)
   void reloadWorkspaceFieldDefaults()
+  // The app registers its EditorConfig after mounting - possibly after this plugin
+  void context.services.whenAvailable<any>('gene.editor.config').then(config => setEditorConfigForFieldRules(config))
   context.services.register('ui.cwm-editor.fielddefaults', { addFieldDefaultsFromXmi, reloadWorkspaceFieldDefaults })
 
   // Own toolbar: the CWM view replaces the menu "cwm-editor", not the instance editor's
@@ -62,6 +65,7 @@ export async function activate(context: ModuleContext): Promise<void> {
 }
 
 export async function deactivate(context: ModuleContext): Promise<void> {
+  setEditorConfigForFieldRules(null)
   context.services.unregister('ui.cwm-editor.components')
   context.services.unregister('ui.cwm-editor.diagrams')
   context.services.unregister('ui.cwm-editor.actions')

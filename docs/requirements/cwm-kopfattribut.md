@@ -39,3 +39,7 @@ Pro Klasse lässt sich einstellen, welches Element als Kopf angezeigt wird. Konf
 - `fieldsOf` blendet das Kopf-Attribut unter den Feldern aus. `name` erscheint als Feld, sobald ein anderes Attribut der Kopf ist. Abschalten lässt sich das noch nicht (HEAD-6).
 - `ContextObjectRow.vue`: „Bearbeiten“ ändert das Kopf-Attribut (HEAD-5).
 - `FieldRulesDialog.vue`: neue Spalte „Kopf“ (HEAD-8). Bei Referenzen ist sie ausgeblendet.
+
+## Ablage und Geltung (Stand 2026-10-30)
+
+Abweichend von HEAD-3 liegen die Regeln nicht in einer eigenen Datei, sondern in der Workspace-Datei (`EditorConfig.fieldRules`). Klasse und Attribut sind als Namen abgelegt. Jede Regel gilt entweder im ganzen Workspace oder, mit Verweis auf eine `InstanceSource`, nur für diese Resource; die nähere Regel gewinnt. Im Dialog wählt man das in der Spalte „Gilt für“. Ältere `*.fielddefaults.xmi` werden weiterhin gelesen, aber nicht mehr geschrieben. Details in `docs/concepts/cwm-editor-plan.md`.
