@@ -453,7 +453,31 @@ export function nodeHeaderColor(mapping: EObject): string {
   return style ? String(get(style, 'headerColor') ?? '#1e3a8a') : '#1e3a8a'
 }
 
-const yieldToMain = () => new Promise<void>(resolve => setTimeout(resolve, 0))
+/*
+ * The interpreter runs in slices, so the page stays responsive while a big
+ * diagram builds. A slice gives the main thread a turn only after SLICE_MS
+ * of work - and over a message port, not a timer: nested timers are clamped
+ * to 4 ms each, and a turn per node made a diagram of 450 nodes wait
+ * almost 9 s for about one second of work.
+ */
+const SLICE_MS = 12
+let sliceStart = 0
+
+const yieldToMain = (): Promise<void> => {
+  const scheduler = (globalThis as { scheduler?: { yield?: () => Promise<void> } }).scheduler
+  if (scheduler?.yield) return scheduler.yield()
+  return new Promise<void>(resolve => {
+    const channel = new MessageChannel()
+    channel.port1.onmessage = () => { channel.port1.close(); resolve() }
+    channel.port2.postMessage(null)
+  })
+}
+
+async function breathe(): Promise<void> {
+  if (performance.now() - sliceStart < SLICE_MS) return
+  await yieldToMain()
+  sliceStart = performance.now()
+}
 
 async function buildNodes(
   mappings: EObject[],
@@ -552,7 +576,7 @@ async function buildNodes(
         })
       }
 
-      await yieldToMain()
+      await breathe()
     }
   }
   return out
@@ -580,6 +604,7 @@ async function interpretOnce(
   // Several roots: a focus diagram whose objects lie under different top-level containers
   const roots = Array.isArray(rootOrRoots) ? rootOrRoots : [rootOrRoots]
   const root = roots[0]
+  sliceStart = performance.now()
   const ctx = createContext(model, root, preset, focus)
   ctx.hiddenRows = hiddenRows
   const index = new Map<string, NodeRef>()
@@ -720,7 +745,7 @@ async function interpretOnce(
         })
       })
 
-      await yieldToMain()
+      await breathe()
     }
   }
 
