@@ -98,7 +98,7 @@ const highlightId = computed<string | null>(() => null)
 const modelRef = computed(() => diagramModel.value)
 const rootRef = computed(() => diagramRoot.value)
 
-const { laidOut, nodeIndex, edgeMeta, renderVersion, portNodeMap, layoutPending } = useElkLayout(modelRef, rootRef)
+const { laidOut, nodeIndex, edgeMeta, renderVersion, portNodeMap, layoutPending, layoutError } = useElkLayout(modelRef, rootRef)
 
 // Auto-fit when layout changes
 watch(laidOut, async (g) => {
@@ -141,6 +141,10 @@ const hasDiagram = computed(() => !!diagramModel.value && !!diagramRoot.value)
     </div>
     <div v-if="loading || layoutPending" class="diagram-loading">
       <div class="loading-bar" />
+    </div>
+    <div v-else-if="layoutError" class="diagram-error" role="alert">
+      <span class="error-icon">&#9888;</span>
+      <span>Diagramm konnte nicht gezeichnet werden: {{ layoutError }}</span>
     </div>
     <div v-else-if="!hasDiagram" class="diagram-empty">
       <span class="empty-text">No diagram available</span>

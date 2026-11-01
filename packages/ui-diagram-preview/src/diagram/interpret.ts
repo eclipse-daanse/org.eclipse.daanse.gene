@@ -764,11 +764,19 @@ async function interpretOnce(
    */
   const lift = items(model, 'layoutOptions').some(o => String(get(o, 'key')) === 'gene.liftEdges' && String(get(o, 'value')) === 'true')
   const lifted = new Set<string>()
+  /*
+   * An edge between a node and one of its own frames (a reference to an
+   * object drawn only as the frame around its source) has no line on the
+   * drawing - and ELK refuses an edge across hierarchy levels. Left out.
+   */
+  const kept: NonNullable<ElkNode['edges']> = []
   for (const edge of edges) {
     const src = portNodeMap.get(edge.sources[0]) ?? edge.sources[0]
     const tgt = edge.targets[0]
     const srcChain = chain(src)
     const tgtChain = new Set(chain(tgt))
+    if (srcChain.includes(tgt) || tgtChain.has(src)) { edgeMeta.delete(edge.id); continue }
+    kept.push(edge)
     const topSrc = srcChain[srcChain.length - 1] ?? src
     const topTgt = [...tgtChain].pop() ?? tgt
     if (lift && topSrc !== topTgt) {
@@ -798,6 +806,6 @@ async function interpretOnce(
   }
 
   // With lifted edges the real ones travel on the graph (ELK keeps unknown properties) for the renderer to route
-  const graph = { id: 'root', layoutOptions, children, edges: rootEdges, ...(lift ? { routeEdges: edges } : {}) }
+  const graph = { id: 'root', layoutOptions, children, edges: rootEdges, ...(lift ? { routeEdges: kept } : {}) }
   return { graph, index, edgeMeta, portNodeMap, unusedRows }
 }

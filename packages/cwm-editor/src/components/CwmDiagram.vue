@@ -42,7 +42,7 @@ watch(variants, list => {
   if (!list.some(v => v.name === chosen.value)) chosen.value = (list.find(v => v.name === 'full') ?? list[0])?.name
 }, { immediate: true })
 
-const { laidOut, nodeIndex, edgeMeta, renderVersion, portNodeMap, layoutPending } = useElkLayout(definition, root, chosen, focus)
+const { laidOut, nodeIndex, edgeMeta, renderVersion, portNodeMap, layoutPending, layoutError } = useElkLayout(definition, root, chosen, focus)
 
 const renderer = ref<any>(null)
 
@@ -120,8 +120,13 @@ onBeforeUnmount(() => resizeObserver?.disconnect())
       <span class="node" style="left: 56%; top: 62%; width: 20%; height: 24%"></span>
     </div>
     <div v-else-if="!definition || !root" class="state">Kein Diagramm verfügbar</div>
+    <!-- The layout failed: say so, with the reason, instead of a skeleton that never ends -->
+    <div v-else-if="layoutError" class="state error" role="alert" data-testid="cwm.Editor.Diagram.Error">
+      <i class="pi pi-exclamation-triangle"></i>
+      <span>Diagramm konnte nicht gezeichnet werden: {{ layoutError }}</span>
+    </div>
     <DiagramRenderer
-      v-show="!loading && !layoutPending && definition && root"
+      v-show="!loading && !layoutPending && !layoutError && definition && root"
       ref="renderer"
       :laid-out="laidOut"
       :node-index="nodeIndex"
@@ -189,6 +194,13 @@ onBeforeUnmount(() => resizeObserver?.disconnect())
   gap: 0.4rem;
   font-size: 0.8rem;
   color: var(--text-color-secondary);
+}
+
+.state.error {
+  padding: 0 1rem;
+  text-align: left;
+  color: var(--red-500, #ef4444);
+  word-break: break-word;
 }
 
 /* Diagram placeholder: shimmering boxes */

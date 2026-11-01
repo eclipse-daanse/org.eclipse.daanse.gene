@@ -65,6 +65,8 @@ export interface ElkLayout {
   layoutVersion: Ref<number>
   portNodeMap: Ref<Map<string, string>>
   layoutPending: Ref<boolean>
+  /** Why the last layout failed (interpreter or ELK); '' while it worked */
+  layoutError: Ref<string>
 }
 
 export function useElkLayout(
@@ -79,6 +81,7 @@ export function useElkLayout(
   const layoutVersion = ref(0)
   const renderVersion = ref(0)
   const layoutPending = ref(false)
+  const layoutError = ref('')
   const laidOut = shallowRef<ElkNode | null>(null)
   const nodeIndex = shallowRef<Map<string, NodeRef>>(new Map())
   const edgeMeta = shallowRef<Map<string, EdgeMeta>>(new Map())
@@ -130,20 +133,28 @@ export function useElkLayout(
       return
     }
     layoutPending.value = true
+    layoutError.value = ''
     await new Promise(resolve => setTimeout(resolve, 0))
     if (thisRun !== runId) return
 
-    const { graph, index, edgeMeta: meta, portNodeMap: ports } = await interpret(m, r, preset?.value, focus?.value)
-    if (thisRun !== runId) return
-    nodeIndex.value = index
-    edgeMeta.value = meta
-    portNodeMap.value = ports
+    // A failure ends the run with its reason, instead of leaving the diagram loading for good
+    try {
+      const { graph, index, edgeMeta: meta, portNodeMap: ports } = await interpret(m, r, preset?.value, focus?.value)
+      if (thisRun !== runId) return
+      nodeIndex.value = index
+      edgeMeta.value = meta
+      portNodeMap.value = ports
 
-    if (thisRun !== runId) return
-    const result = await layoutInWorker(graph as ElkNode)
-    if (thisRun !== runId) return
+      const result = await layoutInWorker(graph as ElkNode)
+      if (thisRun !== runId) return
 
-    laidOut.value = result
+      laidOut.value = result
+    } catch (e) {
+      if (thisRun !== runId) return
+      console.error('[useElkLayout] Layout failed:', e)
+      laidOut.value = null
+      layoutError.value = e instanceof Error ? e.message : String(e)
+    }
     layoutPending.value = false
   }
 
@@ -173,5 +184,5 @@ export function useElkLayout(
     releaseWorker()
   })
 
-  return { laidOut, nodeIndex, edgeMeta, renderVersion, layoutVersion, portNodeMap, layoutPending }
+  return { laidOut, nodeIndex, edgeMeta, renderVersion, layoutVersion, portNodeMap, layoutPending, layoutError }
 }
