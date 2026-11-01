@@ -43,6 +43,8 @@ import {
   connectOnBoard,
   createAttributeFor,
   createClassFor,
+  objectPackageOf,
+  schemaOf,
   createColumnFor,
   createTableFor,
   disconnect,
@@ -136,8 +138,9 @@ const matchTitle = computed(() => [
   ...matches.value.members.map(m => `${m.card.name}.${m.member.name} → ${m.column.name}`)
 ].join('\n'))
 
-const hasSchema = computed(() => !!attr(props.object, 'cwmSchema'))
-const hasPackage = computed(() => !!attr(props.object, 'cwmObjectPackage'))
+/* The mapping set stores neither schema nor package: both follow from the mapped tables and classes */
+const hasSchema = computed(() => !!schemaOf(board.value.em))
+const hasPackage = computed(() => !!objectPackageOf(board.value.em))
 
 interface MappingGroup {
   /** The table the mappings' columns lie in; null for those in none of its tables */
@@ -157,9 +160,13 @@ function groupsOf(tcard: TypeCard): MappingGroup[] {
   return rest.mappings.length ? [...groups, rest] : groups
 }
 
-/** The member a mapping maps, on the board */
+/** The member a mapping maps, on the board: of the type's class, or - an override - of a class it specializes */
 function memberOfEntry(tcard: TypeCard, entry: MappingEntry): ClassMember | null {
-  return tcard.card?.members.find(m => m.feature === entry.feature) ?? null
+  for (let card = tcard.card; card; card = card.parent) {
+    const hit = card.members.find(m => m.feature === entry.feature)
+    if (hit) return hit
+  }
+  return null
 }
 
 /* ── the rows and heads the lines and drags attach to ────────────── */
@@ -662,8 +669,8 @@ const popoverStyle = computed(() => {
     </header>
     <div v-if="!hasPackage || !hasSchema" class="hint">
       <i class="pi pi-info-circle"></i>
-      <template v-if="!hasPackage">Ohne <b>cwmObjectPackage</b> zeigt die Tafel alle Klassen und kann keine neuen anlegen. </template>
-      <template v-if="!hasSchema">Ohne <b>cwmSchema</b> zeigt sie alle Tabellen und kann keine neuen anlegen.</template>
+      <template v-if="!hasPackage">Solange keine Klasse gemappt ist, zeigt die Tafel alle Klassen und kann keine neuen anlegen – das Paket ergibt sich aus den gemappten Klassen. </template>
+      <template v-if="!hasSchema">Solange keine Entity eine Tabelle hat, zeigt sie alle Tabellen und kann keine neuen anlegen – das Schema ergibt sich aus den Tabellen.</template>
     </div>
 
     <div

@@ -29,12 +29,19 @@ export const MAPPING_KINDS = [
   'Id', 'Basic', 'Version', 'Transient', 'ManyToOne', 'OneToOne', 'OneToMany', 'ManyToMany',
   'Embedded', 'EmbeddedId', 'ElementCollection'
 ] as const
-export type MappingKind = typeof MAPPING_KINDS[number]
+/**
+ * A managed type's own overrides: an inherited (or embedded) attribute or end,
+ * named by its path, lands in another column or join. Shown like a mapping,
+ * but made elsewhere, not from a member and a column
+ */
+export const OVERRIDE_KINDS = ['AttributeOverride', 'AssociationOverride'] as const
+export type MappingKind = typeof MAPPING_KINDS[number] | typeof OVERRIDE_KINDS[number]
 
 const FEATURE_OF: Record<MappingKind, string> = {
   Id: 'id', Basic: 'basic', Version: 'version', Transient: 'transient', ManyToOne: 'manyToOne',
   OneToOne: 'oneToOne', OneToMany: 'oneToMany', ManyToMany: 'manyToMany', Embedded: 'embedded',
-  EmbeddedId: 'embeddedId', ElementCollection: 'elementCollection'
+  EmbeddedId: 'embeddedId', ElementCollection: 'elementCollection',
+  AttributeOverride: 'attributeOverride', AssociationOverride: 'associationOverride'
 }
 
 /** Kinds a plain attribute can switch between - each keeps one column */
@@ -54,13 +61,15 @@ export const KIND_COLORS: Record<MappingKind, string> = {
   ManyToMany: '#be185d',
   Embedded: '#16a34a',
   EmbeddedId: '#ca8a04',
-  ElementCollection: '#059669'
+  ElementCollection: '#059669',
+  AttributeOverride: '#b45309',
+  AssociationOverride: '#6d28d9'
 }
 
 export const KIND_LABELS: Record<MappingKind, string> = {
   Id: 'Id', Basic: 'Basic', Version: 'Version', Transient: 'Transient', ManyToOne: 'n:1',
   OneToOne: '1:1', OneToMany: '1:n', ManyToMany: 'n:m', Embedded: 'Embedded', EmbeddedId: 'EmbeddedId',
-  ElementCollection: 'Collection'
+  ElementCollection: 'Collection', AttributeOverride: 'Override', AssociationOverride: 'Join-Override'
 }
 
 function valuesOf(o: any, featureName: string): any[] {
@@ -125,15 +134,60 @@ export interface ColumnSetEntry {
   columns: ColumnEntry[]
 }
 
-/** A column a mapping holds: through a Column/JoinColumn object, or an embedding's AttributeOverride */
+/**
+ * A column a mapping holds: through a Column object, a Join (its foreign key's
+ * columns, or its join columns), or an override of an embedding
+ */
 export interface MappedColumn {
-  /** Removing it removes the line */
+  /** Removing it removes the line: the Column, the JoinColumn, the Join of a foreign key, or the override */
   holder: any
   column: any
   /** For a join column: the column it refers to */
   referenced: any | null
-  /** For an attribute override: the embedded attribute's path */
+  /** For an override: the embedded attribute's path; for further columns what they are for */
   path?: string
+}
+
+/** One column pair of a join: the column and the one it refers to */
+interface JoinPair {
+  column: any
+  referenced: any | null
+}
+
+/** The column pairs of a Join: with a foreign key its columns against the unique key's, else its join columns */
+function joinPairs(join: any): JoinPair[] {
+  const j = toRaw(join)
+  if (!j) return []
+  const fk = toRaw(attr(j, 'cwmForeignKey'))
+  if (fk) {
+    const referenced = many(attr(toRaw(attr(fk, 'uniqueKey')), 'feature'))
+    return many(attr(fk, 'feature'))
+      .filter(c => className(c) === 'Column')
+      .map((c, i) => ({ column: c, referenced: referenced[i] ?? null }))
+  }
+  return valuesOf(j, 'joinColumn')
+    .filter(jc => attr(jc, 'cwmColumn'))
+    .map(jc => ({ column: toRaw(attr(jc, 'cwmColumn')), referenced: toRaw(attr(jc, 'cwmReferencedColumn')) ?? null }))
+}
+
+/** The table holding a join's columns: the foreign key's owner, or that of its first join column */
+function tableOfJoin(join: any): any | null {
+  const j = toRaw(join)
+  if (!j) return null
+  const fk = toRaw(attr(j, 'cwmForeignKey'))
+  if (fk) return fk.eContainer?.() ?? null
+  return joinPairs(j)[0]?.column?.eContainer?.() ?? null
+}
+
+/** The table of a secondary, join or collection table: that of its join */
+function tableOfJoined(jt: any): any | null {
+  return tableOfJoin(attr(jt, 'join'))
+}
+
+/** The path of an override or ordering as text: the names of its features, dot separated */
+function pathText(o: any): string {
+  const p = valuesOf(o, 'cwmPath').map(name).join('.')
+  return p || name(o)
 }
 
 export interface MappingEntry {
@@ -214,30 +268,41 @@ function mappedColumns(m: any): MappedColumn[] {
   const out: MappedColumn[] = []
   const col = toRaw(attr(m, 'column'))
   if (col && attr(col, 'cwmColumn')) out.push({ holder: col, column: toRaw(attr(col, 'cwmColumn')), referenced: null })
-  for (const jc of valuesOf(m, 'joinColumn')) {
-    const c = toRaw(attr(jc, 'cwmColumn'))
-    if (c) out.push({ holder: jc, column: c, referenced: toRaw(attr(jc, 'cwmReferencedColumn')) ?? null })
+  // A join's columns: a foreign key's as one unit (the Join holds them), join columns one by one
+  const columnsOfJoin = (join: any, holder: any | null, path?: string) => {
+    const j = toRaw(join)
+    if (!j) return
+    const fkHeld = !!attr(j, 'cwmForeignKey')
+    const jcs = valuesOf(j, 'joinColumn')
+    joinPairs(j).forEach((p, i) => out.push({ holder: holder ?? (fkHeld ? j : jcs[i]), column: p.column, referenced: p.referenced, path }))
   }
-  // An embedding's overrides: the embedded attribute (by its path) lands in another column
+  columnsOfJoin(attr(m, 'join'), null)
+  columnsOfJoin(attr(m, 'primaryKeyJoin'), null, 'primary key')
+  // An embedding's overrides: the embedded attribute (by its path) lands in another column or join
   for (const ao of valuesOf(m, 'attributeOverride')) {
     const c = toRaw(attr(toRaw(attr(ao, 'column')), 'cwmColumn'))
-    if (c) out.push({ holder: ao, column: c, referenced: null, path: name(ao) })
+    if (c) out.push({ holder: ao, column: c, referenced: null, path: pathText(ao) })
   }
-  // The further columns of a relationship or collection: order and map key, shared primary key,
-  // and those of its join or collection table
-  const columnOf = (holder: any, path: string) => {
-    const c = toRaw(attr(holder, 'cwmColumn'))
-    if (c) out.push({ holder, column: c, referenced: toRaw(attr(holder, 'cwmReferencedColumn')) ?? null, path })
+  for (const ao of valuesOf(m, 'associationOverride')) columnsOfJoin(attr(ao, 'join'), ao, pathText(ao))
+  // The further columns of a collection: order and map key, and those of its join or collection table
+  const orderColumn = toRaw(attr(m, 'orderColumn'))
+  if (orderColumn && attr(orderColumn, 'cwmColumn')) out.push({ holder: orderColumn, column: toRaw(attr(orderColumn, 'cwmColumn')), referenced: null, path: 'order' })
+  const mapKey = toRaw(attr(m, 'mapKey'))
+  if (mapKey) {
+    const kc = toRaw(attr(mapKey, 'column'))
+    if (kc && attr(kc, 'cwmColumn')) out.push({ holder: kc, column: toRaw(attr(kc, 'cwmColumn')), referenced: null, path: 'map key' })
+    columnsOfJoin(attr(mapKey, 'join'), null, 'map key')
   }
-  for (const h of valuesOf(m, 'orderColumn')) columnOf(h, 'order')
-  for (const h of valuesOf(m, 'mapKeyColumn')) columnOf(h, 'map key')
-  for (const h of valuesOf(m, 'mapKeyJoinColumn')) columnOf(h, 'map key')
-  for (const h of valuesOf(m, 'primaryKeyJoinColumn')) columnOf(h, 'primary key')
   for (const table of [...valuesOf(m, 'joinTable'), ...valuesOf(m, 'collectionTable')]) {
-    for (const h of valuesOf(table, 'joinColumn')) columnOf(h, 'join')
-    for (const h of valuesOf(table, 'inverseJoinColumn')) columnOf(h, 'inverse join')
+    columnsOfJoin(attr(table, 'join'), null, 'join')
+    columnsOfJoin(attr(table, 'inverseJoin'), null, 'inverse join')
   }
   return out
+}
+
+/** The feature an attribute mapping maps: attribute, association end, or a transient's feature */
+function mappedFeature(m: any): any | null {
+  return toRaw(attr(m, 'cwmAttribute') ?? attr(m, 'cwmAssociationEnd') ?? attr(m, 'cwmFeature')) ?? null
 }
 
 export function mappingModel(type: any, objects: any[]): MappingModel {
@@ -247,21 +312,30 @@ export function mappingModel(type: any, objects: any[]): MappingModel {
   const table = toRaw(attr(t, 'cwmTable'))
   if (table) sets.push(columnSet(table, 'primary', null))
   for (const st of valuesOf(t, 'secondaryTable')) {
-    const s = toRaw(attr(st, 'cwmTable'))
+    const s = tableOfJoined(st)
     if (s) sets.push(columnSet(s, 'secondary', st))
   }
   const mappings: MappingEntry[] = []
   for (const kind of MAPPING_KINDS) {
     for (const m of valuesOf(t, FEATURE_OF[kind])) {
-      mappings.push({
-        mapping: m,
-        kind,
-        feature: toRaw(attr(m, 'cwmAttribute') ?? attr(m, 'cwmAssociationEnd')) ?? null,
-        columns: mappedColumns(m)
-      })
+      mappings.push({ mapping: m, kind, feature: mappedFeature(m), columns: mappedColumns(m) })
+    }
+  }
+  // The type's own overrides: the first feature of the path is the member (of the class or a superclass) the line starts at
+  for (const kind of OVERRIDE_KINDS) {
+    for (const o of valuesOf(t, FEATURE_OF[kind])) {
+      mappings.push({ mapping: o, kind, feature: valuesOf(o, 'cwmPath')[0] ?? null, columns: overrideColumns(o) })
     }
   }
   return { type: t, cls, members: members(cls, objects), sets, mappings }
+}
+
+/** The columns an override names: its column, or those of its join (the override holds them) */
+function overrideColumns(o: any): MappedColumn[] {
+  const path = pathText(o)
+  const c = toRaw(attr(toRaw(attr(o, 'column')), 'cwmColumn'))
+  if (c) return [{ holder: toRaw(attr(o, 'column')), column: c, referenced: null, path }]
+  return joinPairs(attr(o, 'join')).map(p => ({ holder: toRaw(attr(o, 'join')), column: p.column, referenced: p.referenced, path }))
 }
 
 /* ── candidates for the two sides ────────────────────────────────── */
@@ -277,28 +351,97 @@ function isWithin(o: any, ancestor: any): boolean {
   return false
 }
 
-/** Classes to map: those in the mapping set's object package when it names one */
+/** The containers of an element, nearest first */
+function containerChain(o: any): any[] {
+  const out: any[] = []
+  for (let p = toRaw(o)?.eContainer?.(); p; p = p.eContainer?.()) out.push(toRaw(p))
+  return out
+}
+
+/** The nearest container of the given CWM class that all elements share; none without elements */
+function commonContainer(elements: any[], kinds: string[]): any | null {
+  let common: any[] | null = null
+  for (const e of elements) {
+    const chain = containerChain(e)
+    common = common ? common.filter(c => chain.includes(c)) : chain
+  }
+  return common?.find(c => kinds.includes(className(c))) ?? null
+}
+
+/** The managed types of the mapping set */
+function managedTypes(em: any): any[] {
+  return [...shownByEntityMappings(em)]
+}
+
+/**
+ * The object package of the mapping set - not stored, but the nearest package all
+ * mapped classes lie in; none until a class is mapped (as OrmBindings.objectPackage)
+ */
+export function objectPackageOf(em: any): any | null {
+  if (!em) return null
+  const classes = managedTypes(em).map(t => toRaw(attr(t, 'cwmClass'))).filter(Boolean)
+  return commonContainer(classes, ['Package', 'Model'])
+}
+
+/** The tables the mapping set's entities are stored in: primary and secondary */
+function tablesOf(em: any): any[] {
+  const out: any[] = []
+  for (const t of managedTypes(em)) {
+    const primary = toRaw(attr(t, 'cwmTable'))
+    if (primary) out.push(primary)
+    for (const st of valuesOf(t, 'secondaryTable')) {
+      const s = tableOfJoined(st)
+      if (s) out.push(s)
+    }
+  }
+  return out
+}
+
+/** The schema of the mapping set - not stored, but the schema (or catalog) all its tables lie in; none until an entity has a table */
+export function schemaOf(em: any): any | null {
+  if (!em) return null
+  return commonContainer(tablesOf(em), ['Schema', 'Catalog'])
+}
+
+/** Classes to map: those in the mapping set's object package once it has one */
 export function classCandidates(type: any, objects: any[], em: any = entityMappings(type)): any[] {
-  const pkg = toRaw(attr(em, 'cwmObjectPackage'))
+  const pkg = objectPackageOf(em)
   return objects
     .filter(o => className(o) === 'Class' && inherits(o, 'Classifier') && !inherits(o, 'NamedColumnSet'))
     .filter(o => !pkg || isWithin(o, pkg))
     .sort((a, b) => name(a).localeCompare(name(b)))
 }
 
-/** Tables and views to store in: those in the mapping set's schema (or catalog) when it names one */
+/** Tables and views to store in: those in the mapping set's schema (or catalog) once it has one */
 export function columnSetCandidates(type: any, objects: any[], em: any = entityMappings(type)): any[] {
-  const scope = toRaw(attr(em, 'cwmSchema')) ?? toRaw(attr(em, 'cwmCatalog'))
+  const scope = schemaOf(em)
   return objects
     .filter(o => inherits(o, 'NamedColumnSet'))
     .filter(o => !scope || isWithin(o, scope))
     .sort((a, b) => name(a).localeCompare(name(b)))
 }
 
+/** The foreign key of `set` that leads to a key of `target`, if any */
+function foreignKeyTo(set: any, target: any | null): any | null {
+  if (!target) return null
+  return children(set).find(e => className(e) === 'ForeignKey' && toRaw(attr(e, 'uniqueKey'))?.eContainer?.() === toRaw(target)) ?? null
+}
+
+/** The join of a mapping element: made if missing, with the foreign key when one is given */
+function ensureJoin(owner: any, foreignKey: any | null = null): any | null {
+  const o = toRaw(owner)
+  let join = toRaw(attr(o, 'join'))
+  if (!join) join = createIn(o, 'join', ormClass(o, 'Join'))
+  if (join && foreignKey) join.eSet(featureOf(join, 'cwmForeignKey'), toRaw(foreignKey))
+  return join ?? null
+}
+
+/** Stores the type in `set` as a secondary table: its join follows the set's foreign key to the primary table when there is one */
 export function addSecondaryTable(type: any, set: any): void {
   const t = toRaw(type)
   const st = createIn(t, 'secondaryTable', ormClass(t, 'SecondaryTable'))
-  if (st) st.eSet(featureOf(st, 'cwmTable'), toRaw(set))
+  if (!st) return
+  ensureJoin(st, foreignKeyTo(set, toRaw(attr(t, 'cwmTable'))))
 }
 
 /* ── editing the lines ───────────────────────────────────────────── */
@@ -315,9 +458,63 @@ function newColumnHolder(m: any, column: any): void {
   if (holder) holder.eSet(featureOf(holder, 'cwmColumn'), toRaw(column))
 }
 
-function newJoinColumn(m: any, column: any): void {
-  const holder = createIn(m, 'joinColumn', ormClass(m, 'JoinColumn'))
-  if (holder) holder.eSet(featureOf(holder, 'cwmColumn'), toRaw(column))
+/** The foreign key of the column's table that holds the column, if any */
+function foreignKeyOf(column: any): any | null {
+  const col = toRaw(column)
+  return children(col?.eContainer?.()).find(e => className(e) === 'ForeignKey' && many(attr(e, 'feature')).includes(col)) ?? null
+}
+
+/** The column a join column over `column` refers to: its foreign key's key column, else the target table's first key column */
+function referencedColumnFor(column: any, target: any | null): any | null {
+  const col = toRaw(column)
+  const fk = foreignKeyOf(col)
+  if (fk) {
+    const i = many(attr(fk, 'feature')).indexOf(col)
+    const referenced = many(attr(toRaw(attr(fk, 'uniqueKey')), 'feature'))[i]
+    if (referenced) return referenced
+  }
+  const key = target ? children(target).find(e => className(e) === 'PrimaryKey') : null
+  return key ? many(attr(key, 'feature'))[0] ?? null : null
+}
+
+/**
+ * A relationship mapping holds the column: through its join - the column's
+ * foreign key when the join has nothing yet, else one more join column
+ * referring to the key column the foreign key names (or the target table's key)
+ */
+function newJoinColumn(m: any, column: any, target: any | null = null): void {
+  if (!featureOf(m, 'join')) return
+  const col = toRaw(column)
+  const join = ensureJoin(m)
+  if (!join) return
+  const fk = foreignKeyOf(col)
+  if (fk && !attr(join, 'cwmForeignKey') && !valuesOf(join, 'joinColumn').length) {
+    join.eSet(featureOf(join, 'cwmForeignKey'), fk)
+    return
+  }
+  // A foreign key held so far gives way to explicit join columns, its own kept
+  const held = toRaw(attr(join, 'cwmForeignKey'))
+  if (held) {
+    join.eUnset?.(featureOf(join, 'cwmForeignKey'))
+    const referenced = many(attr(toRaw(attr(held, 'uniqueKey')), 'feature'))
+    many(attr(held, 'feature')).forEach((c, i) => addJoinColumn(join, c, referenced[i] ?? null))
+  }
+  addJoinColumn(join, col, referencedColumnFor(col, target))
+}
+
+function addJoinColumn(join: any, column: any, referenced: any | null): void {
+  const jc = createIn(join, 'joinColumn', ormClass(join, 'JoinColumn'))
+  if (!jc) return
+  jc.eSet(featureOf(jc, 'cwmColumn'), toRaw(column))
+  if (referenced) jc.eSet(featureOf(jc, 'cwmReferencedColumn'), toRaw(referenced))
+}
+
+/** The table of the entity mapping `cls` in the same mapping set, if any */
+function tableOfClass(context: any, cls: any | null): any | null {
+  if (!cls) return null
+  const em = entityMappings(context)
+  const t = em ? managedTypes(em).find(x => toRaw(attr(x, 'cwmClass')) === toRaw(cls)) : null
+  return t ? toRaw(attr(t, 'cwmTable')) ?? null : null
 }
 
 /** Creates a mapping of `kind` for the class member, named like it */
@@ -326,7 +523,7 @@ function newMapping(type: any, kind: MappingKind, member: any): any | null {
   const m = createIn(t, FEATURE_OF[kind], ormClass(t, kind))
   if (!m) return null
   setByName(m, 'name', name(member))
-  const ref = featureOf(m, 'cwmAttribute') ?? featureOf(m, 'cwmAssociationEnd')
+  const ref = featureOf(m, 'cwmAttribute') ?? featureOf(m, 'cwmAssociationEnd') ?? featureOf(m, 'cwmFeature')
   if (ref) m.eSet(ref, toRaw(member))
   return m
 }
@@ -359,27 +556,30 @@ export function connect(model: MappingModel, member: ClassMember, column: any): 
     const kind: MappingKind = member.isEnd ? (member.toMany ? 'OneToMany' : 'ManyToOne') : (pk ? 'Id' : 'Basic')
     const m = newMapping(model.type, kind, member.feature)
     if (!m) return
-    if (kind === 'Id') {
-      const key = primaryKeyOf(col)
-      const f = featureOf(m, 'cwmPrimaryKey')
-      if (key && f) m.eSet(f, key)
-    }
-    if (member.isEnd) newJoinColumn(m, col)
+    if (member.isEnd) newJoinColumn(m, col, tableOfClass(model.type, member.typeObject))
     else newColumnHolder(m, col)
     return
   }
-  holdColumn(entry.mapping, col)
+  holdColumn(entry.mapping, col, member.typeObject)
 }
 
-/** The mapping now holds the column: a relationship one more join column (its only one moves), a value mapping its column */
-function holdColumn(mapping: any, column: any): void {
+/**
+ * The mapping now holds the column: a relationship through its join - a single
+ * join column moves, a foreign key gives way when the column is not in it -, a
+ * value mapping through its column
+ */
+function holdColumn(mapping: any, column: any, targetClass: any | null = null): void {
   const m = toRaw(mapping)
   const col = toRaw(column)
-  if (featureOf(m, 'joinColumn')) {
-    const list = valuesOf(m, 'joinColumn')
-    if (list.some(jc => toRaw(attr(jc, 'cwmColumn')) === col)) return
-    if (list.length === 1) list[0].eSet(featureOf(list[0], 'cwmColumn'), col)
-    else newJoinColumn(m, col)
+  if (featureOf(m, 'join')) {
+    const join = toRaw(attr(m, 'join'))
+    if (join && joinPairs(join).some(p => p.column === col)) return
+    const list = join ? valuesOf(join, 'joinColumn') : []
+    if (list.length === 1 && !attr(join, 'cwmForeignKey')) {
+      list[0].eSet(featureOf(list[0], 'cwmColumn'), col)
+      const referenced = referencedColumnFor(col, tableOfClass(m, targetClass))
+      if (referenced) list[0].eSet(featureOf(list[0], 'cwmReferencedColumn'), referenced)
+    } else newJoinColumn(m, col, tableOfClass(m, targetClass))
   } else if (featureOf(m, 'column')) {
     const holder = toRaw(attr(m, 'column'))
     if (holder) holder.eSet(featureOf(holder, 'cwmColumn'), col)
@@ -390,13 +590,23 @@ function holdColumn(mapping: any, column: any): void {
 /** A mapping onto a column: it holds the column, which leaves any other mapping of the type */
 export function connectMapping(model: MappingModel, entry: MappingEntry, column: any): void {
   release(model, column, entry.mapping)
-  holdColumn(entry.mapping, column)
+  const member = model.members.find(x => x.feature === entry.feature)
+  holdColumn(entry.mapping, column, member?.typeObject ?? null)
 }
 
 /** A mapping onto a class member: it maps that member now */
 export function bindMember(entry: MappingEntry, member: ClassMember): void {
   const m = toRaw(entry.mapping)
-  const ref = featureOf(m, member.isEnd ? 'cwmAssociationEnd' : 'cwmAttribute')
+  const path = featureOf(m, 'cwmPath')
+  if (path) {
+    // An override names its member by a path: this member alone
+    const list = toRaw(m.eGet(path))
+    if (list && typeof list.clear === 'function') { list.clear(); list.add(toRaw(member.feature)) }
+    else m.eSet(path, [toRaw(member.feature)])
+    setByName(m, 'name', member.name)
+    return
+  }
+  const ref = featureOf(m, member.isEnd ? 'cwmAssociationEnd' : 'cwmAttribute') ?? featureOf(m, 'cwmFeature')
   if (!ref) return
   m.eSet(ref, toRaw(member.feature))
   setByName(m, 'name', member.name)
@@ -434,14 +644,17 @@ export function changeKind(model: MappingModel, entry: MappingEntry, kind: Mappi
   const description = attr(old, 'description')
   if (description) setByName(m, 'description', description)
   if (kind !== 'Transient') {
-    for (const c of entry.columns) {
-      if (featureOf(m, 'joinColumn')) newJoinColumn(m, c.column)
-      else if (featureOf(m, 'column') && !attr(m, 'column')) newColumnHolder(m, c.column)
-    }
-    if (kind === 'Id' && entry.columns[0]) {
-      const key = primaryKeyOf(entry.columns[0].column)
-      const f = featureOf(m, 'cwmPrimaryKey')
-      if (key && f) m.eSet(f, key)
+    // A relationship keeps its join as it was: the foreign key, or the join columns one by one
+    const oldJoin = toRaw(attr(old, 'join'))
+    if (oldJoin && featureOf(m, 'join')) {
+      const join = ensureJoin(m, toRaw(attr(oldJoin, 'cwmForeignKey')))
+      if (join) for (const jc of valuesOf(oldJoin, 'joinColumn')) addJoinColumn(join, attr(jc, 'cwmColumn'), toRaw(attr(jc, 'cwmReferencedColumn')) ?? null)
+    } else {
+      const target = tableOfClass(model.type, model.members.find(x => x.feature === entry.feature)?.typeObject ?? null)
+      for (const c of entry.columns) {
+        if (featureOf(m, 'join')) newJoinColumn(m, c.column, target)
+        else if (featureOf(m, 'column') && !attr(m, 'column')) newColumnHolder(m, c.column)
+      }
     }
   }
   remove(old)
@@ -458,7 +671,7 @@ export function columnNameFor(attributeName: string): string {
 /** BOOK_TITLE -> bookTitle */
 export function attributeNameFor(columnName: string): string {
   const parts = columnName.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)
-  return parts.map((p, i) => i === 0 ? p : p[0].toUpperCase() + p.slice(1)).join('')
+  return parts.map((p, i) => i === 0 ? p : p.charAt(0).toUpperCase() + p.slice(1)).join('')
 }
 
 /** Java-ish type name -> SQL type names to look for, best first */
@@ -739,12 +952,12 @@ export function tableNameFor(className: string): string {
 
 export function classNameFor(tableName: string): string {
   const a = attributeNameFor(tableName)
-  return a ? a[0].toUpperCase() + a.slice(1) : a
+  return a ? a.charAt(0).toUpperCase() + a.slice(1) : a
 }
 
 /** A new table in the mapping set's schema for the class: one column per attribute, an "id" as primary key, all connected */
 export function createTableFor(board: BoardModel, card: ClassCard, dataTypes: any[], objects: any[]): any | null {
-  const schema = toRaw(attr(board.em, 'cwmSchema'))
+  const schema = schemaOf(board.em)
   if (!schema) return null
   const table = createIn(schema, 'ownedElement', schema.eClass().getEPackage().getEClassifier('Table'))
   if (!table) return null
@@ -763,7 +976,7 @@ export function createTableFor(board: BoardModel, card: ClassCard, dataTypes: an
 
 /** A new class in the mapping set's object package for the table or view: one attribute per column, all connected */
 export function createClassFor(board: BoardModel, set: ColumnSetEntry, objects: any[]): any | null {
-  const pkg = toRaw(attr(board.em, 'cwmObjectPackage'))
+  const pkg = objectPackageOf(board.em)
   if (!pkg) return null
   const cls = createIn(pkg, 'ownedElement', pkg.eClass().getEPackage().getEClassifier('Class'))
   if (!cls) return null
