@@ -691,7 +691,7 @@ const shown = computed(() => {
 .row-number {
   font-variant-numeric: tabular-nums;
   font-weight: 500;
-  font-size: 0.8rem;
+  font-size: var(--cwm-fs-small, 0.72rem);
   color: color-mix(in srgb, var(--text-color-secondary) 55%, transparent);
   white-space: nowrap;
 }
@@ -782,11 +782,13 @@ const shown = computed(() => {
   margin-left: calc(var(--icon-inset) - 16.5px);
 }
 
-.object-row.name-heading-0 { --name-size: 1.25rem; }
-.object-row.name-heading-1 { --name-size: 1.05rem; }
+/* A title without heading level: the smallest title size */
+.object-row { --name-size: var(--cwm-fs-title-3, 0.92rem); }
+.object-row.name-heading-0 { --name-size: var(--cwm-fs-title-1, 1.15rem); }
+.object-row.name-heading-1 { --name-size: var(--cwm-fs-title-2, 1rem); }
 .object-row.name-heading-2,
 .object-row.name-heading-3,
-.object-row.name-heading-4 { --name-size: 0.95rem; }
+.object-row.name-heading-4 { --name-size: var(--cwm-fs-title-3, 0.92rem); }
 
 .row-icon img,
 .row-icon i {
@@ -861,7 +863,7 @@ const shown = computed(() => {
   height: 16px;
   padding: 0 0.5rem;
   font: inherit;
-  font-size: 0.68rem;
+  font-size: var(--cwm-fs-small, 0.72rem);
   font-weight: 600;
   border: 1px solid var(--primary-color);
   border-radius: 999px;
@@ -913,7 +915,7 @@ const shown = computed(() => {
   height: 1rem;
   padding: 0;
   font: inherit;
-  font-size: 0.75rem;
+  font-size: var(--cwm-fs-small, 0.72rem);
   line-height: 0.9rem;
   font-weight: 600;
   text-align: center;
@@ -992,6 +994,7 @@ const shown = computed(() => {
 .row-title .name,
 .row-title .name-input {
   line-height: 1.3;
+  font-size: var(--cwm-fs-title-3, 0.92rem);
   font-weight: 600;
   color: var(--text-color);
 }
@@ -1019,19 +1022,19 @@ const shown = computed(() => {
 
 /* Titles as headings while numbered: three steps, the depth shows in the lines and numbers */
 .row-title.heading-0 .name {
-  font-size: 1.25rem;
+  font-size: var(--cwm-fs-title-1, 1.15rem);
   font-weight: 700;
 }
 
 .row-title.heading-1 .name {
-  font-size: 1.05rem;
+  font-size: var(--cwm-fs-title-2, 1rem);
   font-weight: 650;
 }
 
 .row-title.heading-2 .name,
 .row-title.heading-3 .name,
 .row-title.heading-4 .name {
-  font-size: 0.95rem;
+  font-size: var(--cwm-fs-title-3, 0.92rem);
   font-weight: 600;
 }
 
@@ -1056,7 +1059,7 @@ const shown = computed(() => {
   border: 1px solid hsl(var(--kind-hue) 55% 50% / 0.5);
   border-radius: 999px;
   background: hsl(var(--kind-hue) 75% 50% / 0.1);
-  font-size: 0.68rem;
+  font-size: var(--cwm-fs-small, 0.72rem);
   font-weight: 600;
   line-height: 1;
   white-space: nowrap;
@@ -1084,7 +1087,7 @@ const shown = computed(() => {
 
 .title-action {
   font: inherit;
-  font-size: 0.7rem;
+  font-size: var(--cwm-fs-small, 0.72rem);
   font-weight: normal;
   padding: 0;
   border: none;

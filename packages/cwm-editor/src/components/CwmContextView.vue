@@ -647,11 +647,17 @@ defineExpose({
 <style scoped>
 /* Not "context-view": Monaco styles that class globally (position: absolute) */
 .cwm-context-view {
-  /* The type scale of the element view; the row parts take their sizes from here */
-  --cwm-fs-section: 0.7rem;
-  --cwm-fs-label: 0.8rem;
-  --cwm-fs-value: 0.85rem;
-  --cwm-fs-meta: 0.72rem;
+  /*
+   * The type scale of the element view; the row parts take their sizes from
+   * here. Two sizes below the titles: text - names, values, prose, references,
+   * tables - and small - section heads, column heads, types, paths, actions.
+   * Labels differ from values by colour, not by size.
+   */
+  --cwm-fs-title-1: 1.15rem;
+  --cwm-fs-title-2: 1rem;
+  --cwm-fs-title-3: 0.92rem;
+  --cwm-fs-text: 0.85rem;
+  --cwm-fs-small: 0.72rem;
   height: 100%;
   overflow: auto;
   box-sizing: border-box;

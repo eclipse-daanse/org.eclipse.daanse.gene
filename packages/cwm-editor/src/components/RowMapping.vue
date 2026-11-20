@@ -934,7 +934,7 @@ const popoverStyle = computed(() => {
 }
 
 .heading {
-  font-size: 0.7rem;
+  font-size: var(--cwm-fs-small, 0.72rem);
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--text-color-secondary);
@@ -948,7 +948,7 @@ const popoverStyle = computed(() => {
 
 .chip {
   font: inherit;
-  font-size: 0.7rem;
+  font-size: var(--cwm-fs-small, 0.72rem);
   line-height: 1.2;
   padding: 0.05rem 0.4rem;
   border-radius: 999px;
@@ -970,7 +970,7 @@ button.chip.on {
 .auto {
   margin-left: auto;
   font: inherit;
-  font-size: 0.8rem;
+  font-size: var(--cwm-fs-text, 0.85rem);
   cursor: pointer;
   border: 1px solid var(--surface-border);
   border-radius: 4px;
@@ -995,7 +995,7 @@ button.chip.on {
 }
 
 .extends {
-  font-size: 0.7rem;
+  font-size: var(--cwm-fs-small, 0.72rem);
   color: var(--text-color-secondary);
   white-space: nowrap;
 }
@@ -1045,7 +1045,7 @@ button.chip.on {
 }
 
 .column-title {
-  font-size: 0.65rem;
+  font-size: var(--cwm-fs-small, 0.72rem);
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--text-color-secondary);
@@ -1115,13 +1115,13 @@ button.chip.on {
 }
 
 .hint {
-  font-size: 0.8rem;
+  font-size: var(--cwm-fs-text, 0.85rem);
   color: var(--text-color-secondary);
   margin-bottom: 0.35rem;
 }
 
 .badge {
-  font-size: 0.65rem;
+  font-size: var(--cwm-fs-small, 0.72rem);
   text-transform: uppercase;
   letter-spacing: 0.05em;
   font-weight: 700;
@@ -1131,7 +1131,7 @@ button.chip.on {
 
 .empty {
   padding: 0.5rem;
-  font-size: 0.8rem;
+  font-size: var(--cwm-fs-text, 0.85rem);
   color: var(--text-color-secondary);
 }
 
@@ -1144,7 +1144,7 @@ button.chip.on {
   min-height: 1.7rem;
   border-left: 3px solid transparent;
   cursor: grab;
-  font-size: 0.85rem;
+  font-size: var(--cwm-fs-text, 0.85rem);
 }
 
 .item + .item {
@@ -1184,7 +1184,7 @@ button.chip.on {
 
 .type {
   color: var(--text-color-secondary);
-  font-size: 0.75rem;
+  font-size: var(--cwm-fs-small, 0.72rem);
   white-space: nowrap;
 }
 
@@ -1194,7 +1194,7 @@ button.chip.on {
 
 .kind {
   font: inherit;
-  font-size: 0.65rem;
+  font-size: var(--cwm-fs-small, 0.72rem);
   font-weight: 700;
   min-width: 2.6rem;
   text-align: center;
@@ -1212,17 +1212,17 @@ button.chip.on {
 }
 
 .key {
-  font-size: 0.75rem;
+  font-size: var(--cwm-fs-small, 0.72rem);
   color: #d97706;
 }
 
 .fk {
-  font-size: 0.75rem;
+  font-size: var(--cwm-fs-small, 0.72rem);
   color: #7c3aed;
 }
 
 .elsewhere {
-  font-size: 0.7rem;
+  font-size: var(--cwm-fs-small, 0.72rem);
   color: var(--text-color-secondary);
   white-space: nowrap;
 }
@@ -1230,7 +1230,7 @@ button.chip.on {
 .add {
   margin-left: auto;
   font: inherit;
-  font-size: 0.7rem;
+  font-size: var(--cwm-fs-small, 0.72rem);
   cursor: pointer;
   border: 1px dashed var(--surface-border);
   border-radius: 4px;
@@ -1275,7 +1275,7 @@ button.chip.on {
 .link-row {
   --c: #475569;
   cursor: default;
-  font-size: 0.8rem;
+  font-size: var(--cwm-fs-text, 0.85rem);
   background: color-mix(in srgb, var(--head) 5%, transparent);
 }
 
@@ -1406,7 +1406,7 @@ select.kind:disabled {
 
 
 .popover-label {
-  font-size: 0.8rem;
+  font-size: var(--cwm-fs-text, 0.85rem);
   font-weight: 600;
   padding: 0 0.25rem;
 }

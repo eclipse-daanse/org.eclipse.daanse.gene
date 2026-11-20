@@ -178,7 +178,7 @@ input[type='checkbox'] {
   margin-top: 0.6rem;
   border-collapse: collapse;
   width: 100%;
-  font-size: var(--cwm-fs-value, 0.85rem);
+  font-size: var(--cwm-fs-text, 0.85rem);
 }
 
 .attributes-table th,
@@ -189,7 +189,7 @@ input[type='checkbox'] {
 }
 
 .attributes-table th {
-  font-size: var(--cwm-fs-meta, 0.72rem);
+  font-size: var(--cwm-fs-small, 0.72rem);
   color: var(--text-color-secondary);
   white-space: nowrap;
   padding: 0.3rem;

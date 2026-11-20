@@ -149,7 +149,7 @@ input[type='checkbox'] {
   /* Left edge in line with the columns' "›" */
   margin: 0.3rem 0 0 0.3rem;
   font: inherit;
-  font-size: 0.75rem;
+  font-size: var(--cwm-fs-small, 0.72rem);
   padding: 0;
   border: none;
   background: none;
@@ -166,7 +166,7 @@ input[type='checkbox'] {
   margin-top: 0.6rem;
   border-collapse: collapse;
   width: 100%;
-  font-size: var(--cwm-fs-value, 0.85rem);
+  font-size: var(--cwm-fs-text, 0.85rem);
 }
 
 .columns-table th,
@@ -177,7 +177,7 @@ input[type='checkbox'] {
 }
 
 .columns-table th {
-  font-size: var(--cwm-fs-meta, 0.72rem);
+  font-size: var(--cwm-fs-small, 0.72rem);
   color: var(--text-color-secondary);
   white-space: nowrap;
   padding: 0.3rem;
@@ -268,7 +268,7 @@ select:focus {
 .fk {
   display: block;
   margin-left: 0.9rem;
-  font-size: 0.75rem;
+  font-size: var(--cwm-fs-small, 0.72rem);
   color: var(--text-color-secondary);
 }
 </style>

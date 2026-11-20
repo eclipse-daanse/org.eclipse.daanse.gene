@@ -175,7 +175,7 @@ const adding = ref(false)
   margin: 1rem 0 0.4rem;
   padding: 0 0 0.2rem;
   border-bottom: 1px solid var(--surface-border);
-  font-size: var(--cwm-fs-section, 0.7rem);
+  font-size: var(--cwm-fs-small, 0.72rem);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -184,7 +184,7 @@ const adding = ref(false)
 }
 
 .privileges {
-  font-size: var(--cwm-fs-label, 0.8rem);
+  font-size: var(--cwm-fs-text, 0.85rem);
 }
 
 table {
@@ -194,7 +194,7 @@ table {
 
 th {
   text-align: left;
-  font-size: var(--cwm-fs-meta, 0.72rem);
+  font-size: var(--cwm-fs-small, 0.72rem);
   font-weight: 600;
   color: var(--text-color-secondary);
   padding: 0.3rem;
@@ -233,7 +233,7 @@ td {
 
 .path {
   margin-left: 0.5rem;
-  font-size: var(--cwm-fs-meta, 0.72rem);
+  font-size: var(--cwm-fs-small, 0.72rem);
   color: var(--text-color-secondary);
 }
 
@@ -249,7 +249,7 @@ td {
 
 .action {
   font: inherit;
-  font-size: 0.7rem;
+  font-size: var(--cwm-fs-small, 0.72rem);
   font-weight: 600;
   color: var(--primary-color);
   background: color-mix(in srgb, var(--primary-color) 12%, transparent);
@@ -305,7 +305,7 @@ tr:hover .remove {
   border: none;
   background: none;
   font: inherit;
-  font-size: 0.72rem;
+  font-size: var(--cwm-fs-small, 0.72rem);
   color: var(--primary-color);
   cursor: pointer;
 }

@@ -195,11 +195,11 @@ function typeLabel(type: TextType): string {
   display: flex;
   align-items: center;
   gap: 0.6rem;
-  font-size: 0.7rem;
+  font-size: var(--cwm-fs-small, 0.72rem);
 }
 
 .type {
-  font-size: 0.8rem;
+  font-size: var(--cwm-fs-small, 0.72rem);
   color: var(--text-color-secondary);
 }
 
@@ -215,7 +215,7 @@ function typeLabel(type: TextType): string {
 /* Like "+ Referenz": a quiet link to start the table's description */
 .create {
   font: inherit;
-  font-size: 0.75rem;
+  font-size: var(--cwm-fs-small, 0.72rem);
   padding: 0;
   border: none;
   background: none;
@@ -252,23 +252,25 @@ function typeLabel(type: TextType): string {
 
 /* A remark is a short plain note - set like the tables below it */
 .rendered.remark p {
-  font-size: 0.85rem;
+  font-size: var(--cwm-fs-text, 0.85rem);
 }
 
 .rendered p {
   margin: 0.3rem 0 0;
+  font-size: var(--cwm-fs-text, 0.85rem);
   line-height: 1.5;
   white-space: pre-wrap;
 }
 
 .markdown {
   line-height: 1.5;
+  font-size: var(--cwm-fs-text, 0.85rem);
 }
 
 .markdown :deep(h1),
 .markdown :deep(h2),
 .markdown :deep(h3) {
-  font-size: 1rem;
+  font-size: var(--cwm-fs-title-3, 0.92rem);
   margin: 0.5rem 0 0.2rem;
 }
 
@@ -288,14 +290,14 @@ function typeLabel(type: TextType): string {
 
 .mermaid-error {
   margin: 0.3rem 0 0;
-  font-size: 0.75rem;
+  font-size: var(--cwm-fs-small, 0.72rem);
   color: var(--red-500, #ef4444);
 }
 
 .mermaid-source {
   margin: 0.3rem 0 0;
   padding: 0.4rem 0.5rem;
-  font-size: 0.8rem;
+  font-size: var(--cwm-fs-text, 0.85rem);
   background: var(--surface-ground);
   border: 1px solid var(--surface-border);
   border-radius: 3px;
@@ -320,7 +322,7 @@ function typeLabel(type: TextType): string {
   top: 0.55rem;
   right: 0.4rem;
   padding: 0.15rem 0.3rem;
-  font-size: 0.75rem;
+  font-size: var(--cwm-fs-small, 0.72rem);
   line-height: 1;
   border: 1px solid var(--surface-border);
   border-radius: 3px;

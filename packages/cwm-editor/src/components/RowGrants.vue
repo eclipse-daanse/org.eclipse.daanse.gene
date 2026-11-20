@@ -170,7 +170,7 @@ const assistant = ref(false)
   margin: 1rem 0 0.4rem;
   padding: 0 0 0.2rem;
   border-bottom: 1px solid var(--surface-border);
-  font-size: var(--cwm-fs-section, 0.7rem);
+  font-size: var(--cwm-fs-small, 0.72rem);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -180,7 +180,7 @@ const assistant = ref(false)
 
 .grants {
   margin-top: 0.6rem;
-  font-size: var(--cwm-fs-label, 0.8rem);
+  font-size: var(--cwm-fs-text, 0.85rem);
 }
 
 table {
@@ -190,7 +190,7 @@ table {
 
 th {
   text-align: left;
-  font-size: var(--cwm-fs-meta, 0.72rem);
+  font-size: var(--cwm-fs-small, 0.72rem);
   font-weight: 600;
   color: var(--text-color-secondary);
   padding: 0.3rem;
@@ -295,7 +295,7 @@ tr:hover .actions button {
   background: none;
   padding: 0;
   font: inherit;
-  font-size: 0.75rem;
+  font-size: var(--cwm-fs-small, 0.72rem);
   color: var(--primary-color);
   cursor: pointer;
 }

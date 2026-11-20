@@ -59,6 +59,9 @@ function drop(feature: any): void {
 /** Targets shown per field before "+n weitere" */
 const LIMIT = 8
 
+/** Up to this many targets are lines of their own, not a table */
+const INLINE = 3
+
 const allFields = computed(() => {
   void props.version
   return referenceFields(props.object, props.shown, !!props.showAll)
@@ -267,7 +270,24 @@ function toggleHidden(field: { name: string; hidden: boolean }): void {
           ><i :class="f.hidden ? 'pi pi-eye' : 'pi pi-eye-slash'"></i></button>
         </td>
         <td class="col-targets">
-          <table v-if="f.targets.length" class="targets" :data-testid="`${testId}.Row@${f.name}.Targets`">
+          <!-- A few targets: a line each - the name, then class and path small behind it -->
+          <ul
+            v-if="f.targets.length && f.targets.length <= INLINE"
+            class="inline-targets"
+            :data-testid="`${testId}.Row@${f.name}.Targets`"
+          >
+            <li v-for="(t, i) in f.targets" :key="i">
+              <a class="t-link" @click="editing.select(t.object)">{{ t.name }}</a>
+              <span class="t-meta" :title="t.path">{{ t.type }}<template v-if="t.crumbs.length"> · </template><template v-for="(c, ci) in t.crumbs" :key="ci"><span v-if="ci > 0" class="sep"> › </span><a class="crumb" :title="`${c.name} wählen`" @click.stop="editing.select(c.object)">{{ c.name }}</a></template></span>
+              <button
+                type="button"
+                class="remove"
+                :title="f.containment ? 'Objekt löschen' : 'Verweis entfernen'"
+                @click="remove(f, t.object)"
+              >×</button>
+            </li>
+          </ul>
+          <table v-else-if="f.targets.length" class="targets" :data-testid="`${testId}.Row@${f.name}.Targets`">
             <thead>
               <tr>
                 <th>{{ f.typeName }}</th>
@@ -371,7 +391,7 @@ function toggleHidden(field: { name: string; hidden: boolean }): void {
 /* A reference block: its heading as the attributes' text blocks, the targets' table below */
 .ref-block {
   margin: 0 0 0.6rem;
-  font-size: var(--cwm-fs-label, 0.8rem);
+  font-size: var(--cwm-fs-text, 0.85rem);
 }
 
 .block-head {
@@ -382,7 +402,7 @@ function toggleHidden(field: { name: string; hidden: boolean }): void {
 }
 
 .block-label {
-  font-size: var(--cwm-fs-label, 0.8rem);
+  font-size: var(--cwm-fs-text, 0.85rem);
   color: var(--text-color-secondary);
 }
 
@@ -408,7 +428,7 @@ function toggleHidden(field: { name: string; hidden: boolean }): void {
 
 .confirm-remove {
   margin-left: 0.4rem;
-  font-size: 0.72rem;
+  font-size: var(--cwm-fs-small, 0.72rem);
   color: var(--red-500, #ef4444);
 }
 
@@ -441,7 +461,7 @@ function toggleHidden(field: { name: string; hidden: boolean }): void {
   margin: 1rem 0 0.4rem;
   padding: 0 0 0.2rem;
   border-bottom: 1px solid var(--surface-border);
-  font-size: var(--cwm-fs-section, 0.7rem);
+  font-size: var(--cwm-fs-small, 0.72rem);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -453,12 +473,12 @@ function toggleHidden(field: { name: string; hidden: boolean }): void {
   width: 100%;
   margin-top: 0.35rem;
   border-collapse: collapse;
-  font-size: var(--cwm-fs-label, 0.8rem);
+  font-size: var(--cwm-fs-text, 0.85rem);
 }
 
 .reference-fields th {
   text-align: left;
-  font-size: var(--cwm-fs-meta, 0.72rem);
+  font-size: var(--cwm-fs-small, 0.72rem);
   font-weight: 600;
   color: var(--text-color-secondary);
   padding: 0.3rem;
@@ -485,7 +505,7 @@ function toggleHidden(field: { name: string; hidden: boolean }): void {
   padding: 0;
   border: none;
   background: none;
-  font-size: 0.75rem;
+  font-size: var(--cwm-fs-small, 0.72rem);
   color: var(--text-color-secondary);
   cursor: pointer;
 }
@@ -502,6 +522,49 @@ tr:hover .rule {
   visibility: visible;
 }
 
+/* A few targets, a line each: the name as a link, class and path small behind it */
+.inline-targets {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.inline-targets li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  min-width: 0;
+  padding: 0.05rem 0;
+}
+
+.t-link {
+  flex: none;
+  color: var(--primary-color);
+  cursor: pointer;
+}
+
+.t-link:hover {
+  text-decoration: underline;
+}
+
+.t-meta {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--cwm-fs-small, 0.72rem);
+  color: var(--text-color-secondary);
+}
+
+/* The field's type: seldom needed, shown with its row's hover */
+.reference-fields .col-type {
+  visibility: hidden;
+}
+
+.reference-fields tr:hover .col-type {
+  visibility: visible;
+}
+
 /* The targets as a table of their own: name, class, breadcrumb */
 .targets {
   width: 100%;
@@ -510,7 +573,7 @@ tr:hover .rule {
 
 .targets th {
   text-align: left;
-  font-size: var(--cwm-fs-meta, 0.72rem);
+  font-size: var(--cwm-fs-small, 0.72rem);
   font-weight: 600;
   color: var(--text-color-secondary);
   padding: 0 0.3rem 0.15rem 0;
@@ -555,7 +618,7 @@ tr:hover .rule {
 }
 
 .t-type {
-  font-size: var(--cwm-fs-meta, 0.72rem);
+  font-size: var(--cwm-fs-small, 0.72rem);
   color: var(--text-color-secondary);
 }
 
@@ -593,7 +656,7 @@ tr:hover .rule {
 .remove {
   visibility: hidden;
   margin-left: 0.15rem;
-  font-size: 0.75rem;
+  font-size: var(--cwm-fs-small, 0.72rem);
   color: var(--text-color-secondary);
 }
 
@@ -602,14 +665,14 @@ tr:hover .remove {
 }
 
 .more {
-  font-size: 0.7rem;
+  font-size: var(--cwm-fs-small, 0.72rem);
   color: var(--text-color-secondary);
 }
 
 /* Set apart below the targets, like "+ Referenz" */
 .add {
   display: block;
-  font-size: 0.75rem;
+  font-size: var(--cwm-fs-small, 0.72rem);
   color: var(--primary-color);
 }
 
@@ -631,7 +694,7 @@ tr.ref-field:hover .add,
   width: 1%;
   white-space: nowrap;
   font-family: 'JetBrains Mono', 'Fira Code', Consolas, monospace;
-  font-size: var(--cwm-fs-meta, 0.72rem);
+  font-size: var(--cwm-fs-small, 0.72rem);
   color: var(--text-color-secondary);
 }
 
@@ -752,7 +815,7 @@ tr.ref-field:hover .add,
   border-radius: 4px;
   background: color-mix(in srgb, var(--primary-color) 6%, transparent);
   color: var(--primary-color);
-  font-size: 0.78rem;
+  font-size: var(--cwm-fs-text, 0.85rem);
 }
 
 .drop-zone.over {

@@ -188,7 +188,7 @@ defineExpose({ openPicker })
 
 .jump {
   font: inherit;
-  font-size: 0.72rem;
+  font-size: var(--cwm-fs-small, 0.72rem);
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
@@ -215,7 +215,7 @@ defineExpose({ openPicker })
   margin: 1rem 0 0.4rem;
   padding: 0 0 0.2rem;
   border-bottom: 1px solid var(--surface-border);
-  font-size: var(--cwm-fs-section, 0.7rem);
+  font-size: var(--cwm-fs-small, 0.72rem);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -225,7 +225,7 @@ defineExpose({ openPicker })
 
 .references {
   margin-top: 0.6rem;
-  font-size: var(--cwm-fs-label, 0.8rem);
+  font-size: var(--cwm-fs-text, 0.85rem);
 }
 
 table {
@@ -236,7 +236,7 @@ table {
 /* Headed like the attribute and reference tables above */
 th {
   text-align: left;
-  font-size: var(--cwm-fs-meta, 0.72rem);
+  font-size: var(--cwm-fs-small, 0.72rem);
   font-weight: 600;
   color: var(--text-color-secondary);
   padding: 0.3rem;

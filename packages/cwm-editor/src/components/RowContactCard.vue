@@ -222,7 +222,7 @@ function remove(o: any): void {
   border-radius: 6px;
   background: var(--surface-card, var(--surface-ground));
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
-  font-size: 0.8rem;
+  font-size: var(--cwm-fs-text, 0.85rem);
 }
 
 .card.editing {
@@ -295,7 +295,7 @@ function remove(o: any): void {
   align-items: center;
   gap: 0.3rem;
   margin-bottom: 0.2rem;
-  font-size: 0.7rem;
+  font-size: var(--cwm-fs-small, 0.72rem);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -331,7 +331,7 @@ a.value:hover {
 }
 
 .type {
-  font-size: 0.7rem;
+  font-size: var(--cwm-fs-small, 0.72rem);
   color: var(--text-color-secondary);
 }
 
@@ -343,7 +343,7 @@ a.value:hover {
 }
 
 .field span {
-  font-size: 0.6rem;
+  font-size: var(--cwm-fs-small, 0.72rem);
   color: var(--text-color-secondary);
 }
 
@@ -408,7 +408,7 @@ textarea:focus {
   background: none;
   padding: 0;
   font: inherit;
-  font-size: 0.75rem;
+  font-size: var(--cwm-fs-small, 0.72rem);
   color: var(--primary-color);
   cursor: pointer;
 }

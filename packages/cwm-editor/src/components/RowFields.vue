@@ -201,7 +201,7 @@ input[type='checkbox'] {
 
 .fields {
   margin: 0.35rem 0 0;
-  font-size: var(--cwm-fs-label, 0.8rem);
+  font-size: var(--cwm-fs-text, 0.85rem);
 }
 
 /* A text block: its label above, the editor over the whole width, growing with its text */
@@ -217,7 +217,7 @@ input[type='checkbox'] {
 }
 
 .block-head label {
-  font-size: var(--cwm-fs-label, 0.8rem);
+  font-size: var(--cwm-fs-text, 0.85rem);
   color: var(--text-color-secondary);
 }
 
@@ -236,7 +236,7 @@ input[type='checkbox'] {
   resize: vertical;
   padding: 0.4rem 0.5rem;
   font: inherit;
-  font-size: var(--cwm-fs-value, 0.85rem);
+  font-size: var(--cwm-fs-text, 0.85rem);
   line-height: 1.45;
   color: var(--text-color);
   background: transparent;
@@ -256,7 +256,7 @@ input[type='checkbox'] {
   padding: 0.1rem 0;
   line-height: 1.45;
   white-space: pre-wrap;
-  font-size: var(--cwm-fs-value, 0.85rem);
+  font-size: var(--cwm-fs-text, 0.85rem);
   color: var(--text-color);
 }
 
@@ -273,7 +273,7 @@ input[type='checkbox'] {
   margin-left: 0.5rem;
   padding: 0;
   font: inherit;
-  font-size: 0.7rem;
+  font-size: var(--cwm-fs-small, 0.72rem);
   border: none;
   background: none;
   color: var(--primary-color);
@@ -300,7 +300,7 @@ input[type='checkbox'] {
   margin: 0.6rem 0 0.3rem;
   padding: 0 0 0.2rem;
   border-bottom: 1px solid var(--surface-border);
-  font-size: var(--cwm-fs-section, 0.7rem);
+  font-size: var(--cwm-fs-small, 0.72rem);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -331,7 +331,7 @@ input[type='checkbox'] {
 }
 
 .col-value {
-  font-size: var(--cwm-fs-value, 0.85rem);
+  font-size: var(--cwm-fs-text, 0.85rem);
 }
 
 .col-value input:not([type='checkbox']),
@@ -344,7 +344,7 @@ input[type='checkbox'] {
   width: 1%;
   white-space: nowrap;
   font-family: 'JetBrains Mono', 'Fira Code', Consolas, monospace;
-  font-size: var(--cwm-fs-meta, 0.72rem);
+  font-size: var(--cwm-fs-small, 0.72rem);
   color: var(--text-color-secondary);
   /* Seldom needed: shown with its row's hover */
   visibility: hidden;
@@ -360,7 +360,7 @@ tr:hover .col-type {
   padding: 0;
   border: none;
   background: none;
-  font-size: 0.75rem;
+  font-size: var(--cwm-fs-small, 0.72rem);
   color: var(--text-color-secondary);
   cursor: pointer;
 }

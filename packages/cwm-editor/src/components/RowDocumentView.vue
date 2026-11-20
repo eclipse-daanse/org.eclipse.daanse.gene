@@ -154,7 +154,7 @@ const local = computed(() => !!reference.value && !isUrl(reference.value) && !!f
 <style scoped>
 .document {
   margin-top: 0.35rem;
-  font-size: 0.8rem;
+  font-size: var(--cwm-fs-text, 0.85rem);
 }
 
 .bar {
@@ -164,7 +164,7 @@ const local = computed(() => !!reference.value && !isUrl(reference.value) && !!f
 }
 
 .label {
-  font-size: 0.8rem;
+  font-size: var(--cwm-fs-text, 0.85rem);
   color: var(--text-color-secondary);
 }
 
@@ -190,7 +190,7 @@ input:focus {
 
 .choose {
   font: inherit;
-  font-size: 0.75rem;
+  font-size: var(--cwm-fs-small, 0.72rem);
   padding: 0;
   border: none;
   background: none;
@@ -224,7 +224,7 @@ input:focus {
   padding: 0.2rem 0.6rem;
   cursor: pointer;
   font-family: 'JetBrains Mono', 'Fira Code', Consolas, monospace;
-  font-size: 0.75rem;
+  font-size: var(--cwm-fs-small, 0.72rem);
 }
 
 .chooser li:hover {
@@ -299,7 +299,7 @@ input:focus {
 
 .where {
   margin-left: 0.5rem;
-  font-size: 0.7rem;
+  font-size: var(--cwm-fs-small, 0.72rem);
   color: var(--text-color-secondary);
 }
 </style>
