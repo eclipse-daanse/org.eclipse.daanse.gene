@@ -10,7 +10,7 @@
  * table below it.
  *
  * With `only` the component shows just that field, as a line below the
- * title - what a description is about: "über ▣ Schulwesen". The row's own
+ * title - what a description is about: "modelElement ▣ Schulwesen". The row's own
  * container among the targets is marked, not hidden. With `omit` the field
  * is left out (another instance shows it so).
  *
@@ -76,14 +76,6 @@ const allFields = computed(() => {
   return referenceFields(props.object, props.shown, !!props.showAll).filter(f =>
     props.only ? f.name === props.only : f.name !== props.omit
   )
-})
-
-/** The word before the targets of the line below the title */
-const aboutWord = computed(() => {
-  const kind = className(props.object)
-  if (kind === 'ResponsibleParty') return 'verantwortlich für'
-  if (kind === 'Description') return 'über'
-  return 'zu'
 })
 
 /** The row's own container: obvious, so set back */
@@ -234,9 +226,9 @@ function toggleHidden(field: { name: string; hidden: boolean }): void {
       <span>Hier ablegen: <b>{{ f.getName() }}</b> ({{ f.getEType?.()?.getName?.() }}{{ f.isMany?.() ? ', mehrere' : '' }})</span>
     </div>
   </div>
-  <!-- What the object is about, below its title: "über ▣ Schulwesen" -->
+  <!-- What the object is about, below its title: "modelElement ▣ Schulwesen" -->
   <div v-for="f in only ? fields : []" :key="f.name" class="about" :data-testid="`${testId}.Row@${f.name}`">
-    <span class="about-word" :title="f.name">{{ aboutWord }}</span>
+    <span class="about-word">{{ f.name }}</span>
     <span
       v-for="(t, i) in f.targets"
       :key="i"
