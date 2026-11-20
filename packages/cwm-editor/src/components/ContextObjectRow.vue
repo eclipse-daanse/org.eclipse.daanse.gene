@@ -873,10 +873,9 @@ const shown = computed(() => {
 
 @container (min-width: 56rem) {
   .columns:has(> .col-side :is(.section-title, .about, .ref-block, .drop-zones)) {
-    /* The right column right beside the text (at most 48rem wide), not at the card's far end */
+    /* The right column right beside the text (at most 48rem wide) and on to the card's end */
     display: grid;
-    grid-template-columns: minmax(0, 48rem) minmax(16rem, 24rem);
-    justify-content: start;
+    grid-template-columns: minmax(0, 48rem) minmax(16rem, 1fr);
     column-gap: 2.5rem;
     align-items: start;
   }
