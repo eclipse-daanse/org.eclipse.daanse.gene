@@ -168,8 +168,8 @@
   <bindings>
     <sourceClass href="http://www.omg.org/spec/CWM/1.1/resource/relational#//Table"/>
     <root>
-      <steps ancestor="outermost">
-        <filterClass href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//Package"/>
+      <steps ancestor="nearest">
+        <filterClass href="http://www.omg.org/spec/CWM/1.1/resource/relational#//Schema"/>
       </steps>
     </root>
     <focus>
@@ -209,8 +209,8 @@
   <bindings>
     <sourceClass href="http://www.omg.org/spec/CWM/1.1/resource/relational#//View"/>
     <root>
-      <steps ancestor="outermost">
-        <filterClass href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//Package"/>
+      <steps ancestor="nearest">
+        <filterClass href="http://www.omg.org/spec/CWM/1.1/resource/relational#//Schema"/>
       </steps>
     </root>
     <focus>

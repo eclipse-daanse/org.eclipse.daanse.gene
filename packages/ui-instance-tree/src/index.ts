@@ -42,7 +42,8 @@ export {
   instanzTabDokument,
   instanzTabIstGeladen,
   instanzTabGeschlossen,
-  offeneInstanzTabIds
+  offeneInstanzTabIds,
+  geteiltesModellUebernehmen
 } from './composables/tabDokumente'
 export { createMetamodelContext } from './context/metamodelContext'
 
@@ -175,6 +176,7 @@ import {
   instanzTabIstGeladen,
   instanzTabGeschlossen,
   offeneInstanzTabIds,
+  geteiltesModellUebernehmen,
   setDocumentResourceWatcher
 } from './composables/tabDokumente'
 import { createMetamodelContext } from './context/metamodelContext'
@@ -372,6 +374,7 @@ export async function activate(context: ModuleContext): Promise<void> {
     instanzTabIstGeladen,
     instanzTabGeschlossen,
     offeneInstanzTabIds,
+    geteiltesModellUebernehmen,
     createInstanceContext,
     getSharedResourceSet,
     getObjectSourcePath,

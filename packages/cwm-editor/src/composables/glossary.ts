@@ -7,7 +7,8 @@
  */
 import { toRaw } from 'tsm:vue'
 import { many } from './documentation'
-import { displayName, pathTo } from './contextView'
+import { children, displayName, pathTo } from './contextView'
+import { isTaggedValue } from './taggedValues'
 import { fieldRule } from './fieldDefaults'
 import { classKey, conforms } from './references'
 
@@ -30,6 +31,12 @@ export interface GlossaryRow {
   pathText: string
   /** Cell text per column key; undefined = the object has no such attribute */
   cells: Record<string, string | undefined>
+  /** In the tree of owned elements: 0 for an object of the chosen classes, 1 for its children … */
+  depth?: number
+  /** In the tree: the row's container among the rows */
+  parent?: any
+  /** In the tree: the row has rows of its owned elements below it */
+  hasChildren?: boolean
 }
 
 /** Attributes the glossary leaves out: long texts */
@@ -70,6 +77,28 @@ export function glossaryObjects(objects: any[], classes: any[], withSubclasses: 
     if (!c) return false
     return withSubclasses ? classes.some(t => conforms(c, t)) : keys.has(classKey(c))
   })
+}
+
+/** An object of the chosen classes followed by everything it owns, depth first */
+export interface GlossaryEntry {
+  object: any
+  depth: number
+  parent: any
+}
+
+/**
+ * The objects with their owned elements below them, for the tree table.
+ * Tagged values are settings of their element, not rows.
+ */
+export function glossaryTree(objects: any[]): GlossaryEntry[] {
+  const out: GlossaryEntry[] = []
+  const walk = (o: any, depth: number, parent: any) => {
+    out.push({ object: o, depth, parent })
+    if (depth >= 30) return
+    for (const c of children(o)) if (!isTaggedValue(c)) walk(toRaw(c), depth + 1, o)
+  }
+  for (const o of objects) walk(toRaw(o), 0, null)
+  return out
 }
 
 /** Columns and rows of the glossary */

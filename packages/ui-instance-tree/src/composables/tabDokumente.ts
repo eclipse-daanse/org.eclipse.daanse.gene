@@ -9,10 +9,16 @@
  * Resource-Liste; die Resourcen selbst liegen weiter im gemeinsamen
  * ResourceSet, Querverweise zwischen zwei offenen Dateien bleiben also
  * auflösbar.
+ *
+ * The CWM views of one file (map, documentation, model, the aspect views -
+ * tab ids `cwm…:<path>`) share one model: a view opened while another holds
+ * the file takes over its resources instead of parsing the text again. Each
+ * view keeps its own tree, selection and filter; edits, unsaved state and
+ * validation are the model's and so the same in all of them.
  */
-import { ref, watch, type Ref, type WatchStopHandle } from 'tsm:vue'
+import { ref, toRaw, watch, type Ref, type WatchStopHandle } from 'tsm:vue'
 import type { Resource } from '@emfts/core'
-import { useInstanceTree, type SharedState } from './useInstanceTree'
+import { setResourceHeldElsewhere, useInstanceTree, type SharedState } from './useInstanceTree'
 import { DEFAULT_VIEW_SCOPE } from './useViews'
 
 /*
@@ -35,6 +41,25 @@ export interface DocumentResourceWatcher {
 let watcher: DocumentResourceWatcher | null = null
 /** The resources each document has handed to the watcher, and how to stop following it */
 const followed = new Map<string, { resources: Set<Resource>; stop: WatchStopHandle }>()
+/**
+ * How many documents follow a resource. A resource shared by several views
+ * is handed to the watcher once and let go when the last of them does.
+ */
+const holders = new Map<Resource, number>()
+
+function hold(resource: Resource): void {
+  const n = holders.get(resource) ?? 0
+  holders.set(resource, n + 1)
+  if (n === 0) watcher?.attach(resource)
+}
+
+function release(resource: Resource): void {
+  const n = holders.get(resource) ?? 0
+  if (n <= 1) {
+    holders.delete(resource)
+    watcher?.detach(resource)
+  } else holders.set(resource, n - 1)
+}
 
 /** Hands every resource of a document to the watcher as it comes and goes */
 function follow(tabId: string, dokument: SharedState): void {
@@ -43,17 +68,17 @@ function follow(tabId: string, dokument: SharedState): void {
   const stop = watch(
     () => [...dokument.resources.value],
     (now: Resource[]) => {
-      if (!watcher) return
-      for (const resource of now) {
+      const raw = now.map(r => toRaw(r))
+      for (const resource of raw) {
         if (!resources.has(resource)) {
           resources.add(resource)
-          watcher.attach(resource)
+          hold(resource)
         }
       }
       for (const resource of [...resources]) {
-        if (!now.includes(resource)) {
+        if (!raw.includes(resource)) {
           resources.delete(resource)
-          watcher.detach(resource)
+          release(resource)
         }
       }
     },
@@ -68,7 +93,7 @@ function unfollow(tabId: string): void {
   if (!entry) return
   entry.stop()
   followed.delete(tabId)
-  for (const resource of entry.resources) watcher?.detach(resource)
+  for (const resource of entry.resources) release(resource)
 }
 
 /**
@@ -78,7 +103,6 @@ function unfollow(tabId: string): void {
 export function setDocumentResourceWatcher(next: DocumentResourceWatcher | null): void {
   for (const tabId of [...followed.keys()]) unfollow(tabId)
   watcher = next
-  if (!watcher) return
   for (const [tabId, dokument] of dokumente) follow(tabId, dokument)
 }
 
@@ -114,6 +138,49 @@ export function instanzTabDokument(tabId: string): SharedState {
   }
   return dokument
 }
+
+/* ── one model per file for the CWM views ───────────────────────── */
+
+/** The editors whose tabs of one file share one model: the CWM views */
+function sharesModel(tabId: string): boolean {
+  const editor = viewScopeOf(tabId)
+  return editor === 'cwm' || editor.startsWith('cwm-')
+}
+
+function pathOf(tabId: string): string {
+  return tabId.slice(tabId.indexOf(':') + 1)
+}
+
+/**
+ * Lets a CWM view work on the model another view of the same file already
+ * holds - unsaved changes included. True when the tab has the model now
+ * (taken over, or it had it already); false when nobody holds the file and
+ * it has to be loaded.
+ */
+export function geteiltesModellUebernehmen(tabId: string): boolean {
+  if (!sharesModel(tabId)) return false
+  const own = dokumente.get(tabId)
+  if (own?.resources.value.length) return true
+  const path = pathOf(tabId)
+  for (const [id, other] of dokumente) {
+    if (id === tabId || !sharesModel(id) || pathOf(id) !== path || !other.resources.value.length) continue
+    const dokument = instanzTabDokument(tabId)
+    dokument.instance.setResources(other.resources.value.map(r => toRaw(r)))
+    const active = other.activeResource.value
+    if (active) dokument.instance.setActiveResource(toRaw(active))
+    dokument.instance.triggerUpdate()
+    return true
+  }
+  return false
+}
+
+/* A view letting a resource go leaves it in the ResourceSet while another view still shows it */
+setResourceHeldElsewhere((resource, owner) => {
+  for (const d of dokumente.values()) {
+    if (d.resources !== owner && d.resources.value.some(r => toRaw(r) === resource)) return true
+  }
+  return false
+})
 
 /** Ob der Tab schon etwas geladen hat — sonst würde erneut geparst. */
 export function instanzTabIstGeladen(tabId: string): boolean {

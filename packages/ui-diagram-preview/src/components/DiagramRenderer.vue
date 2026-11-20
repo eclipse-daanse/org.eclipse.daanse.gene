@@ -22,18 +22,179 @@ const props = defineProps<{
   highlightId?: string | null
   /** Zoom with the wheel only while Ctrl/Cmd is held - for diagrams inside a scrolling page */
   wheelZoomNeedsModifier?: boolean
+  /** An editor: nodes can be dragged, the ground clicked, nodes connected (see `tool`) */
+  editable?: boolean
+  /** The editor's tool: 'select' drags nodes, 'connect' draws a band from node to node, anything else reports clicks */
+  tool?: string
 }>()
 
 const emit = defineEmits<{
   (e: 'navigate', obj: EObject): void
+  /** Double click on a node - an editor may step into the object */
+  (e: 'open', obj: EObject): void
+  /** A node was dragged by (dx, dy) in diagram units - the editor stores the new place */
+  (e: 'move', obj: EObject, dx: number, dy: number): void
+  /** A click on the ground, or on a node with a tool other than select: where, and the innermost node there */
+  (e: 'place', x: number, y: number, obj: EObject | null): void
+  /** The connect tool was dragged from one node to another */
+  (e: 'connect', source: EObject, target: EObject): void
 }>()
 
-function onNodeClick(node: RNode) {
+function onNodeClick(node: RNode, e?: MouseEvent) {
+  if (suppressClick) { suppressClick = false; return }
+  if (props.editable && props.tool && props.tool !== 'select' && props.tool !== 'connect') {
+    // A placing tool: the click goes to the ground handler with the node under it
+    const p = e ? diagramPoint(e) : { x: node.x, y: node.y }
+    const ref = props.nodeIndex.get(node.id)
+    emit('place', p.x, p.y, ref?.obj ?? null)
+    return
+  }
   const ref = props.nodeIndex.get(node.id)
   if (ref) emit('navigate', ref.obj)
 }
 
+function onNodeOpen(node: RNode) {
+  const ref = props.nodeIndex.get(node.id)
+  if (ref) emit('open', ref.obj)
+}
+
 const { view, onWheel, onPanStart, onPanMove, onPanEnd, fitToContent } = usePanZoom()
+
+const svgEl = ref<SVGSVGElement | null>(null)
+
+/* ── editing: dragging nodes, connecting them, clicking the ground ─ */
+
+/** The node being dragged and how far, in diagram units */
+const dragging = ref<{ id: string; dx: number; dy: number; startX: number; startY: number; moved: boolean } | null>(null)
+/** The connect band: from a node to the pointer (diagram units) */
+const connecting = ref<{ id: string; x: number; y: number } | null>(null)
+/** A click right after a drag is not a selection */
+let suppressClick = false
+/** Where a pan began (client units); a pan that moved swallows the click that follows it */
+let panStart: { x: number; y: number } | null = null
+
+/** The click that follows this pointer-up is swallowed; afterwards clicks count again */
+function swallowNextClick(): void {
+  suppressClick = true
+  setTimeout(() => { suppressClick = false }, 0)
+}
+
+/** Keeps the pointer on the svg while dragging; a synthetic pointer (tests) has none to capture */
+function capturePointer(e: PointerEvent): void {
+  try { svgEl.value?.setPointerCapture(e.pointerId) } catch { /* no active pointer */ }
+}
+
+/** Pointer position in diagram units */
+function diagramPoint(e: PointerEvent | MouseEvent): { x: number; y: number } {
+  const rect = svgEl.value?.getBoundingClientRect()
+  const px = e.clientX - (rect?.left ?? 0)
+  const py = e.clientY - (rect?.top ?? 0)
+  return { x: (px - view.x) / view.scale, y: (py - view.y) / view.scale }
+}
+
+function onNodePointerDown(node: RNode, e: PointerEvent): void {
+  if (!props.editable || e.button !== 0) return
+  const tool = props.tool ?? 'select'
+  if (tool === 'connect') {
+    e.stopPropagation()
+    e.preventDefault()
+    const p = diagramPoint(e)
+    connecting.value = { id: node.id, x: p.x, y: p.y }
+    capturePointer(e)
+    return
+  }
+  if (tool !== 'select') return
+  e.stopPropagation()
+  e.preventDefault()
+  dragging.value = { id: node.id, dx: 0, dy: 0, startX: e.clientX, startY: e.clientY, moved: false }
+  capturePointer(e)
+}
+
+function onSvgPointerDown(e: PointerEvent): void {
+  if (e.button === 0 || e.button === 1) panStart = { x: e.clientX, y: e.clientY }
+  onPanStart(e)
+}
+
+function onSvgPointerMove(e: PointerEvent): void {
+  const d = dragging.value
+  if (d) {
+    d.dx = (e.clientX - d.startX) / view.scale
+    d.dy = (e.clientY - d.startY) / view.scale
+    if (Math.abs(e.clientX - d.startX) > 2 || Math.abs(e.clientY - d.startY) > 2) d.moved = true
+    return
+  }
+  const c = connecting.value
+  if (c) {
+    const p = diagramPoint(e)
+    c.x = p.x
+    c.y = p.y
+    return
+  }
+  onPanMove(e)
+}
+
+/** The innermost node at a point in diagram units, or null */
+function nodeAt(x: number, y: number): RNode | null {
+  let best: RNode | null = null
+  let bestArea = Infinity
+  for (const n of nodes.value) {
+    if (x < n.x || y < n.y || x > n.x + n.w || y > n.y + n.h) continue
+    const area = n.w * n.h
+    if (area < bestArea) { best = n; bestArea = area }
+  }
+  return best
+}
+
+function onSvgPointerUp(e: PointerEvent): void {
+  const d = dragging.value
+  if (d) {
+    dragging.value = null
+    if (d.moved) {
+      swallowNextClick()
+      const ref = props.nodeIndex.get(d.id)
+      if (ref) emit('move', ref.obj, d.dx, d.dy)
+    }
+    return
+  }
+  const c = connecting.value
+  if (c) {
+    connecting.value = null
+    swallowNextClick()
+    const target = nodeAt(c.x, c.y)
+    const from = props.nodeIndex.get(c.id)
+    const to = target ? props.nodeIndex.get(target.id) : null
+    if (from && to && from.obj !== to.obj) emit('connect', from.obj, to.obj)
+    return
+  }
+  if (panStart && (Math.abs(e.clientX - panStart.x) > 2 || Math.abs(e.clientY - panStart.y) > 2)) swallowNextClick()
+  panStart = null
+  onPanEnd()
+}
+
+/** The pointer is gone (cancelled, capture lost): whatever was under way ends without effect */
+function onSvgPointerCancel(): void {
+  dragging.value = null
+  connecting.value = null
+  panStart = null
+  onPanEnd()
+}
+
+/** A click on the ground, or on a node while a tool other than select is active */
+function onSvgClick(e: MouseEvent): void {
+  if (suppressClick) { suppressClick = false; return }
+  if (!props.editable) return
+  const p = diagramPoint(e)
+  const n = nodeAt(p.x, p.y)
+  emit('place', p.x, p.y, n ? props.nodeIndex.get(n.id)?.obj ?? null : null)
+}
+
+/** The connect band's start: the centre of the node it comes from */
+const bandStart = computed(() => {
+  const c = connecting.value
+  if (!c) return null
+  const n = nodes.value.find(x => x.id === c.id)
+  return n ? { x: n.x + n.w / 2, y: n.y + n.h / 2 } : null
+})
 
 /** Without the modifier (when it is needed) the wheel scrolls the page as usual */
 function onWheelEvent(e: WheelEvent): void {
@@ -67,10 +228,13 @@ const nodes = computed<RNode[]>(() => {
   if (!g) return []
   const out: RNode[] = []
   nodeParentId.clear()
-  const walk = (parent: any, offX: number, offY: number, parentNodeId?: string) => {
+  // A node being dragged moves with the pointer, its children with it
+  const d = dragging.value
+  const walk = (parent: any, offX: number, offY: number, parentNodeId?: string, shifted = false) => {
     for (const c of parent.children ?? []) {
-      const x = offX + (c.x ?? 0)
-      const y = offY + (c.y ?? 0)
+      const drag = shifted || (d?.id === c.id)
+      const x = offX + (c.x ?? 0) + (drag && !shifted ? d!.dx : 0)
+      const y = offY + (c.y ?? 0) + (drag && !shifted ? d!.dy : 0)
       if (parentNodeId) nodeParentId.set(c.id, parentNodeId)
       const ref = props.nodeIndex.get(c.id)
       if (ref) {
@@ -113,7 +277,7 @@ const nodes = computed<RNode[]>(() => {
           note: '',
         })
       }
-      walk(c, x, y, c.id)
+      walk(c, x, y, c.id, drag)
     }
   }
   walk(g, 0, 0)
@@ -696,11 +860,16 @@ defineExpose({ fitToContent, view })
 
 <template>
   <svg
+    ref="svgEl"
     class="diagram-svg"
+    :class="{ editable, [`tool-${tool ?? 'select'}`]: editable }"
     @wheel="onWheelEvent"
-    @pointerdown="onPanStart"
-    @pointermove="onPanMove"
-    @pointerup="onPanEnd"
+    @pointerdown="onSvgPointerDown"
+    @pointermove="onSvgPointerMove"
+    @pointerup="onSvgPointerUp"
+    @pointercancel="onSvgPointerCancel"
+    @lostpointercapture="onSvgPointerCancel"
+    @click="onSvgClick"
   >
     <defs>
       <marker id="mk-inherit" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="14"
@@ -743,7 +912,9 @@ defineExpose({ fitToContent, view })
       <g v-for="node in containerNodes" :key="node.id"
         :transform="`translate(${node.x}, ${node.y})`"
         class="node clickable" :class="{ highlighted: node.highlighted, dimmed: nodeDimmed(node.id) }"
-        @click.stop="onNodeClick(node)">
+        :data-node-id="node.id"
+        @pointerdown="onNodePointerDown(node, $event)"
+        @click.stop="onNodeClick(node, $event)" @dblclick.stop="onNodeOpen(node)">
         <rect class="frame frame-container" x="0" y="0" :width="node.w" :height="node.h" rx="4" ry="4"
            />
         <rect class="header" x="0" y="0" :width="node.w" :height="HEADER_H" rx="4" ry="4"
@@ -806,7 +977,9 @@ defineExpose({ fitToContent, view })
       <g v-for="node in leafNodes" :key="node.id"
         :transform="`translate(${node.x}, ${node.y})`"
         class="node clickable" :class="{ highlighted: node.highlighted, dimmed: nodeDimmed(node.id) }"
-        @click.stop="onNodeClick(node)"
+        :data-node-id="node.id"
+        @pointerdown="onNodePointerDown(node, $event)"
+        @click.stop="onNodeClick(node, $event)" @dblclick.stop="onNodeOpen(node)"
         @mouseenter="hoveredId = node.id" @mouseleave="hoveredId = null">
         <rect class="frame" x="0" y="0" :width="node.w" :height="node.h" rx="4" ry="4"
            />
@@ -910,6 +1083,9 @@ defineExpose({ fitToContent, view })
           </text>
         </g>
       </g>
+
+      <!-- the connect tool's band, from the node it started at to the pointer -->
+      <line v-if="connecting && bandStart" :x1="bandStart.x" :y1="bandStart.y" :x2="connecting.x" :y2="connecting.y" class="connect-band" />
     </g>
   </svg>
 </template>
@@ -1006,4 +1182,22 @@ defineExpose({ fitToContent, view })
 .mk-open { fill: none; stroke: var(--diagram-line); stroke-width: 1.4; }
 .mk-filled { fill: var(--diagram-line); stroke: var(--diagram-line); stroke-width: 1; }
 .highlight-shadow { flood-color: var(--diagram-highlight); }
+.diagram-svg.editable .node.clickable {
+  cursor: grab;
+}
+
+.diagram-svg.editable.tool-connect .node.clickable {
+  cursor: crosshair;
+}
+
+.diagram-svg.editable:not(.tool-select):not(.tool-connect) {
+  cursor: copy;
+}
+
+.connect-band {
+  stroke: var(--primary-color, #6366f1);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 3;
+  pointer-events: none;
+}
 </style>

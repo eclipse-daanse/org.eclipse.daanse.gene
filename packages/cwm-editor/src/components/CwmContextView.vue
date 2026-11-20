@@ -11,24 +11,34 @@
  * tree. Selecting an object outside of it moves the context to that object's
  * container, so the selection always has its row.
  */
-import { computed, inject, nextTick, onBeforeUnmount, provide, reactive, ref, shallowReactive, shallowRef, toRaw, watch } from 'tsm:vue'
+import { computed, inject, nextTick, onBeforeUnmount, reactive, ref, toRaw, watch } from 'tsm:vue'
 import ContextObjectRow from './ContextObjectRow.vue'
+import ContextHeader from './ContextHeader.vue'
 import RowSkeleton from './RowSkeleton.vue'
 import FieldRulesHost from './FieldRulesHost.vue'
-import { type ContextRow, children, contextPath, contextRows, contextUp, displayName, isInside, isResource, parentOf, pathTo, rowMode, siblingOf, visibleRows } from '../composables/contextView'
-import { attr, className, isDescription, slug } from '../composables/documentation'
-import { CWM_EDITING } from '../composables/editing'
-import { allObjects, buildReferenceIndex, referenceCandidates } from '../composables/references'
-import { dataTypes } from '../composables/columnsEdit'
-import { classifiers } from '../composables/attributes'
-import { setCreatedHook } from '../composables/creation'
+import { children, contextRows, contextUp, filterRows, isInside, parentOf, pathTo, rowMode, visibleRows } from '../composables/contextView'
+import { attr, slug } from '../composables/documentation'
+import { provideCwmEditing } from '../composables/editingProvider'
+import { CWM_TAB_STATE, createTabState } from '../composables/tabState'
 import { childrenDefault, outlineNumbers } from '../composables/taggedValues'
 import { numbering } from '../composables/toolbar'
-import { backendDefaults, resourcePathOf } from '../composables/fieldDefaults'
-import { applyBackendDefaults } from '../composables/rowContent'
-import { buildGrantIndex } from '../composables/grants'
 
-const props = defineProps<{ context: any }>()
+const props = defineProps<{
+  context: any
+  /** A fixed context object: the view stays on it, a selection elsewhere does not move it */
+  root?: any
+  /** Only rows whose object passes, as a tree of their own (one aspect, e.g. responsible parties) */
+  rowFilter?: (object: any) => boolean
+  /** Rows as heads only at first (default) - off for a view of one element in full */
+  startOutline?: boolean
+  /**
+   * An object picked inside the view that has no row here (a responsible
+   * party named in a description's fields, seen from the handbook): the tab
+   * may open it where it belongs. True when it did; the view then leaves its
+   * own selection alone.
+   */
+  elsewhere?: (object: any) => boolean
+}>()
 
 const emit = defineEmits<{
   /** The object of the topmost visible row, for the tree to mark (PH-3) */
@@ -41,14 +51,17 @@ const FLOW_LENGTH = 8
 const version = computed<number>(() => props.context.version?.value ?? 0)
 const selected = computed(() => toRaw(props.context.selectedObject?.value ?? null))
 
-const contextObject = shallowRef<any>(null)
-const visited = ref<any[]>([])
+// The context object and the flow of visited objects are the tab's: the modeling view shares them
+const tabState = inject(CWM_TAB_STATE, null) ?? createTabState()
+const contextObject = tabState.contextObject
+const visited = tabState.visited
 const collapsed = reactive(new Set<any>())
 const rootEl = ref<HTMLElement | null>(null)
 
 const rows = computed(() => {
   void version.value
-  return contextObject.value ? contextRows(contextObject.value) : []
+  const all = contextObject.value ? contextRows(contextObject.value) : []
+  return props.rowFilter ? filterRows(all, props.rowFilter) : all
 })
 /** Children of a folded element opened one by one - they show in full, the others as heads */
 const opened = reactive(new Set<any>())
@@ -60,8 +73,9 @@ const shownRows = computed(() =>
 /*
  * Outline: every row as its head, nothing hidden - the whole tree at a
  * glance. A row opened on its own (its chevron) shows in full meanwhile.
+ * On by default: a view starts as an overview, rows open on demand.
  */
-const outline = ref(false)
+const outline = ref(props.startOutline ?? true)
 const headRows = computed(() => new Set(shownRows.value
   .filter(r => shut.has(r.object) || (outline.value ? !opened.has(r.object) : rowMode(r, collapsed, opened) === 'head'))
   .map(r => r.object)))
@@ -303,141 +317,29 @@ onBeforeUnmount(() => {
 /** Context line plus one slot per level, plus one for the deepest row's toggle */
 const gutter = computed(() => rows.value.reduce((m, r) => Math.max(m, r.depth), 0) + 2)
 
-const tsm = inject<any>('tsm', null)
-const treeComposables = tsm?.getService?.('ui.instance-tree.composables')
-// New objects get their xmi:id by the instance tree's rules and the backend
-// defaults of the field rules (FR-1.2)
-setCreatedHook(o => {
-  treeComposables?.assignXmiId?.(o)
-  applyBackendDefaults(o, backendDefaults(o))
-})
-
-// OCL results (PH-4): the problems service's issues per object; a fresh
-// validation of one object replaces them for that object
-const problems = tsm?.getService?.('gene.problems') ?? null
-const revalidated = shallowReactive(new Map<any, any[]>())
-const issuesByObject = computed(() => {
-  const map = new Map<any, any[]>()
-  for (const issue of problems?.issues?.value ?? []) {
-    const o = issue.object ? toRaw(issue.object) : null
-    if (!o) continue
-    const list = map.get(o) ?? []
-    list.push(issue)
-    map.set(o, list)
-  }
-  return map
-})
-
-async function validate(o: any): Promise<void> {
-  if (!problems?.validateObject) return
-  const raw = toRaw(o)
-  try {
-    revalidated.set(raw, await problems.validateObject(raw))
-  } catch (e) {
-    revalidated.set(raw, [{ severity: 'error', message: `Validierung fehlgeschlagen: ${e}` }])
-  }
-}
-
 /* ── field rule editor ─────────────────────────────────────────── */
 
 /** The field rule dialog lives in a component of its own - opening it does not re-render the rows */
-const fieldRulesHost = ref<{ open: (o?: any, attributeName?: string) => void } | null>(null)
-
-/*
- * Timing of an edit (temporary, to find what makes edits slow): the write
- * itself, and from there until the view has updated and painted. In the
- * console as "[cwm-perf]" and in DevTools' Performance panel as measures.
- */
-function reportTiming(what: string, t0: number, t1: number): void {
-  void nextTick(() => requestAnimationFrame(() => {
-    const t2 = performance.now()
-    try { performance.measure(`cwm ${what}`, { start: t0, end: t2 }) } catch { /* older browsers */ }
-    console.info(`[cwm-perf] ${what}: Schreiben ${(t1 - t0).toFixed(0)} ms, Aktualisieren und Zeichnen ${(t2 - t1).toFixed(0)} ms, ${rows.value.length} Zeilen`)
-  }))
-}
+const fieldRulesHost = ref<{ open: (o?: any, attributeName?: string, from?: { path: string; name: string } | null) => void } | null>(null)
 
 function openFieldRules(o?: any, attributeName?: string): void {
-  // The resource of the row, else of the context: a rule may be limited to it
-  const path = resourcePathOf(o ?? contextObject.value)
-  const from = path ? { path, name: path.split('/').pop() ?? path } : null
-  fieldRulesHost.value?.open(o, attributeName, from)
+  fieldRulesHost.value?.open(o, attributeName, ruleSource(o))
 }
 
-/** Classes of the loaded objects and their supertypes - what a rule can name */
-const modelClasses = computed(() => {
-  const classes = new Set<any>()
-  for (const o of everything.value) {
-    const c = o.eClass?.()
-    if (!c || classes.has(c)) continue
-    classes.add(c)
-    for (const s of c.getEAllSuperTypes?.() ?? []) classes.add(s)
-  }
-  return [...classes]
-})
-
-function deleteObject(o: any): void {
-  const raw = toRaw(o)
-  // Deleting the context object, or what holds it, moves the context up
-  if (contextObject.value && isInside(contextObject.value, raw)) setContext(contextUp(raw))
-  props.context.deleteObject?.(raw)
-  props.context.markDirty?.()
-  props.context.triggerUpdate?.()
-}
-
-// Indexes over the whole resource set, once per model version - not once per row
-const everything = computed(() => {
-  void version.value
-  return contextObject.value ? allObjects(contextObject.value) : []
-})
-
-/** The row under the pointer, for its bracket */
-const hovered = shallowRef<any>(null)
-
-provide(CWM_EDITING, {
-  change(write: () => void) {
-    const t0 = performance.now()
-    write()
-    const t1 = performance.now()
-    props.context.markDirty?.()
-    props.context.triggerUpdate?.()
-    reportTiming('Änderung', t0, t1)
-  },
-  select: (o: any) => select(o),
-  selected,
-  hovered,
+// One way to change the model, the indexes once per version, validation (PH-4)
+const { everything, modelClasses, ruleSource } = provideCwmEditing(props.context, {
+  contextObject,
   setContext: (o: any) => setContext(o),
-  validate: (o: any) => { void validate(o) },
-  issuesFor: (o: any) => {
-    const raw = toRaw(o)
-    return revalidated.get(raw) ?? issuesByObject.value.get(raw) ?? []
-  },
-  deleteObject,
+  select: (o: any) => select(o),
   openFieldRules,
-  iconFor: (o: any) => treeComposables?.getObjectIconInfo?.(toRaw(o)) ?? null,
-  objects: everything,
-  dataTypes: computed(() => dataTypes(everything.value)),
-  classifiers: computed(() => classifiers(everything.value)),
-  descriptionClass: computed(() => everything.value.find(isDescription)?.eClass?.() ?? null),
-  references: computed(() => {
-    void version.value
-    return contextObject.value ? buildReferenceIndex(contextObject.value) : new Map()
-  }),
-  grants: computed(() => buildGrantIndex(everything.value)),
-  referenceCandidates: (target: any) => (contextObject.value ? referenceCandidates(contextObject.value, target) : [])
+  describe: () => `${rows.value.length} Zeilen`
 })
 
-const hierarchy = computed(() => (contextObject.value ? [...contextPath(contextObject.value), contextObject.value] : []))
-const up = computed(() => contextUp(contextObject.value))
-const back = computed(() => (contextObject.value ? siblingOf(contextObject.value, -1) : null))
-const forward = computed(() => (contextObject.value ? siblingOf(contextObject.value, 1) : null))
-const canSetContext = computed(() => !!selected.value && selected.value !== contextObject.value)
-
-function label(o: any): string {
-  return isResource(o) ? `Datei ${displayName(o)}: alle Wurzelelemente` : `${className(o)} ${displayName(o)}`
-}
 
 function setContext(o: any): void {
   if (!o) return
+  // A fixed root stays the context
+  if (props.root && toRaw(o) !== toRaw(props.root)) return
   contextObject.value = toRaw(o)
   collapsed.clear()
   opened.clear()
@@ -445,11 +347,15 @@ function setContext(o: any): void {
   appliedDefaults = new WeakMap()
 }
 
+// A fixed root is the context from the start
+watch(() => props.root, r => { if (r) setContext(r) }, { immediate: true })
+
 /** A selection made inside this view: keep the view where it is, only bring the row into sight */
 let selectingFromView = false
 
 function select(o: any): void {
   if (!o) return
+  if (props.rowFilter && props.elsewhere && !rowObjectFor(toRaw(o)) && props.elsewhere(toRaw(o))) return
   selectingFromView = true
   props.context.selectObject?.(toRaw(o))
 }
@@ -551,7 +457,7 @@ watch(selected, async (o) => {
   if (!o) return
   // Flow breadcrumb: most recent last, no duplicates
   visited.value = [...visited.value.filter(v => v !== o), o].slice(-FLOW_LENGTH)
-  if (!contextObject.value || (o !== contextObject.value && !isInside(o, contextObject.value))) {
+  if (!props.root && (!contextObject.value || (o !== contextObject.value && !isInside(o, contextObject.value)))) {
     // A root object shows with its siblings: the file is the context
     setContext(contextUp(o) ?? o)
   }
@@ -574,7 +480,7 @@ watch(selected, async (o) => {
  * a column or attribute shown inside its table's or class's row is scrolled
  * to and flashed. Picked inside the view, the row only comes into sight.
  */
-function jumpTo(o: any, gently: boolean): void {
+function jumpTo(o: any, gently: boolean, attempt = 0): void {
   const target = selectedRowObject.value
   const row = target ? shownRows.value.find(r => r.object === target) : null
   if (!row) {
@@ -584,7 +490,17 @@ function jumpTo(o: any, gently: boolean): void {
   const rowId = `cwm.Editor.ContextView.ObjectRow@${row.slug}`
   // By its key: objects of the same class and name share the test id (e.g. one "library" per model)
   const rowEl = rootEl.value?.querySelector<HTMLElement>(`[data-row-key="${row.key}"]`)
-  if (!rowEl) return
+  if (!rowEl) {
+    /*
+     * The first scroll went by estimated row heights; once the rows above
+     * were measured, the row lay outside the drawn ones again. Scroll anew
+     * and look again - a few times at most.
+     */
+    if (attempt >= 8) return
+    ensureRendered(o)
+    void nextTick(() => requestAnimationFrame(() => jumpTo(o, gently, attempt + 1)))
+    return
+  }
   // A column or attribute inside the row's table
   const name = slug(String(attr(o, 'name') ?? ''))
   const inner = target !== o && parentOf(o) === target
@@ -601,8 +517,47 @@ function jumpTo(o: any, gently: boolean): void {
     inner.classList.add('cwm-flash')
   } else {
     rowEl.scrollIntoView({ block: 'start' })
+    settleJump(o, row.key)
   }
 }
+
+/** The jump being settled - a newer jump, another selection or the user's hand ends it */
+let settleTimer = 0
+let stopSettle: () => void = () => {}
+
+/**
+ * Rows drawn around the target are measured right after the jump; taller
+ * than estimated, they push the target down again, and a far jump may land
+ * among rows that are not the target's. For a short while after a jump the
+ * target is checked every few frames and brought back to the top - until
+ * the user wheels, types or points into the view.
+ */
+function settleJump(o: any, key: string): void {
+  stopSettle()
+  const root = rootEl.value
+  if (!root) return
+  const until = performance.now() + 1400
+  const stop = () => {
+    window.clearInterval(settleTimer)
+    for (const ev of USER_EVENTS) root.removeEventListener(ev, stop)
+    stopSettle = () => {}
+  }
+  stopSettle = stop
+  for (const ev of USER_EVENTS) root.addEventListener(ev, stop, { passive: true })
+  settleTimer = window.setInterval(() => {
+    const current = selected.value
+    if (performance.now() > until || (current && current !== o)) { stop(); return }
+    const el = root.querySelector<HTMLElement>(`[data-row-key="${key}"]`)
+    const headerBottom = root.querySelector('.header')?.getBoundingClientRect().bottom ?? root.getBoundingClientRect().top
+    if (!el) ensureRendered(o)
+    else if (Math.abs(el.getBoundingClientRect().top - headerBottom) > 4) el.scrollIntoView({ block: 'start' })
+  }, 60)
+}
+
+/** What the user does to move the view on their own */
+const USER_EVENTS = ['wheel', 'keydown', 'pointerdown', 'touchstart'] as const
+
+onBeforeUnmount(() => stopSettle())
 
 /** For the tab: make an object the context and start at the top */
 function showAsContext(o: any): void {
@@ -624,36 +579,16 @@ defineExpose({
 
 <template>
   <div ref="rootEl" class="cwm-context-view" data-testid="cwm.Editor.ContextView" @scroll.passive="onScroll">
-    <div class="header" data-testid="cwm.Editor.ContextView.Header">
-      <nav class="crumbs" data-testid="cwm.Editor.ContextView.Header.HierarchyBreadcrumb" data-wire-kind="NAV">
-        <template v-for="(o, i) in hierarchy" :key="i">
-          <span v-if="i > 0" class="sep">›</span>
-          <a class="crumb" :class="{ current: o === contextObject }" :title="label(o)" @click="setContext(o)">{{ displayName(o) }}</a>
-        </template>
-      </nav>
-      <nav class="crumbs flow" data-testid="cwm.Editor.ContextView.Header.FlowBreadcrumb" data-wire-kind="NAV">
-        <span class="muted">zuletzt:</span>
-        <template v-for="(o, i) in visited" :key="i">
-          <span v-if="i > 0" class="sep">›</span>
-          <a class="crumb" :class="{ current: o === selected }" :title="label(o)" @click="select(o)">{{ displayName(o) }}</a>
-        </template>
-      </nav>
-      <div class="jumps" data-testid="cwm.Editor.ContextView.Header.Jumps" data-wire-kind="CONTROL">
-        <button type="button" :disabled="!up" :title="up ? label(up) : ''" @click="setContext(up)">▲ oben</button>
-        <button type="button" :disabled="!back" :title="back ? label(back) : ''" @click="setContext(back)">◀ zurück</button>
-        <button type="button" :disabled="!forward" :title="forward ? label(forward) : ''" @click="setContext(forward)">▶ vor</button>
-      </div>
-      <button
-        type="button"
-        class="set-context"
-        data-testid="cwm.Editor.ContextView.Header.SetContext"
-        data-wire-kind="CONTROL"
-        :disabled="!canSetContext"
-        @click="setContext(selected)"
-      >Als Kontextobjekt setzen</button>
-      <!-- Switches the tab adds, such as the glossary -->
+    <ContextHeader
+      :context-object="contextObject"
+      :selected="selected"
+      :visited="visited"
+      test-id="cwm.Editor.ContextView.Header"
+      @set-context="setContext"
+      @select="select"
+    >
       <slot name="tools" />
-    </div>
+    </ContextHeader>
 
     <FieldRulesHost ref="fieldRulesHost" :classes="() => modelClasses" />
 
@@ -717,72 +652,6 @@ defineExpose({
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-}
-
-.header {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 1rem;
-  padding: 0.5rem 0.75rem;
-  background: var(--surface-ground);
-  border-bottom: 1px solid var(--surface-border);
-  font-size: 0.8rem;
-}
-
-.crumbs {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.3rem;
-  min-width: 0;
-}
-
-.crumbs.flow {
-  flex: 1 1 auto;
-}
-
-.crumb {
-  cursor: pointer;
-  color: var(--primary-color);
-}
-
-.crumb:hover {
-  text-decoration: underline;
-}
-
-.crumb.current {
-  color: var(--text-color);
-  font-weight: 600;
-}
-
-.sep,
-.muted {
-  color: var(--text-color-secondary);
-}
-
-.jumps {
-  display: flex;
-  gap: 0.25rem;
-}
-
-.header button {
-  font: inherit;
-  font-size: 0.75rem;
-  padding: 0.15rem 0.5rem;
-  border: 1px solid var(--surface-border);
-  border-radius: 3px;
-  background: transparent;
-  color: var(--text-color);
-  cursor: pointer;
-}
-
-.header button:disabled {
-  opacity: 0.45;
-  cursor: default;
 }
 
 .rows {

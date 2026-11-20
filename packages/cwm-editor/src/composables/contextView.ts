@@ -170,6 +170,26 @@ export function contextRows(context: any): ContextRow[] {
   return rows
 }
 
+/**
+ * Only the rows whose object passes `keep`, as a tree of their own: a row's
+ * ancestors are the kept rows above it, its depth their number. A view of
+ * one aspect (all responsible parties of a file) uses it on the rows of the
+ * whole file.
+ */
+export function filterRows(rows: ContextRow[], keep: (o: any) => boolean): ContextRow[] {
+  const out: ContextRow[] = []
+  for (const r of rows) {
+    if (!keep(r.object)) continue
+    const ancestors = r.ancestors.filter(keep)
+    out.push({ ...r, ancestors, depth: ancestors.length, hasChildren: false })
+  }
+  // A kept row has children when the next kept row lies below it
+  for (let i = 0; i < out.length - 1; i++) {
+    if (out[i + 1]!.ancestors.includes(out[i]!.object)) out[i]!.hasChildren = true
+  }
+  return out
+}
+
 export type RowMode = 'full' | 'head' | 'hidden'
 
 /**

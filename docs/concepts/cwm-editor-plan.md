@@ -311,6 +311,33 @@ Grundlage: daanse `resource.relational.privilege/model/privilege.ecore` (im Work
 - Alle auf einmal: an der ersten Kind-Zeile auf der Linie des Elternelements „−“ (alle zu Köpfen) bzw. „+“ (alle aufklappen).
 - `gene.children = collapsed` startet entsprechend mit Köpfen.
 
+## Modellierungsmodus (2026-11-03)
+
+Plan: `cwm-modellierung-plan.md`. Der CWM-Tab hat zwei Modi auf demselben
+Dokument, umschaltbar im Kopf („Dokumentation | Modellierung“,
+`cwm.Editor.Mode`) und im Menü „cwm-editor“; der Modus bleibt im Browser.
+
+- **Modellierung** (`ModelingView.vue`): links das Diagramm des
+  Kontextobjekts (`CwmDiagram`, gewähltes Element als Hauptobjekt; Klick
+  wählt, Doppelklick auf einen Knoten mit Kindern macht ihn zum Kontext),
+  rechts die Struktur des gewählten Elements (`ModelingStructure.vue`): Kopf
+  mit Icon, Name (Stift oder Doppelklick), Klasse, OCL-Punkt und Auge für
+  ausgeblendete Felder; dann Felder, Mapping-Tafel, Spalten, Attribute/Enden,
+  Kinder (`ChildrenTable.vue`: je Containment-Feature ein Block mit „+“,
+  Doppelklick setzt den Kontext) und Referenzen. Teilung neben-/untereinander
+  mit Trenner, im Browser gemerkt. Ist die Datei der Kontext, bietet die
+  Diagrammfläche die Wurzelelemente zur Wahl an.
+- **Gemeinsam** (`tabState.ts`): Kontextobjekt und Ablauf-Breadcrumb gehören
+  dem Tab; ein Wechsel behält die Stelle im Modell. Das Glossar steht in
+  beiden Modi zur Verfügung.
+- **Herausgelöst:** `editingProvider.ts` stellt das `CWM_EDITING` beider
+  Ansichten (Ändern, Indizes je Version, Validierung, Anlege-Hook, Löschen);
+  `ContextHeader.vue` ist die Kopfzeile beider Ansichten; `splitPane.ts` die
+  Teilung (auch die des Glossars). `DiagramRenderer` meldet `open` bei
+  Doppelklick; `CwmDiagram` nimmt `highlight` und reicht `open` weiter.
+- Menü: „Alle minimieren/maximieren“, „Nur Köpfe“ und „Nummerierung“ sind im
+  Modellierungsmodus ausgegraut.
+
 ## Offen / nächste Etappen
 
 - **Relational:** Katalog → Schema → Tabelle → Spalte als Domänenbaum und

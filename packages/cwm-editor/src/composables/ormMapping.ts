@@ -18,7 +18,8 @@ import { createIn, setByName } from './creation'
 import { inherits, isAssociationEnd, rangeBounds } from './attributes'
 import { setPrimaryKey } from './columnsEdit'
 
-const ORM = 'daanse.orm'
+/** The relational mapping package: …daanse.mapping.relational, formerly …daanse.orm */
+const ORM = /daanse\.(mapping\.relational|orm)$/
 
 function nsUri(o: any): string {
   return toRaw(o)?.eClass?.()?.getEPackage?.()?.getNsURI?.() ?? ''
@@ -756,7 +757,7 @@ export function autoMatches(model: MappingModel): { member: ClassMember; column:
 
 /** An EntityMappings of the orm model - the mapping set ("library") the board belongs to */
 export function isOrmEntityMappings(o: any): boolean {
-  return nsUri(o).includes(ORM) && className(o) === 'EntityMappings'
+  return ORM.test(nsUri(o)) && className(o) === 'EntityMappings'
 }
 
 /** The managed types the board shows itself, so they get no row of their own */

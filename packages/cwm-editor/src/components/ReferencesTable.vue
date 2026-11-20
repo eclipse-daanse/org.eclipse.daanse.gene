@@ -16,6 +16,7 @@ import { addReferences, referenceRows } from '../composables/references'
 import { className, slug } from '../composables/documentation'
 import { displayName, pathTo } from '../composables/contextView'
 import { CWM_EDITING } from '../composables/editing'
+import { CWM_JUMPS } from '../composables/jumps'
 
 const props = defineProps<{
   object: any
@@ -26,6 +27,8 @@ const props = defineProps<{
 }>()
 
 const editing = inject(CWM_EDITING)!
+/* Jumps to the other views of the file - only where the view offers them */
+const jumps = inject(CWM_JUMPS, null)
 
 const rows = computed(() => {
   void props.version
@@ -101,6 +104,7 @@ defineExpose({ openPicker })
           <th>Pfad</th>
           <th>Description</th>
           <th>Typ</th>
+          <th v-if="jumps" class="jump-head">Ansicht</th>
         </tr>
       </thead>
       <tbody>
@@ -120,6 +124,17 @@ defineExpose({ openPicker })
           <td class="path"><template v-for="(c, ci) in r.crumbs" :key="ci"><span v-if="ci > 0" class="sep"> › </span><a class="crumb" :title="`${c.name} wählen`" @click.stop="editing.select(c.object)">{{ c.name }}</a></template></td>
           <td class="desc">{{ r.description }}</td>
           <td class="type">{{ r.type }}</td>
+          <td v-if="jumps" class="jump-cell">
+            <button
+              v-for="a in jumps.targetsFor(r.object)"
+              :key="a.id"
+              type="button"
+              class="jump"
+              :title="`${r.name} in ${a.title} öffnen`"
+              :data-testid="`${testId}.Row@${slug(r.name)}.Jump@${a.id}`"
+              @click.stop="jumps.open(a.id, r.object)"
+            ><i :class="a.icon"></i> {{ a.title }}</button>
+          </td>
         </tr>
       </tbody>
     </table>
@@ -167,6 +182,34 @@ defineExpose({ openPicker })
 </template>
 
 <style scoped>
+.jump-cell {
+  white-space: nowrap;
+}
+
+.jump {
+  font: inherit;
+  font-size: 0.72rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-right: 0.25rem;
+  padding: 0.05rem 0.45rem;
+  border: 1px solid var(--surface-border);
+  border-radius: 999px;
+  background: none;
+  color: var(--text-color-secondary);
+  cursor: pointer;
+}
+
+.jump:hover {
+  color: var(--primary-color);
+  border-color: var(--primary-color);
+}
+
+.jump i {
+  font-size: 0.7rem;
+}
+
 /* Category heading of the row body (Attribute, Referenzen, Siehe auch …) - left, between two lines */
 .section-title {
   margin: 1rem 0 0.5rem;

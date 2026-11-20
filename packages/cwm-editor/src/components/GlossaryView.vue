@@ -19,10 +19,13 @@
  * A click on a column head opens its filter, as in a spreadsheet: sorting,
  * the values of the column to tick off, and a free text the cells must contain.
  */
-import { computed, nextTick, onBeforeUnmount, ref, shallowRef, toRaw } from 'tsm:vue'
-import { compareCells, glossaryObjects, glossaryTable, type GlossaryRow } from '../composables/glossary'
+import { computed, nextTick, onBeforeUnmount, ref, shallowRef, toRaw, watch } from 'tsm:vue'
+import { endDrag as endObjectDrag, startDrag as startObjectDrag } from '../composables/dragDrop'
+import { compareCells, glossaryObjects, glossaryTable, glossaryTree, type GlossaryRow } from '../composables/glossary'
 import { classKey } from '../composables/references'
 import { displayName } from '../composables/contextView'
+import { hasDiagram } from '../composables/diagrams'
+import CwmDiagram from './CwmDiagram.vue'
 import { checkAttributeText, fieldFor, setAttributeFromText, setField, type RowField } from '../composables/rowContent'
 
 const props = defineProps<{
@@ -33,6 +36,18 @@ const props = defineProps<{
   selected: any
   version?: number
   orientation: 'row' | 'column'
+  /** Classes chosen at first, by name, while none is chosen (e.g. Contact beside the responsible parties) */
+  preset?: (string | { name: string; ns: string })[]
+  /** Rows can be dragged by their handle - onto a field of a row in the view above */
+  draggableRows?: boolean
+  /** Part of another view: no class picker, no close or orientation buttons - the preset classes stay */
+  embedded?: boolean
+  /** Rows offer a filter button: the view narrows other tables to what lies in or around the row's object */
+  scopeable?: boolean
+  /** The objects such filters are set on, to mark their buttons */
+  scopes?: any[]
+  /** Label of a button that adds an object of the table's class ("Table hinzufügen") */
+  addLabel?: string
 }>()
 
 const emit = defineEmits<{
@@ -41,6 +56,12 @@ const emit = defineEmits<{
   orientation: [value: 'row' | 'column']
   /** A model change: the tab writes it and marks the document dirty */
   edit: [write: () => void]
+  /** The object of the cell picked last */
+  pick: [object: any]
+  /** The filter button of a row: set or lift the filter on its object */
+  scope: [object: any]
+  /** The add button */
+  add: []
 }>()
 
 /* ── classifier filter ───────────────────────────────────────────── */
@@ -64,6 +85,15 @@ const classChoices = computed(() => {
 })
 
 const chosenKeys = computed(() => new Set(chosen.value.map(classKey)))
+
+// The preset classes, once the classes are known
+watch(classChoices, list => {
+  if (chosen.value.length || !props.preset?.length) return
+  const picked = props.preset.map(p => list.find(c => typeof p === 'string'
+    ? String(c.getName()) === p
+    : String(c.getName()) === p.name && String(c.getEPackage?.()?.getNsURI?.() ?? '').toLowerCase().includes(p.ns.toLowerCase()))).filter(Boolean)
+  if (picked.length) chosen.value = picked
+}, { immediate: true })
 
 const matches = computed(() => {
   const q = query.value.trim().toLowerCase()
@@ -94,10 +124,54 @@ function onBlur(): void {
 
 /* ── table ───────────────────────────────────────────────────────── */
 
+/* ── owned elements as a tree ─────────────────────────────────── */
+
+/** Each object with what it owns below it, foldable per row */
+const ownedTree = ref(false)
+/** Rows of the tree folded by hand */
+const folded = shallowRef(new Set<any>())
+
+function toggleFold(object: any): void {
+  const next = new Set(folded.value)
+  if (next.has(object)) next.delete(object)
+  else next.add(object)
+  folded.value = next
+}
+
 const table = computed(() => {
   void props.version
-  return glossaryTable(glossaryObjects(props.objects, chosen.value, withSubclasses.value))
+  const objects = glossaryObjects(props.objects, chosen.value, withSubclasses.value)
+  if (!ownedTree.value) return glossaryTable(objects)
+  // An object of the chosen classes inside another one shows in that one's tree, not twice
+  const own = new Set(objects.map(o => toRaw(o)))
+  const tops = objects.filter(o => {
+    for (let p = toRaw(o)?.eContainer?.(); p; p = p.eContainer?.()) if (own.has(p)) return false
+    return true
+  })
+  const entries = glossaryTree(tops)
+  const result = glossaryTable(entries.map(e => e.object))
+  result.rows.forEach((r, i) => {
+    r.depth = entries[i]!.depth
+    r.parent = entries[i]!.parent
+    r.hasChildren = entries[i + 1]?.parent === entries[i]!.object
+  })
+  return result
 })
+
+/** The rows below each row of the tree, in model order */
+const childRows = computed(() => {
+  const map = new Map<any, GlossaryRow[]>()
+  for (const r of table.value.rows) {
+    if (!r.parent) continue
+    const list = map.get(r.parent) ?? []
+    list.push(r)
+    map.set(r.parent, list)
+  }
+  return map
+})
+
+/** The rows filters and sorting work on: in the tree only the objects of the chosen classes */
+const topRows = computed(() => (ownedTree.value ? table.value.rows.filter(r => !r.depth) : table.value.rows))
 
 /** Column key, "class" for the class column; null = model order */
 const sortKey = ref<string | null>(null)
@@ -135,8 +209,8 @@ const shownKeys = computed(() => new Set(['class', ...(showPath.value ? ['path']
 /** Rows passing every filter - except the one of `skip`, for its list of values */
 function filteredRows(skip?: string): GlossaryRow[] {
   const active = [...filters.value.entries()].filter(([k]) => k !== skip && shownKeys.value.has(k))
-  if (!active.length) return table.value.rows
-  return table.value.rows.filter(r => active.every(([k, f]) => passes(r, k, f)))
+  if (!active.length) return topRows.value
+  return topRows.value.filter(r => active.every(([k, f]) => passes(r, k, f)))
 }
 
 function isFiltered(key: string): boolean {
@@ -216,7 +290,7 @@ function sortOpen(asc: boolean): void {
   ascending.value = asc
 }
 
-const rows = computed(() => {
+const sortedRows = computed(() => {
   const base = filteredRows()
   const key = sortKey.value
   if (!key) return base
@@ -231,6 +305,23 @@ const rows = computed(() => {
     return sign * compareCells(x, y)
   })
 })
+
+/** The rows on screen: sorted and filtered, in the tree each followed by its unfolded owned elements */
+const rows = computed(() => {
+  const base = sortedRows.value
+  if (!ownedTree.value) return base
+  const out: GlossaryRow[] = []
+  const add = (r: GlossaryRow) => {
+    out.push(r)
+    if (folded.value.has(r.object)) return
+    for (const c of childRows.value.get(r.object) ?? []) add(c)
+  }
+  base.forEach(add)
+  return out
+})
+
+/** The number of objects of the chosen classes, shown and in all */
+const shownCount = computed(() => sortedRows.value.length)
 
 /* ── columns shown ───────────────────────────────────────────────── */
 
@@ -262,6 +353,9 @@ const anchor = shallowRef<Cell | null>(null)
 const selection = shallowRef<Cell[]>([])
 /** The cell being edited */
 const editing = shallowRef<Cell | null>(null)
+
+// The object of the picked cell is the one the view shows
+watch(() => active.value?.object, o => { if (o) emit('pick', o) })
 const scrollEl = ref<HTMLElement | null>(null)
 
 /** Column keys in screen order */
@@ -630,13 +724,50 @@ function arrow(key: string): string {
 }
 
 const selectedRaw = computed(() => toRaw(props.selected))
+
+const scopeSet = computed(() => new Set((props.scopes ?? []).map(o => toRaw(o))))
+
+/* ── diagrams ────────────────────────────────────────────────────── */
+
+/** A column with a pictogram where an object has a diagram - only when one has */
+const diagramColumn = computed(() => table.value.rows.some(r => hasDiagram(r.object)))
+
+const PREVIEW_WIDTH = 560
+const PREVIEW_HEIGHT = 380
+
+/** The diagram shown while the pointer rests on a pictogram, fixed to the screen beside it */
+const preview = shallowRef<{ object: any; title: string; top: number; left: number } | null>(null)
+let previewTimer = 0
+
+function showPreview(row: GlossaryRow, event: MouseEvent): void {
+  const rect = (event.currentTarget as HTMLElement).getBoundingClientRect()
+  clearTimeout(previewTimer)
+  previewTimer = window.setTimeout(() => {
+    const right = rect.right + 8
+    const left = right + PREVIEW_WIDTH < window.innerWidth - 8 ? right : Math.max(8, rect.left - PREVIEW_WIDTH - 8)
+    const top = Math.min(Math.max(8, rect.top - 40), window.innerHeight - PREVIEW_HEIGHT - 8)
+    preview.value = { object: row.object, title: `${row.className} ${displayName(row.object)}`, top, left }
+  }, 250)
+}
+
+/** A moment's grace, so the pointer can move onto the diagram */
+function hidePreview(): void {
+  clearTimeout(previewTimer)
+  previewTimer = window.setTimeout(() => { preview.value = null }, 200)
+}
+
+function keepPreview(): void {
+  clearTimeout(previewTimer)
+}
+
+onBeforeUnmount(() => clearTimeout(previewTimer))
 </script>
 
 <template>
   <section class="glossary" data-testid="cwm.Editor.Glossary" data-wire-kind="REGION">
     <header>
-      <strong>Overview</strong>
-      <div class="classes" data-testid="cwm.Editor.Glossary.Classes">
+      <strong v-if="!embedded">Overview</strong>
+      <div v-if="!embedded" class="classes" data-testid="cwm.Editor.Glossary.Classes">
         <span v-for="c in chosen" :key="classKey(c)" class="chip" :title="c.getEPackage?.()?.getName?.()">
           {{ c.getName() }}
           <button type="button" title="Entfernen" @click="unchoose(c)">×</button>
@@ -662,7 +793,17 @@ const selectedRaw = computed(() => toRaw(props.selected))
       <label class="subclasses" data-testid="cwm.Editor.Glossary.Subclasses">
         <input v-model="withSubclasses" type="checkbox" /> mit erbenden Klassen
       </label>
+      <label class="subclasses" data-testid="cwm.Editor.Glossary.OwnedTree" title="Die enthaltenen Elemente jeder Zeile als Baum darunter">
+        <input v-model="ownedTree" type="checkbox" /> Owned Elements
+      </label>
       <span class="tools">
+        <button
+          v-if="addLabel"
+          type="button"
+          class="add"
+          data-testid="cwm.Editor.Glossary.Add"
+          @click="emit('add')"
+        ><i class="pi pi-plus"></i> {{ addLabel }}</button>
         <span v-if="chosen.length" class="column-menu">
           <button
             type="button"
@@ -705,12 +846,14 @@ const selectedRaw = computed(() => toRaw(props.selected))
           :disabled="!rows.length"
           @click="exportCsv"
         ><i class="pi pi-download"></i> CSV</button>
-        <button
-          type="button"
-          :title="orientation === 'row' ? 'Untereinander anordnen' : 'Nebeneinander anordnen'"
-          @click="emit('orientation', orientation === 'row' ? 'column' : 'row')"
-        ><i :class="orientation === 'row' ? 'pi pi-arrows-v' : 'pi pi-arrows-h'"></i></button>
-        <button type="button" title="Overview ausblenden" @click="emit('close')"><i class="pi pi-times"></i></button>
+        <template v-if="!embedded">
+          <button
+            type="button"
+            :title="orientation === 'row' ? 'Untereinander anordnen' : 'Nebeneinander anordnen'"
+            @click="emit('orientation', orientation === 'row' ? 'column' : 'row')"
+          ><i :class="orientation === 'row' ? 'pi pi-arrows-v' : 'pi pi-arrows-h'"></i></button>
+          <button type="button" title="Overview ausblenden" @click="emit('close')"><i class="pi pi-times"></i></button>
+        </template>
       </span>
     </header>
 
@@ -729,10 +872,12 @@ const selectedRaw = computed(() => toRaw(props.selected))
       <table :class="{ multi: selection.length > 1 }" data-testid="cwm.Editor.Glossary.Table">
         <thead>
           <tr>
-            <th class="jump-col"></th>
+            <th v-if="!embedded" class="jump-col"></th>
             <th :class="{ filtered: isFiltered('class') }" @click="openFilterFor('class', 'Klasse', $event)">
               Klasse{{ arrow('class') }}<i class="pi pi-filter head-filter"></i>
             </th>
+            <th v-if="scopeable" class="scope-col" title="Filter für die anderen Tabs"></th>
+            <th v-if="diagramColumn" class="diagram-col" title="Diagramm"><i class="pi pi-sitemap"></i></th>
             <th v-if="showPath" :class="{ filtered: isFiltered('path') }" @click="openFilterFor('path', 'Pfad', $event)">
               Pfad{{ arrow('path') }}<i class="pi pi-filter head-filter"></i>
             </th>
@@ -750,15 +895,24 @@ const selectedRaw = computed(() => toRaw(props.selected))
         <tbody>
           <!-- Filtered to nothing: the heads stay, so the filters can be changed -->
           <tr v-if="!rows.length" class="no-rows">
-            <td :colspan="shownColumns.length + (showPath ? 3 : 2)">Kein Eintrag passt zu den Filtern.</td>
+            <td :colspan="shownColumns.length + (showPath ? 2 : 1) + (embedded ? 0 : 1) + (diagramColumn ? 1 : 0) + (scopeable ? 1 : 0)">Kein Eintrag passt zu den Filtern.</td>
           </tr>
           <tr
             v-for="(row, i) in rows"
             :key="i"
-            :class="{ current: row.object === selectedRaw }"
+            :class="{ current: row.object === selectedRaw, owned: !!row.depth }"
             :data-testid="`cwm.Editor.Glossary.Row@${i}`"
           >
-            <td class="jump-col">
+            <td
+              v-if="!embedded"
+              class="jump-col"
+              :draggable="draggableRows ? 'true' : undefined"
+              :title="draggableRows ? 'Ziehen: auf ein Feld oben ablegen' : undefined"
+              :data-testid="`cwm.Editor.Glossary.Row@${i}.Drag`"
+              @dragstart="draggableRows && startObjectDrag(row.object, $event)"
+              @dragend="endObjectDrag()"
+            >
+              <i v-if="draggableRows" class="pi pi-bars grip"></i>
               <button
                 type="button"
                 class="jump"
@@ -773,7 +927,35 @@ const selectedRaw = computed(() => toRaw(props.selected))
               @mousedown="startPick(row, 'class', $event)"
                 @mouseenter="dragTo(row, 'class')"
               @dblclick="startEdit(row, 'class')"
-            >{{ row.className }}</td>
+            ><span v-if="ownedTree" class="tree-cell" :style="{ paddingLeft: `${(row.depth ?? 0) * 0.9}rem` }"><button
+                v-if="row.hasChildren"
+                type="button"
+                class="fold"
+                :title="folded.has(row.object) ? 'Enthaltene Elemente zeigen' : 'Enthaltene Elemente verbergen'"
+                :data-testid="`cwm.Editor.Glossary.Row@${i}.Fold`"
+                @mousedown.stop
+                @click.stop="toggleFold(row.object)"
+              ><i :class="folded.has(row.object) ? 'pi pi-chevron-right' : 'pi pi-chevron-down'"></i></button><span v-else class="fold-space"></span>{{ row.className }}</span><template v-else>{{ row.className }}</template></td>
+            <td v-if="scopeable" class="scope-col">
+              <button
+                type="button"
+                class="scope"
+                :class="{ on: scopeSet.has(row.object) }"
+                :title="scopeSet.has(row.object) ? 'Filter aufheben' : `Auf ${displayName(row.object)} filtern - die anderen Tabs zeigen nur, was darin oder darüber liegt`"
+                :data-testid="`cwm.Editor.Glossary.Row@${i}.Scope`"
+                @mousedown.stop
+                @click.stop="emit('scope', row.object)"
+              ><i :class="scopeSet.has(row.object) ? 'pi pi-filter-fill' : 'pi pi-filter'"></i></button>
+            </td>
+            <td v-if="diagramColumn" class="diagram-col" @click="emit('pick', row.object)">
+              <i
+                v-if="hasDiagram(row.object)"
+                class="pi pi-sitemap diagram-icon"
+                :data-testid="`cwm.Editor.Glossary.Row@${i}.Diagram`"
+                @mouseenter="showPreview(row, $event)"
+                @mouseleave="hidePreview"
+              ></i>
+            </td>
             <td
               v-if="showPath"
               class="path"
@@ -854,9 +1036,23 @@ const selectedRaw = computed(() => toRaw(props.selected))
       <button type="button" title="Schließen" @click="warning = null">×</button>
     </div>
     <footer v-if="chosen.length">
-      {{ rows.length === table.rows.length ? `${rows.length} Einträge` : `${rows.length} von ${table.rows.length} Einträgen` }}
+      {{ shownCount === topRows.length ? `${shownCount} Einträge` : `${shownCount} von ${topRows.length} Einträgen` }}
       <button v-if="filters.size" type="button" class="clear-all" @click="filters = new Map()">Filter aufheben</button>
     </footer>
+
+    <Teleport to="body">
+      <div
+        v-if="preview"
+        class="diagram-preview"
+        :style="{ top: `${preview.top}px`, left: `${preview.left}px`, width: `${PREVIEW_WIDTH}px`, height: `${PREVIEW_HEIGHT}px` }"
+        data-testid="cwm.Editor.Glossary.DiagramPreview"
+        @mouseenter="keepPreview"
+        @mouseleave="hidePreview"
+      >
+        <div class="preview-title"><i class="pi pi-sitemap"></i> Diagramm: {{ preview.title }}</div>
+        <CwmDiagram :object="preview.object" fill />
+      </div>
+    </Teleport>
 
     <template v-if="openFilter">
       <div class="menu-backdrop" @click="openFilter = null"></div>
@@ -1291,11 +1487,110 @@ td {
 
 .jump-col {
   width: 1.5rem;
+  white-space: nowrap;
   padding: 0 0.1rem 0 0.4rem;
   cursor: default;
 }
 
 .class {
+  color: var(--text-color-secondary);
+}
+
+.scope-col {
+  width: 1.4rem;
+  text-align: center;
+  padding-left: 0.1rem;
+  padding-right: 0.1rem;
+}
+
+.scope {
+  font-size: 0.7rem;
+  border: none;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  color: var(--text-color-secondary);
+  opacity: 0;
+}
+
+/* Shown on the row under the pointer, always when set */
+tr:hover .scope,
+.scope:focus-visible,
+.scope.on {
+  opacity: 1;
+}
+
+.scope.on {
+  color: var(--primary-color);
+}
+
+.diagram-col {
+  width: 1.6rem;
+  text-align: center;
+  padding-left: 0.2rem;
+  padding-right: 0.2rem;
+}
+
+.diagram-icon {
+  font-size: 0.75rem;
+  color: var(--text-color-secondary);
+  cursor: zoom-in;
+}
+
+.diagram-icon:hover {
+  color: var(--primary-color);
+}
+
+.diagram-preview {
+  position: fixed;
+  z-index: 1100;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  padding: 0.4rem;
+  gap: 0.3rem;
+  background: var(--surface-overlay, var(--surface-card));
+  border: 1px solid var(--surface-border);
+  border-radius: 6px;
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.25);
+  font-size: 0.75rem;
+  color: var(--text-color);
+}
+
+.preview-title {
+  flex: none;
+  color: var(--text-color-secondary);
+}
+
+.diagram-preview > :last-child {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.tree-cell {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.fold,
+.fold-space {
+  flex: none;
+  width: 1rem;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text-color-secondary);
+  cursor: pointer;
+  font-size: 0.6rem;
+}
+
+.fold:hover {
+  color: var(--primary-color);
+}
+
+/* Owned elements in the tree: lighter than the objects of the chosen classes */
+tr.owned td {
   color: var(--text-color-secondary);
 }
 
@@ -1421,5 +1716,11 @@ footer {
   font-size: 0.7rem;
   color: var(--text-color-secondary);
   border-top: 1px solid var(--surface-border);
+}
+.grip {
+  font-size: 0.65rem;
+  color: var(--text-color-secondary);
+  cursor: grab;
+  margin-right: 0.2rem;
 }
 </style>

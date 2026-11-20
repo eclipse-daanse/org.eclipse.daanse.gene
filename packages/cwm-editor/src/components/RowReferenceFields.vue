@@ -21,6 +21,7 @@ import {
   removeFromReference,
   type ReferenceField
 } from '../composables/references'
+import { dragged, dropFields, endDrag } from '../composables/dragDrop'
 import { createIn } from '../composables/creation'
 import { className } from '../composables/documentation'
 import { displayName, pathTo } from '../composables/contextView'
@@ -39,6 +40,21 @@ const props = defineProps<{
 }>()
 
 const editing = inject(CWM_EDITING)!
+
+/* ── dropping a dragged object on a field (from the overview) ─────── */
+
+/** While something is dragged: the fields of this row that would take it */
+const dropTargets = computed(() => (dragged.value ? dropFields(props.object, dragged.value) : []))
+const dropOver = ref<string | null>(null)
+
+function drop(feature: any): void {
+  const o = dragged.value
+  dropOver.value = null
+  endDrag()
+  if (!o) return
+  editing.change(() => addToReference(props.object, feature, o))
+  editing.validate(props.object)
+}
 
 /** Targets shown per field before "+n weitere" */
 const LIMIT = 8
@@ -165,6 +181,23 @@ function toggleHidden(field: { name: string; hidden: boolean }): void {
 </script>
 
 <template>
+  <!-- While an object is dragged: the fields that take it, as places to drop it -->
+  <div v-if="dropTargets.length" class="drop-zones" :data-testid="`${testId}.Drop`">
+    <div
+      v-for="f in dropTargets"
+      :key="f.getName()"
+      class="drop-zone"
+      :class="{ over: dropOver === f.getName() }"
+      :data-testid="`${testId}.Drop@${f.getName()}`"
+      @dragover.prevent="dropOver = f.getName()"
+      @dragenter.prevent="dropOver = f.getName()"
+      @dragleave="dropOver = null"
+      @drop.prevent="drop(f)"
+    >
+      <i class="pi pi-download"></i>
+      <span>Hier ablegen: <b>{{ f.getName() }}</b> ({{ f.getEType?.()?.getName?.() }}{{ f.isMany?.() ? ', mehrere' : '' }})</span>
+    </div>
+  </div>
   <!-- Reference blocks: a heading, the targets' table below it -->
   <div v-for="f in blocks" :key="f.name" class="ref-block" :data-testid="`${testId}.Block@${f.name}`">
     <div class="block-head">
@@ -709,5 +742,28 @@ tr.ref-field:hover .add,
   font-size: 0.72rem;
   color: var(--text-color-secondary);
   text-align: right;
+}
+.drop-zones {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0.3rem 0;
+}
+
+.drop-zone {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0.6rem;
+  border: 2px dashed color-mix(in srgb, var(--primary-color) 60%, transparent);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--primary-color) 6%, transparent);
+  color: var(--primary-color);
+  font-size: 0.78rem;
+}
+
+.drop-zone.over {
+  border-style: solid;
+  background: color-mix(in srgb, var(--primary-color) 18%, transparent);
 }
 </style>

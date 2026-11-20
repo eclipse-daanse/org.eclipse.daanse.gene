@@ -205,6 +205,18 @@ class TreeContentAdapter extends EContentAdapter {
 }
 
 /**
+ * Whether a document other than the one owning `owner` still shows a
+ * resource. The CWM views of one file share their model (see `tabDokumente`):
+ * one of them letting the resource go must not take it out of the
+ * ResourceSet while another still works on it.
+ */
+let resourceHeldElsewhere: (resource: any, owner: Ref<Resource[]>) => boolean = () => false
+
+export function setResourceHeldElsewhere(check: (resource: any, owner: Ref<Resource[]>) => boolean): void {
+  resourceHeldElsewhere = check
+}
+
+/**
  * Composable for managing instance tree state
  *
  * @param viewScope whose view filter applies to the tree - each editor has its own
@@ -798,6 +810,8 @@ export function useInstanceTree(
   }
 
   function rsRemove(rsResources: any, raw: any): void {
+    // Another view of the same file still works on it
+    if (resourceHeldElsewhere(raw, resources)) return
     const idx = rsIndexOf(rsResources, raw)
     try {
       if (idx >= 0 && typeof rsResources.removeAt === 'function') rsResources.removeAt(idx)

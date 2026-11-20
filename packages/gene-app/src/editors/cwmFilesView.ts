@@ -1,0 +1,24 @@
+/**
+ * The aspect "Files" of a CWM model as a view on an `.xmi` or `.xml`
+ * file: documents, XML schemas and record files with their definitions and fields as a tree table above, an overview of any classifiers
+ * below, linked by drag and drop (see cwm-editor `aspects/aspects.ts`).
+ *
+ * Its toolbar is the CWM editor's (menu "cwm-editor").
+ */
+import { component } from '@eclipse-daanse/tsm'
+import { EDITOR_ART, type EditorArt, type OpenableFile } from 'gene-contracts'
+import { getWorkspaceActions } from '../services/WorkspaceActionService'
+
+@component({ service: [EDITOR_ART] })
+export class CwmFilesView implements EditorArt {
+  readonly id = 'cwm-files'
+  readonly name = 'CWM-Files'
+  readonly icon = 'pi pi-folder'
+  readonly extensions = ['.xmi', '.xml']
+  readonly priority = -9
+  readonly replacesPerspective = 'cwm-editor'
+
+  open(file: OpenableFile, content: string): Promise<void> | void {
+    return getWorkspaceActions()?.openCwmAspectEditor?.('files', file, content)
+  }
+}

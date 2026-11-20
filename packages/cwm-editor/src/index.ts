@@ -21,6 +21,13 @@ import {
 } from './composables/fieldDefaults'
 import { setDocumentFileSystem } from './composables/documentFiles'
 import { cwmMenu, CWM_VIEW_SCOPE } from './composables/toolbar'
+import CwmModelingTab from './modeling/CwmModelingTab.vue'
+import { modelingMenu } from './modeling/modelingToolbar'
+import CwmModelTab from './model/CwmModelTab.vue'
+import { modelMenu } from './model/modelToolbar'
+import CwmMapTab from './map/CwmMapTab.vue'
+import CwmAspectTab from './aspects/CwmAspectTab.vue'
+import { mapMenu } from './map/mapToolbar'
 
 export { CwmEditorTab, CwmContextView, ContextObjectRow, ColumnsTable, ReferencesTable, DiagramArea, FieldRulesDialog } from './components'
 export { sectionFor, tableView, isDescription, isTable, slug, objectSlug, type DocSection as DocSectionModel, type TableView } from './composables/documentation'
@@ -34,7 +41,7 @@ const onWorkspaceLoaded = () => { void reloadWorkspaceFieldDefaults() }
 
 export async function activate(context: ModuleContext): Promise<void> {
   context.log.info('Activating CWM Editor plugin...')
-  context.services.register('ui.cwm-editor.components', { CwmEditorTab, CwmContextView })
+  context.services.register('ui.cwm-editor.components', { CwmEditorTab, CwmContextView, CwmModelingTab, CwmModelTab, CwmMapTab, CwmAspectTab })
   // Which EClasses get a diagram area (PH-10); plugins add or remove classes
   context.services.register('ui.cwm-editor.diagrams', diagramRegistry)
   // Actions menu per EClass (PH-4); plugins add their own
@@ -61,6 +68,21 @@ export async function activate(context: ModuleContext): Promise<void> {
       active: () => !!context.services.get<any>('ui.instance-tree.views')?.useSharedViews?.(CWM_VIEW_SCOPE)?.activeViewId?.value
     }
   ))
+  // The modeling editor's own toolbar (menu "cwm-modeling")
+  context.services.get<any>('gene.menu.registry')?.registerMenu('cwm-modeling', modelingMenu(
+    () => context.services.get<any>('gene.editor.front')?.frontTabId?.(),
+    (event, payload) => eventBus?.emit(event, payload)
+  ))
+  // The model editor's toolbar (menu "cwm-model")
+  context.services.get<any>('gene.menu.registry')?.registerMenu('cwm-model', modelMenu(
+    () => context.services.get<any>('gene.editor.front')?.frontTabId?.(),
+    (event, payload) => eventBus?.emit(event, payload)
+  ))
+  // The map's toolbar (menu "cwm-map")
+  context.services.get<any>('gene.menu.registry')?.registerMenu('cwm-map', mapMenu(
+    () => context.services.get<any>('gene.editor.front')?.frontTabId?.(),
+    (event, payload) => eventBus?.emit(event, payload)
+  ))
   context.log.info('CWM Editor plugin activated')
 }
 
@@ -72,5 +94,8 @@ export async function deactivate(context: ModuleContext): Promise<void> {
   window.removeEventListener(WORKSPACE_LOADED, onWorkspaceLoaded)
   context.services.unregister('ui.cwm-editor.fielddefaults')
   context.services.get<any>('gene.menu.registry')?.unregisterMenu?.('cwm-editor')
+  context.services.get<any>('gene.menu.registry')?.unregisterMenu?.('cwm-modeling')
+  context.services.get<any>('gene.menu.registry')?.unregisterMenu?.('cwm-model')
+  context.services.get<any>('gene.menu.registry')?.unregisterMenu?.('cwm-map')
   context.log.info('CWM Editor plugin deactivated')
 }

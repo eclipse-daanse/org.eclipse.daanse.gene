@@ -41,7 +41,8 @@ function releaseWorker() {
   }
 }
 
-function layoutInWorker(graph: ElkNode): Promise<ElkNode> {
+/** One ELK layout of a graph in the shared worker - for editors that place nodes themselves and need a start */
+export function layoutInWorker(graph: ElkNode): Promise<ElkNode> {
   return new Promise((resolve, reject) => {
     const id = nextLayoutId++
     pendingLayouts.set(id, { resolve, reject })

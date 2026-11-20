@@ -10,9 +10,10 @@ import { reactive } from 'tsm:vue'
 import { className } from './documentation'
 
 const DEFAULT_CLASSES = [
-  'Catalog', 'Schema', 'Table', 'View', 'Column', 'Index', 'Trigger',
-  'SQLSimpleType', 'SQLDistinctType', 'SQLStructuredType', 'PrimaryKey', 'ForeignKey',
-  'Package', 'Class', 'Association', 'Generalization', 'DataType',
+  // Only classes a diagram definition binds; columns, keys, indexes, triggers,
+  // SQL types and generalizations show in the diagram of their container
+  'Catalog', 'Schema', 'Table', 'View',
+  'Package', 'Class', 'Interface', 'Enumeration', 'Association', 'DataType',
   // Business Nomenclature
   'BusinessDomain', 'Taxonomy', 'Glossary', 'Concept', 'Term'
 ]

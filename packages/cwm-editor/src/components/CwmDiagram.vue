@@ -13,9 +13,11 @@ const props = defineProps<{
   object: any
   /** Fill the given space (Vollbild); otherwise the area takes the graph's proportions */
   fill?: boolean
+  /** The object marked as main object; none = the diagram's own object */
+  highlight?: any
 }>()
 
-const emit = defineEmits<{ select: [object: any] }>()
+const emit = defineEmits<{ select: [object: any]; open: [object: any] }>()
 
 const definition = shallowRef<any | null>(null)
 const loading = ref(true)
@@ -32,8 +34,8 @@ watch(() => toRaw(props.object), async o => {
   loading.value = false
 }, { immediate: true })
 
-/** The row's own object is the main object - marked even when it is the container */
-const highlightId = computed(() => nodeId(toRaw(props.object)))
+/** The row's own object is the main object - marked even when it is the container - unless another is named */
+const highlightId = computed(() => nodeId(toRaw(props.highlight ?? props.object)))
 
 /* Detail level: the definition's presets; "full" when it has one, else the first */
 const variants = computed(() => presetsOf(definition.value))
@@ -136,6 +138,7 @@ onBeforeUnmount(() => resizeObserver?.disconnect())
       :highlight-id="highlightId"
       :wheel-zoom-needs-modifier="!fill"
       @navigate="o => emit('select', o)"
+      @open="o => emit('open', o)"
     />
   </div>
 </template>

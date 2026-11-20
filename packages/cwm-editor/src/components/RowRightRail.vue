@@ -11,6 +11,7 @@
 import { computed, inject, onBeforeUnmount, ref, watch } from 'tsm:vue'
 import { actionLabel, actionRegistry, type ActionApi, type CwmAction } from '../composables/actions'
 import { CWM_EDITING } from '../composables/editing'
+import { CWM_JUMPS } from '../composables/jumps'
 import {
   canHaveTags,
   childrenDefault,
@@ -44,6 +45,13 @@ const eyeTitle = computed(() =>
 )
 
 const editing = inject(CWM_EDITING)!
+
+/* The other views of the file the element belongs to - one icon each, a click opens it there */
+const jumps = inject(CWM_JUMPS, null)
+const jumpTargets = computed(() => {
+  void props.version
+  return jumps ? jumps.targetsFor(props.object) : []
+})
 
 const issues = computed(() => {
   void props.version
@@ -146,6 +154,17 @@ onBeforeUnmount(() => document.removeEventListener('mousedown', onDocumentClick)
 <template>
   <div class="right-rail" :data-testid="testId">
     <button
+      v-for="a in jumpTargets"
+      :key="a.id"
+      type="button"
+      class="icon jump"
+      :data-testid="`${testId}.Jump@${a.id}`"
+      :title="`In ${a.title} öffnen`"
+      :aria-label="`In ${a.title} öffnen`"
+      @click="jumps!.open(a.id, object)"
+    ><i :class="a.icon"></i></button>
+    <span v-if="jumpTargets.length" class="jump-sep" aria-hidden="true"></span>
+    <button
       type="button"
       class="icon"
       :class="{ on: showAll }"
@@ -242,6 +261,22 @@ onBeforeUnmount(() => document.removeEventListener('mousedown', onDocumentClick)
   display: flex;
   align-items: center;
   gap: 0.15rem;
+}
+
+/* Jumps to the other views come first, set off by a thin line */
+.jump i {
+  font-size: 0.72rem;
+}
+
+.jump:hover {
+  color: var(--primary-color);
+}
+
+.jump-sep {
+  width: 1px;
+  height: 0.9rem;
+  margin: 0 0.15rem;
+  background: var(--surface-border);
 }
 
 .icon {

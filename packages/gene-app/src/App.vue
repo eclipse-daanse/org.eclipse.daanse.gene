@@ -221,6 +221,10 @@ const workspaceActionsService: WorkspaceActionService = {
   openPdfFile: (entry) => handlePdfOpen(entry),
   openMdFile: (entry, content) => handleMdOpen(entry, content),
   openCwmEditor: (entry, content) => handleCwmOpen(entry, content),
+  openCwmModelingEditor: (entry, content) => handleCwmModelingOpen(entry, content),
+  openCwmModelEditor: (entry, content) => handleCwmModelOpen(entry, content),
+  openCwmMapEditor: (entry, content) => handleCwmMapOpen(entry, content),
+  openCwmAspectEditor: (aspect, entry, content) => handleCwmAspectOpen(aspect, entry, content),
   publishToAtlas: (entry, content) => handleAtlasPublish(entry, content),
   selectObject: (obj) => handleObjectSelect(obj),
   selectFile: (file) => handleFileSelect(file),
@@ -1943,6 +1947,17 @@ async function handleInstanceAdd(entry: any, content: string, mode: 'STANDALONE'
    * document in front is still there for whoever asks for it explicitly.
    */
 
+  /*
+   * The CWM views of one file share one model: a view opened while another
+   * holds the file - or opened again - works on that model as it is, unsaved
+   * changes included, instead of parsing the text anew into a second copy.
+   * Its validation goes on as it is, so nothing is cleared or attached here.
+   */
+  if (mode === 'STANDALONE' && ansicht?.tabId && itc.geteiltesModellUebernehmen?.(ansicht.tabId)) {
+    ;(ansicht.oeffne ?? oeffneInstanzTab)(ansicht.tabId, entry.name || entry.path)
+    return
+  }
+
   // Clear previous errors for this file
   problemsService.clearIssuesForFile(entry.path)
 
@@ -2174,10 +2189,140 @@ function oeffneCwmTab(tabId: string, titel: string): void {
   holeEditorFront().bindTab(tabId, 'cwm', tabId.replace(/^cwm:/, ''))
   layout.openEditor({
     id: tabId,
-    title: titel,
+    title: `Dokumentation · ${titel}`,
     icon: 'pi pi-book',
     component: markRaw(CwmEditorTab),
     props: { tabId }
+  })
+}
+
+/** A CWM file in the modeling editor: the same loading, under a tab of its own. */
+async function handleCwmModelingOpen(entry: any, content: string): Promise<void> {
+  await withEditorLoading(entry?.name, () => handleInstanceAdd(entry, content, 'STANDALONE', {
+    tabId: `cwm-modeling:${entry.path}`,
+    oeffne: (tabId, titel) => oeffneCwmModelingTab(tabId, titel)
+  }))
+}
+
+function oeffneCwmModelingTab(tabId: string, titel: string): void {
+  const layout = layoutStateService.value?.useLayoutState()
+  const CwmModelingTab = tsm.getService<any>('ui.cwm-editor.components')?.CwmModelingTab
+  if (!layout || !CwmModelingTab) {
+    console.warn('[App] CWM-Modellierungs-Tab nicht verfuegbar', { layout: !!layout, CwmModelingTab: !!CwmModelingTab })
+    return
+  }
+  verdrahteTabSchliessen(layout)
+  holeEditorFront().bindTab(tabId, 'cwm-modeling', tabId.replace(/^cwm-modeling:/, ''))
+  layout.openEditor({
+    id: tabId,
+    title: `Modellierung · ${titel}`,
+    icon: 'pi pi-objects-column',
+    component: markRaw(CwmModelingTab),
+    props: { tabId }
+  })
+}
+
+/** A CWM file in the model editor: the same loading, under a tab of its own. */
+async function handleCwmModelOpen(entry: any, content: string): Promise<void> {
+  await withEditorLoading(entry?.name, () => handleInstanceAdd(entry, content, 'STANDALONE', {
+    tabId: `cwm-model:${entry.path}`,
+    oeffne: (tabId, titel) => oeffneCwmModelTab(tabId, titel)
+  }))
+}
+
+function oeffneCwmModelTab(tabId: string, titel: string): void {
+  const layout = layoutStateService.value?.useLayoutState()
+  const CwmModelTab = tsm.getService<any>('ui.cwm-editor.components')?.CwmModelTab
+  if (!layout || !CwmModelTab) {
+    console.warn('[App] CWM-Modell-Tab nicht verfuegbar', { layout: !!layout, CwmModelTab: !!CwmModelTab })
+    return
+  }
+  verdrahteTabSchliessen(layout)
+  holeEditorFront().bindTab(tabId, 'cwm-model', tabId.replace(/^cwm-model:/, ''))
+  layout.openEditor({
+    id: tabId,
+    title: `Modell · ${titel}`,
+    icon: 'pi pi-sitemap',
+    component: markRaw(CwmModelTab),
+    props: { tabId }
+  })
+}
+
+/** A CWM file as its map: the same loading, under a tab of its own. */
+async function handleCwmMapOpen(entry: any, content: string): Promise<void> {
+  await withEditorLoading(entry?.name, () => handleInstanceAdd(entry, content, 'STANDALONE', {
+    tabId: `cwm-map:${entry.path}`,
+    oeffne: (tabId, titel) => oeffneCwmMapTab(tabId, titel)
+  }))
+}
+
+function oeffneCwmMapTab(tabId: string, titel: string): void {
+  const layout = layoutStateService.value?.useLayoutState()
+  const CwmMapTab = tsm.getService<any>('ui.cwm-editor.components')?.CwmMapTab
+  if (!layout || !CwmMapTab) {
+    console.warn('[App] CWM-Landkarten-Tab nicht verfuegbar', { layout: !!layout, CwmMapTab: !!CwmMapTab })
+    return
+  }
+  verdrahteTabSchliessen(layout)
+  holeEditorFront().bindTab(tabId, 'cwm-map', tabId.replace(/^cwm-map:/, ''))
+  layout.openEditor({
+    id: tabId,
+    title: `Landkarte · ${titel}`,
+    icon: 'pi pi-map',
+    component: markRaw(CwmMapTab),
+    props: { tabId }
+  })
+}
+
+/**
+ * The editor art, tab icon and name of each CWM aspect view (see cwm-editor
+ * `aspects.ts`). The name leads the tab title: the views of one file differ
+ * by it, not by the file name they share.
+ */
+const CWM_ASPECT_TABS: Record<string, { editorId: string; icon: string; title: string }> = {
+  parties: { editorId: 'cwm-parties', icon: 'pi pi-users', title: 'Verantwortliche' },
+  taxonomy: { editorId: 'cwm-taxonomy', icon: 'pi pi-tags', title: 'Taxonomie' },
+  classes: { editorId: 'cwm-classes', icon: 'pi pi-objects-column', title: 'Klassen' },
+  data: { editorId: 'cwm-data', icon: 'pi pi-database', title: 'Datenbanken' },
+  orm: { editorId: 'cwm-orm', icon: 'pi pi-arrows-h', title: 'Relationales Mapping' },
+  architecture: { editorId: 'cwm-architecture', icon: 'pi pi-server', title: 'Architektur' },
+  changes: { editorId: 'cwm-changes', icon: 'pi pi-pencil', title: 'Change Requests' },
+  measures: { editorId: 'cwm-measures', icon: 'pi pi-gauge', title: 'Measures' },
+  handbook: { editorId: 'cwm-handbook', icon: 'pi pi-book', title: 'Handbuch' },
+  files: { editorId: 'cwm-files', icon: 'pi pi-folder', title: 'Files' },
+  rolap: { editorId: 'cwm-rolap', icon: 'pi pi-chart-bar', title: 'ROLAP-Mapping' },
+  governance: { editorId: 'cwm-governance', icon: 'pi pi-shield', title: 'Governance' },
+  units: { editorId: 'cwm-units', icon: 'pi pi-calculator', title: 'Units' },
+  geo: { editorId: 'cwm-geo', icon: 'pi pi-globe', title: 'Geodaten' },
+  sensinact: { editorId: 'cwm-sensinact', icon: 'pi pi-wifi', title: 'sensiNact' }
+}
+
+/** A CWM file in an aspect view: the same loading, under a tab of its own (`<editorId>:<path>`). */
+async function handleCwmAspectOpen(aspect: string, entry: any, content: string): Promise<void> {
+  const tab = CWM_ASPECT_TABS[aspect]
+  if (!tab) return
+  await withEditorLoading(entry?.name, () => handleInstanceAdd(entry, content, 'STANDALONE', {
+    tabId: `${tab.editorId}:${entry.path}`,
+    oeffne: (tabId, titel) => oeffneCwmAspectTab(aspect, tabId, titel)
+  }))
+}
+
+function oeffneCwmAspectTab(aspect: string, tabId: string, titel: string): void {
+  const tab = CWM_ASPECT_TABS[aspect]
+  const layout = layoutStateService.value?.useLayoutState()
+  const CwmAspectTab = tsm.getService<any>('ui.cwm-editor.components')?.CwmAspectTab
+  if (!tab || !layout || !CwmAspectTab) {
+    console.warn('[App] CWM-Aspekt-Tab nicht verfuegbar', { aspect, layout: !!layout, CwmAspectTab: !!CwmAspectTab })
+    return
+  }
+  verdrahteTabSchliessen(layout)
+  holeEditorFront().bindTab(tabId, tab.editorId, tabId.slice(tab.editorId.length + 1))
+  layout.openEditor({
+    id: tabId,
+    title: `${tab.title} · ${titel}`,
+    icon: tab.icon,
+    component: markRaw(CwmAspectTab),
+    props: { tabId, aspect }
   })
 }
 

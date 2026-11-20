@@ -134,7 +134,7 @@ function onInput(field: RowField, event: Event): void {
       <thead>
         <tr>
           <th>Attribut</th>
-          <th>Wert</th>
+          <th aria-label="Wert"></th>
           <th>Typ</th>
         </tr>
       </thead>
