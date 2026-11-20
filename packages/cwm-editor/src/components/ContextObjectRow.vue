@@ -602,6 +602,16 @@ const shown = computed(() => {
           </span>
         </header>
         <div v-if="!head" class="body" :data-testid="`${id}.Row.Body`">
+          <!-- Descriptions, documents, responsible parties: what they are about, right below the title -->
+          <RowReferenceFields
+            v-if="referencesBelowText"
+            only="modelElement"
+            :object="row.object"
+            :shown="shown"
+            :show-all="showAllFields"
+            :test-id="`${id}.Row.Body.About`"
+            :version="version"
+          />
           <DiagramArea
             v-if="hasDiagram(row.object)"
             :title="`${row.kind} ${row.name}`"
@@ -641,9 +651,10 @@ const shown = computed(() => {
             :version="version"
           />
           <RowTextView v-if="!table" :object="row.object" :test-id="`${id}.Row.Body.TextView`" :version="version" />
-          <!-- Descriptions, documents, responsible parties: what they are about (modelElement) follows their text -->
+          <!-- Descriptions, documents, responsible parties: their other references follow their text -->
           <RowReferenceFields
             v-if="referencesBelowText"
+            omit="modelElement"
             :object="row.object"
             :shown="shown"
             :show-all="showAllFields"

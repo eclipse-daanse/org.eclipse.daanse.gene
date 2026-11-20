@@ -188,7 +188,25 @@ function typeLabel(type: TextType): string {
 
 <style scoped>
 .text-view {
-  margin-top: 0.35rem;
+  margin-top: 0.5rem;
+}
+
+/* The text as read: a column a reader's eye can follow; its type label and pencil only on hover, at its top right */
+.rendered {
+  position: relative;
+  max-width: 48rem;
+}
+
+.rendered > .text-bar {
+  position: absolute;
+  top: -1.1rem;
+  right: 0;
+  opacity: 0;
+  transition: opacity 0.1s;
+}
+
+.text-view:hover .rendered > .text-bar {
+  opacity: 1;
 }
 
 .text-bar {
@@ -256,15 +274,15 @@ function typeLabel(type: TextType): string {
 }
 
 .rendered p {
-  margin: 0.3rem 0 0;
-  font-size: var(--cwm-fs-text, 0.85rem);
-  line-height: 1.5;
+  margin: 0 0 0.5rem;
+  font-size: var(--cwm-fs-prose, 0.95rem);
+  line-height: 1.6;
   white-space: pre-wrap;
 }
 
 .markdown {
-  line-height: 1.5;
-  font-size: var(--cwm-fs-text, 0.85rem);
+  line-height: 1.6;
+  font-size: var(--cwm-fs-prose, 0.95rem);
 }
 
 .markdown :deep(h1),

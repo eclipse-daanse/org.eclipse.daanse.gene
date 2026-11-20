@@ -9,9 +9,14 @@
  * `referenceBlockNames`): a heading as their text blocks, the targets'
  * table below it.
  *
+ * With `only` the component shows just that field, as a line below the
+ * title - what a description is about: "über ▣ Schulwesen". The row's own
+ * container among the targets is marked, not hidden. With `omit` the field
+ * is left out (another instance shows it so).
+ *
  * Test ids: the table carries `<testId>`, each row `<testId>.Row@<feature>`.
  */
-import { computed, inject, ref, shallowRef } from 'tsm:vue'
+import { computed, inject, ref, shallowRef, toRaw } from 'tsm:vue'
 import { Button, Dialog, InputText } from 'tsm:primevue'
 import {
   addToReference,
@@ -37,6 +42,10 @@ const props = defineProps<{
   version?: number
   /** Also the fields a field rule hides */
   showAll?: boolean
+  /** Only this field, as a line below the title */
+  only?: string
+  /** Leave this field out */
+  omit?: string
 }>()
 
 const editing = inject(CWM_EDITING)!
@@ -64,8 +73,32 @@ const INLINE = 3
 
 const allFields = computed(() => {
   void props.version
-  return referenceFields(props.object, props.shown, !!props.showAll)
+  return referenceFields(props.object, props.shown, !!props.showAll).filter(f =>
+    props.only ? f.name === props.only : f.name !== props.omit
+  )
 })
+
+/** The word before the targets of the line below the title */
+const aboutWord = computed(() => {
+  const kind = className(props.object)
+  if (kind === 'ResponsibleParty') return 'verantwortlich für'
+  if (kind === 'Description') return 'über'
+  return 'zu'
+})
+
+/** The row's own container: obvious, so set back */
+function isParent(target: any): boolean {
+  return toRaw(target) === toRaw(props.object)?.eContainer?.()
+}
+
+/** The icon the tree gives the target */
+function targetIcon(o: any): { iconClass?: string; iconDataUrl?: string } | null {
+  try {
+    return editing.iconFor(o)
+  } catch {
+    return null
+  }
+}
 
 /** The reference blocks, in their order, and the rest for the table */
 const blocks = computed(() => {
@@ -185,7 +218,7 @@ function toggleHidden(field: { name: string; hidden: boolean }): void {
 
 <template>
   <!-- While an object is dragged: the fields that take it, as places to drop it -->
-  <div v-if="dropTargets.length" class="drop-zones" :data-testid="`${testId}.Drop`">
+  <div v-if="!only && dropTargets.length" class="drop-zones" :data-testid="`${testId}.Drop`">
     <div
       v-for="f in dropTargets"
       :key="f.getName()"
@@ -201,8 +234,42 @@ function toggleHidden(field: { name: string; hidden: boolean }): void {
       <span>Hier ablegen: <b>{{ f.getName() }}</b> ({{ f.getEType?.()?.getName?.() }}{{ f.isMany?.() ? ', mehrere' : '' }})</span>
     </div>
   </div>
+  <!-- What the object is about, below its title: "über ▣ Schulwesen" -->
+  <div v-for="f in only ? fields : []" :key="f.name" class="about" :data-testid="`${testId}.Row@${f.name}`">
+    <span class="about-word" :title="f.name">{{ aboutWord }}</span>
+    <span
+      v-for="(t, i) in f.targets"
+      :key="i"
+      class="chip"
+      :class="{ parent: isParent(t.object) }"
+      :title="`${t.type}${t.path ? ` · ${t.path}` : ''}${isParent(t.object) ? ' (übergeordnetes Element)' : ''}`"
+    >
+      <span class="chip-icon">
+        <img v-if="targetIcon(t.object)?.iconDataUrl" :src="targetIcon(t.object)!.iconDataUrl" alt="" />
+        <i v-else-if="targetIcon(t.object)?.iconClass" :class="targetIcon(t.object)!.iconClass"></i>
+      </span>
+      <a @click="editing.select(t.object)">{{ t.name }}</a>
+      <span v-if="isParent(t.object)" class="chip-note">übergeordnet</span>
+      <button
+        type="button"
+        class="remove"
+        :title="f.containment ? 'Objekt löschen' : 'Verweis entfernen'"
+        @click="remove(f, t.object)"
+      >×</button>
+    </span>
+    <span v-if="!f.targets.length" class="about-empty">–</span>
+    <button
+      v-if="canAdd(f)"
+      type="button"
+      class="rule about-add"
+      :title="`${f.typeName} hinzufügen`"
+      :aria-label="`${f.typeName} hinzufügen`"
+      :data-testid="`${testId}.Row@${f.name}.Add`"
+      @click="openPicker(f)"
+    ><i class="pi pi-plus"></i></button>
+  </div>
   <!-- Reference blocks: a heading, the targets' table below it -->
-  <div v-for="f in blocks" :key="f.name" class="ref-block" :data-testid="`${testId}.Block@${f.name}`">
+  <div v-for="f in only ? [] : blocks" :key="f.name" class="ref-block" :data-testid="`${testId}.Block@${f.name}`">
     <div class="block-head">
       <span class="block-label" :title="f.hidden ? 'Durch eine Feldregel ausgeblendet' : f.name">{{ blockHeading(f.name, f.many) }}<span v-if="f.hidden"> ◌</span></span>
       <button type="button" class="rule" title="Feldregel bearbeiten" @click="editing.openFieldRules(object, f.name)">⚙</button>
@@ -249,8 +316,8 @@ function toggleHidden(field: { name: string; hidden: boolean }): void {
       @click="toggle(f.name)"
     >{{ expanded.has(f.name) ? 'weniger' : `+${f.targets.length - LIMIT} weitere` }}</button>
   </div>
-  <div v-if="fields.length" class="section-title">Referenzen</div>
-  <table v-if="fields.length" class="reference-fields" :data-testid="testId" data-wire-kind="TABLE">
+  <div v-if="!only && fields.length" class="section-title">Referenzen</div>
+  <table v-if="!only && fields.length" class="reference-fields" :data-testid="testId" data-wire-kind="TABLE">
     <tbody>
       <tr v-for="f in fields" :key="f.name" class="ref-field" :class="{ empty: f.targets.length === 0 }" :data-testid="`${testId}.Row@${f.name}`">
         <td class="col-name">
@@ -270,15 +337,18 @@ function toggleHidden(field: { name: string; hidden: boolean }): void {
           ><i :class="f.hidden ? 'pi pi-eye' : 'pi pi-eye-slash'"></i></button>
         </td>
         <td class="col-targets">
-          <!-- A few targets: a line each - the name, then class and path small behind it -->
+          <!-- A few targets: chips - icon and name; class and path as their tooltip -->
           <ul
             v-if="f.targets.length && f.targets.length <= INLINE"
-            class="inline-targets"
+            class="chips"
             :data-testid="`${testId}.Row@${f.name}.Targets`"
           >
-            <li v-for="(t, i) in f.targets" :key="i">
-              <a class="t-link" @click="editing.select(t.object)">{{ t.name }}</a>
-              <span class="t-meta" :title="t.path">{{ t.type }}<template v-if="t.crumbs.length"> · </template><template v-for="(c, ci) in t.crumbs" :key="ci"><span v-if="ci > 0" class="sep"> › </span><a class="crumb" :title="`${c.name} wählen`" @click.stop="editing.select(c.object)">{{ c.name }}</a></template></span>
+            <li v-for="(t, i) in f.targets" :key="i" class="chip" :title="`${t.type}${t.path ? ` · ${t.path}` : ''}`">
+              <span class="chip-icon">
+                <img v-if="targetIcon(t.object)?.iconDataUrl" :src="targetIcon(t.object)!.iconDataUrl" alt="" />
+                <i v-else-if="targetIcon(t.object)?.iconClass" :class="targetIcon(t.object)!.iconClass"></i>
+              </span>
+              <a @click="editing.select(t.object)">{{ t.name }}</a>
               <button
                 type="button"
                 class="remove"
@@ -522,38 +592,97 @@ tr:hover .rule {
   visibility: visible;
 }
 
-/* A few targets, a line each: the name as a link, class and path small behind it */
-.inline-targets {
+/* A few targets as chips: icon and name, class and path in the tooltip */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.inline-targets li {
-  display: flex;
-  align-items: baseline;
-  gap: 0.5rem;
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  max-width: 100%;
   min-width: 0;
-  padding: 0.05rem 0;
+  padding: 0.05rem 0.25rem 0.05rem 0.45rem;
+  border: 1px solid var(--surface-border);
+  border-radius: 999px;
+  background: var(--surface-ground);
+  font-size: var(--cwm-fs-text, 0.85rem);
+  line-height: 1.4;
 }
 
-.t-link {
-  flex: none;
-  color: var(--primary-color);
-  cursor: pointer;
-}
-
-.t-link:hover {
-  text-decoration: underline;
-}
-
-.t-meta {
+.chip a {
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+  color: var(--primary-color);
+  cursor: pointer;
+}
+
+.chip a:hover {
+  text-decoration: underline;
+}
+
+.chip-icon {
+  display: inline-flex;
+  flex: none;
+}
+
+.chip-icon img {
+  width: 14px;
+  height: 14px;
+}
+
+.chip-icon i {
+  font-size: 0.8rem;
+}
+
+.chip:hover .remove {
+  visibility: visible;
+}
+
+/* The row's own container: there, but set back */
+.chip.parent {
+  background: transparent;
+  border-style: dashed;
+}
+
+.chip.parent a {
+  color: var(--text-color-secondary);
+}
+
+.chip-note {
   font-size: var(--cwm-fs-small, 0.72rem);
   color: var(--text-color-secondary);
+}
+
+/* What the object is about, as a line below its title */
+.about {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0.1rem 0 0.2rem;
+  font-size: var(--cwm-fs-small, 0.72rem);
+  color: var(--text-color-secondary);
+}
+
+.about-empty {
+  color: var(--text-color-secondary);
+}
+
+.about:hover .about-add {
+  visibility: visible;
+}
+
+.about-add i {
+  font-size: 0.65rem;
 }
 
 /* The field's type: seldom needed, shown with its row's hover */

@@ -651,11 +651,13 @@ defineExpose({
    * The type scale of the element view; the row parts take their sizes from
    * here. Two sizes below the titles: text - names, values, prose, references,
    * tables - and small - section heads, column heads, types, paths, actions.
-   * Labels differ from values by colour, not by size.
+   * Labels differ from values by colour, not by size. Prose - a description's
+   * text - reads a step larger.
    */
   --cwm-fs-title-1: 1.15rem;
   --cwm-fs-title-2: 1rem;
   --cwm-fs-title-3: 0.92rem;
+  --cwm-fs-prose: 0.95rem;
   --cwm-fs-text: 0.85rem;
   --cwm-fs-small: 0.72rem;
   height: 100%;
