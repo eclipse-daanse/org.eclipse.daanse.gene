@@ -182,7 +182,7 @@ function cancelRename(): void {
 const icon = computed(() => editing.iconFor(props.row.object))
 
 /** Width of one line slot in the gutter */
-const SLOT = 32
+const SLOT = 20
 
 /**
  * How far the icon column moves left onto the bracket: the gutter's two
@@ -873,9 +873,11 @@ const shown = computed(() => {
 
 @container (min-width: 56rem) {
   .columns:has(> .col-side :is(.section-title, .about, .ref-block, .drop-zones)) {
+    /* The right column right beside the text (at most 48rem wide), not at the card's far end */
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(16rem, 24rem);
-    column-gap: 2rem;
+    grid-template-columns: minmax(0, 48rem) minmax(16rem, 24rem);
+    justify-content: start;
+    column-gap: 2.5rem;
     align-items: start;
   }
   /* The right column's first heading level with the text's first line */

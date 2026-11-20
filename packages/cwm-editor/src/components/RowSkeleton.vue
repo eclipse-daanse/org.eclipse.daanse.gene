@@ -11,7 +11,7 @@ defineProps<{
 }>()
 
 /** As ContextObjectRow: one slot per level */
-const SLOT = 32
+const SLOT = 20
 </script>
 
 <template>
