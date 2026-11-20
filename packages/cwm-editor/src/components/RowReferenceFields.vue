@@ -228,37 +228,41 @@ function toggleHidden(field: { name: string; hidden: boolean }): void {
   </div>
   <!-- What the object is about, below its title: "modelElement ▣ Schulwesen" -->
   <div v-for="f in only ? fields : []" :key="f.name" class="about" :data-testid="`${testId}.Row@${f.name}`">
-    <span class="about-word">{{ f.name }}</span>
-    <span
-      v-for="(t, i) in f.targets"
-      :key="i"
-      class="chip"
-      :class="{ parent: isParent(t.object) }"
-      :title="`${t.type}${t.path ? ` · ${t.path}` : ''}${isParent(t.object) ? ' (übergeordnetes Element)' : ''}`"
-    >
-      <span class="chip-icon">
-        <img v-if="targetIcon(t.object)?.iconDataUrl" :src="targetIcon(t.object)!.iconDataUrl" alt="" />
-        <i v-else-if="targetIcon(t.object)?.iconClass" :class="targetIcon(t.object)!.iconClass"></i>
-      </span>
-      <a @click="editing.select(t.object)">{{ t.name }}</a>
-      <span v-if="isParent(t.object)" class="chip-note">übergeordnet</span>
+    <div class="section-title about-head">
+      {{ f.name }}
       <button
+        v-if="canAdd(f)"
         type="button"
-        class="remove"
-        :title="f.containment ? 'Objekt löschen' : 'Verweis entfernen'"
-        @click="remove(f, t.object)"
-      >×</button>
-    </span>
-    <span v-if="!f.targets.length" class="about-empty">–</span>
-    <button
-      v-if="canAdd(f)"
-      type="button"
-      class="rule about-add"
-      :title="`${f.typeName} hinzufügen`"
-      :aria-label="`${f.typeName} hinzufügen`"
-      :data-testid="`${testId}.Row@${f.name}.Add`"
-      @click="openPicker(f)"
-    ><i class="pi pi-plus"></i></button>
+        class="rule about-add"
+        :title="`${f.typeName} hinzufügen`"
+        :aria-label="`${f.typeName} hinzufügen`"
+        :data-testid="`${testId}.Row@${f.name}.Add`"
+        @click="openPicker(f)"
+      ><i class="pi pi-plus"></i></button>
+    </div>
+    <div class="about-chips">
+      <span
+        v-for="(t, i) in f.targets"
+        :key="i"
+        class="chip"
+        :class="{ parent: isParent(t.object) }"
+        :title="`${t.type}${t.path ? ` · ${t.path}` : ''}${isParent(t.object) ? ' (übergeordnetes Element)' : ''}`"
+      >
+        <span class="chip-icon">
+          <img v-if="targetIcon(t.object)?.iconDataUrl" :src="targetIcon(t.object)!.iconDataUrl" alt="" />
+          <i v-else-if="targetIcon(t.object)?.iconClass" :class="targetIcon(t.object)!.iconClass"></i>
+        </span>
+        <a @click="editing.select(t.object)">{{ t.name }}</a>
+        <span v-if="isParent(t.object)" class="chip-note">übergeordnet</span>
+        <button
+          type="button"
+          class="remove"
+          :title="f.containment ? 'Objekt löschen' : 'Verweis entfernen'"
+          @click="remove(f, t.object)"
+        >×</button>
+      </span>
+      <span v-if="!f.targets.length" class="about-empty">–</span>
+    </div>
   </div>
   <!-- Reference blocks: a heading, the targets' table below it -->
   <div v-for="f in only ? [] : blocks" :key="f.name" class="ref-block" :data-testid="`${testId}.Block@${f.name}`">
@@ -654,15 +658,22 @@ tr:hover .rule {
   color: var(--text-color-secondary);
 }
 
-/* What the object is about, as a line below its title */
+/* What the object is about: its field name as a heading, the targets as chips below */
 .about {
+  margin: 0 0 0.6rem;
+}
+
+.about-head {
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+}
+
+.about-chips {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.35rem;
-  margin: 0.45rem 0 0.25rem;
-  font-size: var(--cwm-fs-small, 0.72rem);
-  color: var(--text-color-secondary);
+  gap: 0.3rem;
 }
 
 .about-empty {
