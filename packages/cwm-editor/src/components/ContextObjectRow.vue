@@ -182,7 +182,7 @@ function cancelRename(): void {
 const icon = computed(() => editing.iconFor(props.row.object))
 
 /** Width of one line slot in the gutter */
-const SLOT = 12
+const SLOT = 20
 
 const id = computed(() => `cwm.Editor.ContextView.ObjectRow@${props.row.slug}`)
 
