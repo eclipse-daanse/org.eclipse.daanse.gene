@@ -750,6 +750,16 @@ const shown = computed(() => {
   cursor: help;
 }
 
+/* The end of a bracket runs out downwards, as its top line does to the right */
+.line.closes {
+  background: linear-gradient(
+    to bottom,
+    currentColor,
+    color-mix(in srgb, currentColor 40%, transparent) 60%,
+    transparent
+  );
+}
+
 /* The top of a bracket: a rounded corner (radius CORNER), then the top line (.top-line) runs on
    across the card; the bottom ends plain. The parts touch without overlapping - the
    translucent strokes would darken where they overlap */
