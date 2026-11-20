@@ -184,6 +184,13 @@ const icon = computed(() => editing.iconFor(props.row.object))
 /** Width of one line slot in the gutter */
 const SLOT = 20
 
+/**
+ * How far the icon column moves left onto the bracket: the gutter's two
+ * slots minus half a slot to the bracket's line, minus its 2px, plus the half
+ * pixel the 19px icon has in the 20px column
+ */
+const ICON_SHIFT = 2 * SLOT - SLOT / 2 - 2 + 0.5
+
 const id = computed(() => `cwm.Editor.ContextView.ObjectRow@${props.row.slug}`)
 
 /**
@@ -532,7 +539,7 @@ const shown = computed(() => {
       ></span>
     </div>
 
-    <div class="row-icon" :style="{ marginTop: `${gap}px` }" :title="row.kind">
+    <div class="row-icon" :style="{ marginTop: `${gap}px`, marginLeft: `calc(var(--icon-inset) - ${ICON_SHIFT}px)` }" :title="row.kind">
       <img v-if="icon?.iconDataUrl" :src="icon.iconDataUrl" alt="" />
       <i v-else-if="icon?.iconClass" :class="icon.iconClass"></i>
     </div>
@@ -774,7 +781,7 @@ const shown = computed(() => {
 
 /*
  * The icon sits in the corner of its element's bracket, as far from the top
- * line as from the left one (--icon-inset). Left of the icon column lie 16.5px
+ * line as from the left one (--icon-inset). Left of the icon column lie ICON_SHIFT px
  * from the bracket's line (2 slots minus half a slot minus its 2px, plus the
  * half pixel the 19px icon has in the 20px column); the column moves left by
  * what the inset is smaller. The name's line is centred on the icon.
@@ -790,7 +797,6 @@ const shown = computed(() => {
   justify-content: center;
   /* Below the top line (2px) by the inset, right of the left line by the same */
   padding-top: calc(2px + var(--icon-inset));
-  margin-left: calc(var(--icon-inset) - 16.5px);
 }
 
 /* A title without heading level: the smallest title size */

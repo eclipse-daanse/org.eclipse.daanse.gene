@@ -141,7 +141,7 @@ function typeLabel(type: TextType): string {
       @click="startEdit"
     >+ Beschreibung</button>
     <template v-if="text || editMode">
-      <!-- The text as read; double-click or the pencil in the margin left of it edits -->
+      <!-- The text as read; double-click or the pencil at its top right edits -->
       <div v-if="!editMode && text" class="rendered" :class="{ remark: text.remark }" @dblclick="startEdit">
         <button
           type="button"
@@ -192,18 +192,19 @@ function typeLabel(type: TextType): string {
   margin-top: 0.5rem;
 }
 
-/* The text as read: a column a reader's eye can follow */
+/* The text as read: a column a reader's eye can follow, room for its pencil at the right */
 .rendered {
   position: relative;
   max-width: 48rem;
+  padding-right: 1.75rem;
 }
 
-/* Its pencil in the margin left of the first line, below the row's icon; shown on hover */
+/* Its pencil at the top right of the text, inside it; shown on hover */
 .margin-edit {
   position: absolute;
-  top: 0.3rem;
-  right: 100%;
-  margin-right: 0.45rem;
+  top: 0.2rem;
+  right: 0.25rem;
+  z-index: 1;
 }
 
 .text-bar {
