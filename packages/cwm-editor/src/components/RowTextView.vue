@@ -141,15 +141,16 @@ function typeLabel(type: TextType): string {
       @click="startEdit"
     >+ Beschreibung</button>
     <template v-if="text || editMode">
-      <div v-if="!editMode && text" class="rendered" :class="{ remark: text.remark }">
-        <div class="text-bar">
-          <span class="type" :title="`Texttyp: ${typeLabel(text.type)}${text.stored ? '' : ' (erkannt, noch nicht gespeichert)'}`">
-            {{ fieldName }}
-          </span>
-          <button type="button" class="edit" title="Text bearbeiten" aria-label="Text bearbeiten" @click="startEdit">
-            <i class="pi pi-pencil"></i>
-          </button>
-        </div>
+      <!-- The text as read; double-click or the pencil in the margin left of it edits -->
+      <div v-if="!editMode && text" class="rendered" :class="{ remark: text.remark }" @dblclick="startEdit">
+        <button
+          type="button"
+          class="edit margin-edit"
+          :title="`${fieldName} bearbeiten · Texttyp: ${typeLabel(text.type)}${text.stored ? '' : ' (erkannt, noch nicht gespeichert)'}`"
+          :aria-label="`${fieldName} bearbeiten`"
+          :data-testid="`${testId}.Edit`"
+          @click="startEdit"
+        ><i class="pi pi-pencil"></i></button>
         <div v-if="text.type === 'markdown' || text.type === 'html'" class="markdown" v-html="html"></div>
         <template v-else-if="text.type === 'mermaid'">
           <div v-if="mermaidSvg" class="mermaid-diagram" v-html="mermaidSvg"></div>
@@ -191,22 +192,18 @@ function typeLabel(type: TextType): string {
   margin-top: 0.5rem;
 }
 
-/* The text as read: a column a reader's eye can follow; its type label and pencil only on hover, at its top right */
+/* The text as read: a column a reader's eye can follow */
 .rendered {
   position: relative;
   max-width: 48rem;
 }
 
-.rendered > .text-bar {
+/* Its pencil in the margin left of the first line, below the row's icon; shown on hover */
+.margin-edit {
   position: absolute;
-  top: -1.1rem;
-  right: 0;
-  opacity: 0;
-  transition: opacity 0.1s;
-}
-
-.text-view:hover .rendered > .text-bar {
-  opacity: 1;
+  top: 0.3rem;
+  right: 100%;
+  margin-right: 0.45rem;
 }
 
 .text-bar {
@@ -252,7 +249,7 @@ function typeLabel(type: TextType): string {
 }
 
 .edit .pi {
-  font-size: 0.6rem;
+  font-size: 0.75rem;
 }
 
 .edit:hover {

@@ -660,7 +660,7 @@ tr:hover .rule {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.35rem;
-  margin: 0.1rem 0 0.2rem;
+  margin: 0.45rem 0 0.25rem;
   font-size: var(--cwm-fs-small, 0.72rem);
   color: var(--text-color-secondary);
 }
