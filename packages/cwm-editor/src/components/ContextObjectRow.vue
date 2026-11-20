@@ -609,63 +609,75 @@ const shown = computed(() => {
           </span>
         </header>
         <div v-if="!head" class="body" :data-testid="`${id}.Row.Body`">
-          <!-- Descriptions, documents, responsible parties: what they are about, right below the title -->
-          <RowReferenceFields
-            v-if="referencesBelowText"
-            only="modelElement"
-            :object="row.object"
-            :shown="shown"
-            :show-all="showAllFields"
-            :test-id="`${id}.Row.Body.About`"
-            :version="version"
-          />
           <DiagramArea
             v-if="hasDiagram(row.object)"
             :title="`${row.kind} ${row.name}`"
             :object="row.object"
             :test-id="`${id}.Row.Body.Diagram`"
           />
-          <!-- A table's remark leads the body, a description's text follows its fields -->
-          <RowTextView v-if="table" :object="row.object" :test-id="`${id}.Row.Body.TextView`" :version="version" />
-          <!-- A responsible party leads with its business card: who, what, how to reach -->
-          <RowContactCard
-            v-if="row.kind === 'ResponsibleParty'"
-            :object="row.object"
-            :test-id="`${id}.Row.Body.ContactCard`"
-            :version="version"
-          />
-          <!-- A document's file leads the body: the image, or a link to open it -->
-          <RowDocumentView
-            v-if="row.kind === 'Document'"
-            :object="row.object"
-            :test-id="`${id}.Row.Body.Document`"
-            :version="version"
-          />
-          <RowFields :object="row.object" :test-id="`${id}.Row.Body.Fields`" :version="version" :show-all="showAllFields" />
-          <!-- An orm mapping set: its classes and tables side by side, entities and attribute mappings as lines between them -->
+          <!--
+            Two columns where the element is wide enough: its content left, what it
+            points at right. Narrower, the right column follows the left one - only
+            what a description is about stays at the top.
+          -->
+          <div class="columns">
+            <div class="col-main">
+              <!-- A table's remark leads the body, a description's text follows its fields -->
+              <RowTextView v-if="table" :object="row.object" :test-id="`${id}.Row.Body.TextView`" :version="version" />
+              <!-- A responsible party leads with its business card: who, what, how to reach -->
+              <RowContactCard
+                v-if="row.kind === 'ResponsibleParty'"
+                :object="row.object"
+                :test-id="`${id}.Row.Body.ContactCard`"
+                :version="version"
+              />
+              <!-- A document's file leads the body: the image, or a link to open it -->
+              <RowDocumentView
+                v-if="row.kind === 'Document'"
+                :object="row.object"
+                :test-id="`${id}.Row.Body.Document`"
+                :version="version"
+              />
+              <RowFields :object="row.object" :test-id="`${id}.Row.Body.Fields`" :version="version" :show-all="showAllFields" />
+              <RowTextView v-if="!table" :object="row.object" :test-id="`${id}.Row.Body.TextView`" :version="version" />
+            </div>
+            <div class="col-side">
+              <!-- Descriptions, documents, responsible parties: what they are about -->
+              <RowReferenceFields
+                v-if="referencesBelowText"
+                only="modelElement"
+                :object="row.object"
+                :shown="shown"
+                :show-all="showAllFields"
+                :test-id="`${id}.Row.Body.About`"
+                :version="version"
+              />
+              <RowReferenceFields
+                :omit="referencesBelowText ? 'modelElement' : undefined"
+                :object="row.object"
+                :shown="shown"
+                :show-all="showAllFields"
+                :test-id="`${id}.Row.Body.ReferenceFields`"
+                :version="version"
+              />
+              <!-- A responsible party or access role: its grants ("Zugriffe"); there is no row for a grant -->
+              <RowGrants :object="row.object" :test-id="`${id}.Row.Body.Grants`" :version="version" />
+              <!-- Table, view, column, procedure: who may do what; a responsible party: what it may do -->
+              <RowPrivileges :object="row.object" :test-id="`${id}.Row.Body.Privileges`" :version="version" />
+              <ReferencesTable
+                ref="references"
+                :object="row.object"
+                :shown="shown"
+                :test-id="`${id}.Row.Body.References`"
+                :version="version"
+              />
+            </div>
+          </div>
+          <!-- Over the whole width: an orm mapping set's board, a table's columns, a class's attributes -->
           <RowMapping
             v-if="isOrmEntityMappings(row.object)"
             :object="row.object"
             :test-id="`${id}.Row.Body.Mapping`"
-            :version="version"
-          />
-          <RowReferenceFields
-            v-if="!referencesBelowText"
-            :object="row.object"
-            :shown="shown"
-            :show-all="showAllFields"
-            :test-id="`${id}.Row.Body.ReferenceFields`"
-            :version="version"
-          />
-          <RowTextView v-if="!table" :object="row.object" :test-id="`${id}.Row.Body.TextView`" :version="version" />
-          <!-- Descriptions, documents, responsible parties: their other references follow their text -->
-          <RowReferenceFields
-            v-if="referencesBelowText"
-            omit="modelElement"
-            :object="row.object"
-            :shown="shown"
-            :show-all="showAllFields"
-            :test-id="`${id}.Row.Body.ReferenceFields`"
             :version="version"
           />
           <ColumnsTable
@@ -677,17 +689,6 @@ const shown = computed(() => {
             v-if="attributeTable"
             :object="row.object"
             :test-id="`${id}.Row.Body.${hasAssociationEnds(row.object) ? 'Ends' : 'Attributes'}`"
-            :version="version"
-          />
-          <!-- A responsible party or access role: its grants ("Zugriffe"); there is no row for a grant -->
-          <RowGrants :object="row.object" :test-id="`${id}.Row.Body.Grants`" :version="version" />
-          <!-- Table, view, column, procedure: who may do what; a responsible party: what it may do -->
-          <RowPrivileges :object="row.object" :test-id="`${id}.Row.Body.Privileges`" :version="version" />
-          <ReferencesTable
-            ref="references"
-            :object="row.object"
-            :shown="shown"
-            :test-id="`${id}.Row.Body.References`"
             :version="version"
           />
         </div>
@@ -844,6 +845,61 @@ const shown = computed(() => {
 /* Sections with nothing to show take no room (their margins would still add up below the title) */
 .body > :deep(:empty) {
   display: none;
+}
+
+/*
+ * Two columns per element: its content left, what it points at right. The
+ * element decides by its own width (a container query) - deep rows are
+ * narrower than the top ones and fold first. The right column takes room
+ * only when it has something to show.
+ */
+.body {
+  container-type: inline-size;
+}
+
+.col-main,
+.col-side {
+  min-width: 0;
+}
+
+.col-main > :deep(:empty),
+.col-side > :deep(:empty) {
+  display: none;
+}
+
+.col-side:not(:has(.section-title, .about, .ref-block, .drop-zones)) {
+  display: none;
+}
+
+@container (min-width: 56rem) {
+  .columns:has(> .col-side :is(.section-title, .about, .ref-block, .drop-zones)) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(16rem, 24rem);
+    column-gap: 2rem;
+    align-items: start;
+  }
+  /* The right column's first heading level with the text's first line */
+  .col-side > :deep(.section-title:first-child),
+  .col-side > :deep(:first-child > .section-title:first-child) {
+    margin-top: 0;
+  }
+}
+
+/* Too narrow: one column, the right one below the left - what a description is about first */
+@container (max-width: 55.99rem) {
+  .columns {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .col-main,
+  .col-side {
+    display: contents;
+  }
+
+  .col-side :deep(.about) {
+    order: -1;
+  }
 }
 
 :global(.dark-theme) .object-row {
