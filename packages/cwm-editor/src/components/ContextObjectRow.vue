@@ -182,7 +182,7 @@ function cancelRename(): void {
 const icon = computed(() => editing.iconFor(props.row.object))
 
 /** Width of one line slot in the gutter */
-const SLOT = 20
+const SLOT = 32
 
 /**
  * How far the icon column moves left onto the bracket: the gutter's two
