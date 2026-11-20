@@ -647,6 +647,11 @@ defineExpose({
 <style scoped>
 /* Not "context-view": Monaco styles that class globally (position: absolute) */
 .cwm-context-view {
+  /* The type scale of the element view; the row parts take their sizes from here */
+  --cwm-fs-section: 0.7rem;
+  --cwm-fs-label: 0.8rem;
+  --cwm-fs-value: 0.85rem;
+  --cwm-fs-meta: 0.72rem;
   height: 100%;
   overflow: auto;
   box-sizing: border-box;

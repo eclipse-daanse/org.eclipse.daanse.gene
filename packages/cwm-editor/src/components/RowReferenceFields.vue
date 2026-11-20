@@ -371,7 +371,7 @@ function toggleHidden(field: { name: string; hidden: boolean }): void {
 /* A reference block: its heading as the attributes' text blocks, the targets' table below */
 .ref-block {
   margin: 0 0 0.6rem;
-  font-size: 0.8rem;
+  font-size: var(--cwm-fs-label, 0.8rem);
 }
 
 .block-head {
@@ -382,8 +382,7 @@ function toggleHidden(field: { name: string; hidden: boolean }): void {
 }
 
 .block-label {
-  font-size: 0.72rem;
-  font-weight: 600;
+  font-size: var(--cwm-fs-label, 0.8rem);
   color: var(--text-color-secondary);
 }
 
@@ -439,29 +438,28 @@ function toggleHidden(field: { name: string; hidden: boolean }): void {
 
 /* Category heading of the row body (Attribute, Referenzen, Siehe auch …) - left, between two lines */
 .section-title {
-  margin: 1rem 0 0.5rem;
-  padding: 0.25rem 0;
-  border-top: 1px solid var(--surface-border);
+  margin: 1rem 0 0.4rem;
+  padding: 0 0 0.2rem;
   border-bottom: 1px solid var(--surface-border);
-  font-size: 0.75rem;
+  font-size: var(--cwm-fs-section, 0.7rem);
   font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
   text-align: left;
-  color: var(--text-color);
+  color: var(--text-color-secondary);
 }
 
 .reference-fields {
   width: 100%;
   margin-top: 0.35rem;
   border-collapse: collapse;
-  font-size: 0.8rem;
+  font-size: var(--cwm-fs-label, 0.8rem);
 }
 
 .reference-fields th {
   text-align: left;
-  font-size: 0.7rem;
+  font-size: var(--cwm-fs-meta, 0.72rem);
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
   color: var(--text-color-secondary);
   padding: 0.3rem;
 }
@@ -504,10 +502,6 @@ tr:hover .rule {
   visibility: visible;
 }
 
-tr.empty .col-name {
-  opacity: 0.7;
-}
-
 /* The targets as a table of their own: name, class, breadcrumb */
 .targets {
   width: 100%;
@@ -516,10 +510,8 @@ tr.empty .col-name {
 
 .targets th {
   text-align: left;
-  font-size: 0.65rem;
+  font-size: var(--cwm-fs-meta, 0.72rem);
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
   color: var(--text-color-secondary);
   padding: 0 0.3rem 0.15rem 0;
 }
@@ -563,6 +555,7 @@ tr.empty .col-name {
 }
 
 .t-type {
+  font-size: var(--cwm-fs-meta, 0.72rem);
   color: var(--text-color-secondary);
 }
 
@@ -638,7 +631,7 @@ tr.ref-field:hover .add,
   width: 1%;
   white-space: nowrap;
   font-family: 'JetBrains Mono', 'Fira Code', Consolas, monospace;
-  font-size: 0.75rem;
+  font-size: var(--cwm-fs-meta, 0.72rem);
   color: var(--text-color-secondary);
 }
 

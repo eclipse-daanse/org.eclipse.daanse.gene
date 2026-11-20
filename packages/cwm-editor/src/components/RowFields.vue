@@ -130,14 +130,8 @@ function onInput(field: RowField, event: Event): void {
         :data-testid="`${testId}.${f.name}.Text`"
       >{{ f.value == null || f.value === '' ? (f.uiDefault ?? '–') : f.value }}</p>
     </div>
+    <div v-if="fields.length" class="section-title">Eigenschaften</div>
     <table v-if="fields.length" class="fields-table">
-      <thead>
-        <tr>
-          <th>Attribut</th>
-          <th aria-label="Wert"></th>
-          <th>Typ</th>
-        </tr>
-      </thead>
       <tbody>
         <tr v-for="f in fields" :key="f.name" :class="{ unset: !f.isSet }">
           <td class="col-name">
@@ -207,7 +201,7 @@ input[type='checkbox'] {
 
 .fields {
   margin: 0.35rem 0 0;
-  font-size: 0.8rem;
+  font-size: var(--cwm-fs-label, 0.8rem);
 }
 
 /* A text block: its label above, the editor over the whole width, growing with its text */
@@ -223,8 +217,7 @@ input[type='checkbox'] {
 }
 
 .block-head label {
-  font-size: 0.72rem;
-  font-weight: 600;
+  font-size: var(--cwm-fs-label, 0.8rem);
   color: var(--text-color-secondary);
 }
 
@@ -243,6 +236,7 @@ input[type='checkbox'] {
   resize: vertical;
   padding: 0.4rem 0.5rem;
   font: inherit;
+  font-size: var(--cwm-fs-value, 0.85rem);
   line-height: 1.45;
   color: var(--text-color);
   background: transparent;
@@ -262,11 +256,11 @@ input[type='checkbox'] {
   padding: 0.1rem 0;
   line-height: 1.45;
   white-space: pre-wrap;
+  font-size: var(--cwm-fs-value, 0.85rem);
   color: var(--text-color);
 }
 
 .block-text.empty {
-  font-style: italic;
   color: var(--text-color-secondary);
 }
 
@@ -291,7 +285,6 @@ input[type='checkbox'] {
 }
 
 .block-editor::placeholder {
-  font-style: italic;
   color: var(--text-color-secondary);
 }
 
@@ -302,14 +295,16 @@ input[type='checkbox'] {
   margin-bottom: 1rem;
 }
 
-.fields-table th {
-  text-align: left;
-  font-size: 0.7rem;
+/* Category heading of the row body, as in the other row parts */
+.section-title {
+  margin: 0.6rem 0 0.3rem;
+  padding: 0 0 0.2rem;
+  border-bottom: 1px solid var(--surface-border);
+  font-size: var(--cwm-fs-section, 0.7rem);
   font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.06em;
   color: var(--text-color-secondary);
-  padding: 0.3rem;
 }
 
 .fields-table td {
@@ -318,7 +313,6 @@ input[type='checkbox'] {
 }
 
 /* The attribute names start at the same edge as the text blocks' headings and the name above */
-.fields-table th:first-child,
 .fields-table td:first-child {
   padding-left: 0;
 }
@@ -336,8 +330,8 @@ input[type='checkbox'] {
   color: var(--text-color-secondary);
 }
 
-tr.unset .col-name label {
-  opacity: 0.7;
+.col-value {
+  font-size: var(--cwm-fs-value, 0.85rem);
 }
 
 .col-value input:not([type='checkbox']),
@@ -350,8 +344,14 @@ tr.unset .col-name label {
   width: 1%;
   white-space: nowrap;
   font-family: 'JetBrains Mono', 'Fira Code', Consolas, monospace;
-  font-size: 0.75rem;
+  font-size: var(--cwm-fs-meta, 0.72rem);
   color: var(--text-color-secondary);
+  /* Seldom needed: shown with its row's hover */
+  visibility: hidden;
+}
+
+tr:hover .col-type {
+  visibility: visible;
 }
 
 .rule {
@@ -383,7 +383,6 @@ tr:hover .rule {
 
 input::placeholder,
 select:invalid {
-  font-style: italic;
   color: var(--text-color-secondary);
 }
 

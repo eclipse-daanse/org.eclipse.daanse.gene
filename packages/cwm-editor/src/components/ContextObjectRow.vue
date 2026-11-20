@@ -782,11 +782,11 @@ const shown = computed(() => {
   margin-left: calc(var(--icon-inset) - 16.5px);
 }
 
-.object-row.name-heading-0 { --name-size: 1.35rem; }
-.object-row.name-heading-1 { --name-size: 1.2rem; }
-.object-row.name-heading-2 { --name-size: 1.07rem; }
-.object-row.name-heading-3 { --name-size: 0.97rem; }
-.object-row.name-heading-4 { --name-size: 0.9rem; }
+.object-row.name-heading-0 { --name-size: 1.25rem; }
+.object-row.name-heading-1 { --name-size: 1.05rem; }
+.object-row.name-heading-2,
+.object-row.name-heading-3,
+.object-row.name-heading-4 { --name-size: 0.95rem; }
 
 .row-icon img,
 .row-icon i {
@@ -1017,30 +1017,22 @@ const shown = computed(() => {
   cursor: pointer;
 }
 
-/* Titles as headings while numbered: larger and bolder towards the top */
+/* Titles as headings while numbered: three steps, the depth shows in the lines and numbers */
 .row-title.heading-0 .name {
-  font-size: 1.35rem;
-  font-weight: 800;
-}
-
-.row-title.heading-1 .name {
-  font-size: 1.2rem;
+  font-size: 1.25rem;
   font-weight: 700;
 }
 
-.row-title.heading-2 .name {
-  font-size: 1.07rem;
+.row-title.heading-1 .name {
+  font-size: 1.05rem;
   font-weight: 650;
 }
 
-.row-title.heading-3 .name {
-  font-size: 0.97rem;
-  font-weight: 600;
-}
-
+.row-title.heading-2 .name,
+.row-title.heading-3 .name,
 .row-title.heading-4 .name {
-  font-size: 0.9rem;
-  font-weight: 500;
+  font-size: 0.95rem;
+  font-weight: 600;
 }
 
 /* The type as a tag: framed, pale ground, text in its colour - a hue per type; centred on the name */

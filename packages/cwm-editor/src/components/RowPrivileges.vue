@@ -172,18 +172,19 @@ const adding = ref(false)
 <style scoped>
 /* Category heading of the row body (Attribute, Referenzen, Siehe auch …) - left, between two lines */
 .section-title {
-  margin: 1rem 0 0.5rem;
-  padding: 0.25rem 0;
-  border-top: 1px solid var(--surface-border);
+  margin: 1rem 0 0.4rem;
+  padding: 0 0 0.2rem;
   border-bottom: 1px solid var(--surface-border);
-  font-size: 0.75rem;
+  font-size: var(--cwm-fs-section, 0.7rem);
   font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
   text-align: left;
-  color: var(--text-color);
+  color: var(--text-color-secondary);
 }
 
 .privileges {
-  font-size: 0.72rem;
+  font-size: var(--cwm-fs-label, 0.8rem);
 }
 
 table {
@@ -193,10 +194,8 @@ table {
 
 th {
   text-align: left;
-  font-size: 0.7rem;
+  font-size: var(--cwm-fs-meta, 0.72rem);
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
   color: var(--text-color-secondary);
   padding: 0.3rem;
   white-space: nowrap;
@@ -234,7 +233,7 @@ td {
 
 .path {
   margin-left: 0.5rem;
-  font-size: 0.68rem;
+  font-size: var(--cwm-fs-meta, 0.72rem);
   color: var(--text-color-secondary);
 }
 
