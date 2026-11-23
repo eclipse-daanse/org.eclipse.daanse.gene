@@ -371,7 +371,7 @@ function commonContainer(elements: any[], kinds: string[]): any | null {
 
 /** The managed types of the mapping set */
 function managedTypes(em: any): any[] {
-  return [...shownByEntityMappings(em)]
+  return managedTypesOf(em)
 }
 
 /**
@@ -760,10 +760,115 @@ export function isOrmEntityMappings(o: any): boolean {
   return ORM.test(nsUri(o)) && className(o) === 'EntityMappings'
 }
 
-/** The managed types the board shows itself, so they get no row of their own */
-export function shownByEntityMappings(em: any): Set<any> {
+/** The managed types of a mapping set: entities, mapped superclasses, embeddables */
+export function managedTypesOf(em: any): any[] {
   const e = toRaw(em)
-  return new Set([...valuesOf(e, 'entity'), ...valuesOf(e, 'mappedSuperclass'), ...valuesOf(e, 'embeddable')])
+  return [...valuesOf(e, 'entity'), ...valuesOf(e, 'mappedSuperclass'), ...valuesOf(e, 'embeddable')]
+}
+
+/** What the board shows itself - the managed types and, in its tabs, queries and the like - so they get no row of their own */
+export function shownByEntityMappings(em: any): Set<any> {
+  return new Set([...managedTypesOf(em), ...mappingExtras(em).flatMap(g => g.items.map(i => i.object))])
+}
+
+/** A column an override names: of an embedding (inside its mapping) or of the type itself */
+export function isOverrideColumn(c: MappedColumn): boolean {
+  return (OVERRIDE_KINDS as readonly string[]).includes(className(c.holder))
+}
+
+/* ── what the mapping set holds besides its types ────────────────── */
+
+/** A reference shown in an extra's row: a name, the object it names (for opening it) and a hint */
+export interface ExtraRef {
+  label: string
+  object: any | null
+  title?: string
+}
+
+/** A query, result set mapping, entity graph, converter, generator or listener of the mapping set */
+export interface ExtraItem {
+  object: any
+  name: string
+  /** JPQL, SQL, the entity of a graph, the kind of generator … */
+  kind: string
+  /** The query text, the class converted, the sequence … */
+  detail: string
+  refs: ExtraRef[]
+}
+
+export interface ExtraGroup {
+  id: 'queries' | 'results' | 'graphs' | 'converters' | 'generators' | 'listeners'
+  label: string
+  items: ExtraItem[]
+}
+
+function ref(o: any, title?: string): ExtraRef {
+  const raw = toRaw(o)
+  return { label: name(raw) || className(raw), object: raw ?? null, title }
+}
+
+/** The text of a native query: the query expression of its query column set */
+function nativeQueryText(q: any): string {
+  const set = toRaw(attr(q, 'cwmQuery'))
+  const expression = toRaw(attr(set, 'query'))
+  return String(attr(expression, 'body') ?? name(set))
+}
+
+/** Its columns, entities and constructors as a result set mapping lists them */
+function resultRefs(m: any): ExtraRef[] {
+  return [
+    ...valuesOf(m, 'entityResult').map(r => ref(attr(r, 'cwmClass'), 'Entity-Ergebnis')),
+    ...valuesOf(m, 'constructorResult').map(r => ref(attr(r, 'cwmClass'), 'Konstruktor-Ergebnis')),
+    ...valuesOf(m, 'columnResult').map(r => {
+      const column = toRaw(attr(r, 'cwmColumn'))
+      return { label: name(r), object: column ?? null, title: column ? `Spalte ${name(column.eContainer?.())}.${name(column)}` : 'Spalte' }
+    })
+  ]
+}
+
+/**
+ * The parts of a mapping set besides its managed types, by kind - only kinds
+ * it has: queries (JPQL, native, stored procedure), result set mappings, the
+ * entities' entity graphs, converters, generators and listeners
+ */
+export function mappingExtras(em: any): ExtraGroup[] {
+  const e = toRaw(em)
+  if (!e) return []
+  const queries: ExtraItem[] = [
+    ...valuesOf(e, 'namedQuery').map(q => ({ object: q, name: name(q), kind: 'JPQL', detail: String(attr(q, 'query') ?? ''), refs: [] })),
+    ...valuesOf(e, 'namedNativeQuery').map(q => ({
+      object: q, name: name(q), kind: 'SQL', detail: nativeQueryText(q),
+      refs: [...valuesOf(q, 'resultSetMapping').map(r => ref(r, 'Result-Set-Mapping')), ...valuesOf(q, 'cwmResultClass').map(c => ref(c, 'Ergebnisklasse'))]
+    })),
+    ...valuesOf(e, 'namedStoredProcedureQuery').map(q => ({
+      object: q, name: name(q), kind: 'Prozedur', detail: name(toRaw(attr(q, 'cwmProcedure'))),
+      refs: [...valuesOf(q, 'resultSetMapping').map(r => ref(r, 'Result-Set-Mapping')), ...valuesOf(q, 'cwmResultClass').map(c => ref(c, 'Ergebnisklasse'))]
+    }))
+  ]
+  const results: ExtraItem[] = valuesOf(e, 'sqlResultSetMapping').map(m => ({ object: m, name: name(m), kind: 'Result-Set', detail: '', refs: resultRefs(m) }))
+  const graphs: ExtraItem[] = managedTypesOf(e).flatMap(t => valuesOf(t, 'namedEntityGraph').map(g => ({
+    object: g, name: name(g), kind: name(t), detail: attr(g, 'includeAllAttributes') ? 'alle Attribute' : '',
+    refs: valuesOf(g, 'namedAttributeNode').map(n => ref(attr(n, 'cwmFeature') ?? n, 'Attribut'))
+  })))
+  const converters: ExtraItem[] = valuesOf(e, 'converter').map(c => ({
+    object: c, name: name(c), kind: attr(c, 'autoApply') ? 'automatisch' : '', detail: name(toRaw(attr(c, 'cwmClass'))), refs: []
+  }))
+  const generators: ExtraItem[] = valuesOf(e, 'generator').map(g => ({
+    object: g, name: name(g), kind: className(g).replace(/Generator$/, ''),
+    detail: String(attr(g, 'sequenceName') ?? attr(g, 'pkColumnValue') ?? ''), refs: []
+  }))
+  const listeners: ExtraItem[] = valuesOf(e, 'entityListener').map(l => ({
+    object: l, name: name(l), kind: '', detail: name(toRaw(attr(l, 'cwmClass'))), refs: []
+  }))
+  const groups: ExtraGroup[] = [
+    { id: 'queries', label: 'Queries', items: queries },
+    { id: 'results', label: 'Result-Mappings', items: results },
+    { id: 'graphs', label: 'Entity-Graphs', items: graphs },
+    { id: 'converters', label: 'Converter', items: converters },
+    { id: 'generators', label: 'Generatoren', items: generators },
+    { id: 'listeners', label: 'Listener', items: listeners }
+  ]
+  return groups.filter(g => g.items.length)
 }
 
 export type ManagedKind = 'Entity' | 'MappedSuperclass' | 'Embeddable'
@@ -811,7 +916,7 @@ export interface BoardModel {
 
 export function boardModel(em: any, objects: any[]): BoardModel {
   const e = toRaw(em)
-  const types = [...shownByEntityMappings(e)]
+  const types = managedTypesOf(e)
   const typeOf = new Map<any, any>()
   for (const t of types) {
     const c = toRaw(attr(t, 'cwmClass'))

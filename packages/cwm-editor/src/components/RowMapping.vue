@@ -23,14 +23,31 @@
  *   named and typed after it, and connect it.
  * - "Automatisch zuordnen" links classes and tables, attributes and columns of the same name.
  *
- * Test ids: `<testId>`, `.Auto`, `.Class@<name>`, `.Class@<name>.AddTable`,
+ * A large set (from FOCUS_FROM managed types on) starts focused: a strip
+ * above lists every managed type with its mappings counted by kind; the board
+ * shows the picked one with its class, the classes it specializes, embeds or
+ * leads to, the types of the superclasses and embeddables, and the tables its
+ * columns lie in. "Alle" shows everything, "Ohne Mapping" the classes and
+ * tables not linked yet - the place to map new ones.
+ *
+ * Overrides stay folded: a type's own (of inherited attributes) under one
+ * "Overrides" row, an embedding's below its mapping row; their lines show
+ * once unfolded.
+ *
+ * What the set holds besides its types - queries, result set mappings, entity
+ * graphs, converters, generators, listeners - has a tab of its own next to
+ * the board.
+ *
+ * Test ids: `<testId>`, `.Auto`, `.Pane@board`, `.Pane@<group>`, `.Extra@<name>`,
+ * `.Strip`, `.Strip.All`, `.Strip.Unmapped`, `.Strip.Type@<name>`, `.Class@<name>.Focus`,
+ * `.Type@<name>.Overrides`, `.Type@<name>.Mapping@<name>.Overrides`, `.Class@<name>`, `.Class@<name>.AddTable`,
  * `.Class@<name>.Member@<name>`, `.Class@<name>.Member@<name>.AddColumn`,
  * `.Type@<name>`, `.Type@<name>.Table@<name>`, `.Type@<name>.Mapping@<name>`,
  * `.Type@<name>.Mapping@<name>.Kind`, `.Type@<name>.Mapping@<name>.Remove`,
  * `.Set@<name>`, `.Set@<name>.AddClass`, `.Set@<name>.Column@<name>`,
  * `.Set@<name>.Column@<name>.AddAttribute`, `.Line@<key>`, `.Popover`.
  */
-import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'tsm:vue'
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, toRaw, watch } from 'tsm:vue'
 import { attr, slug } from '../composables/documentation'
 import { CWM_EDITING } from '../composables/editing'
 import {
@@ -48,11 +65,14 @@ import {
   createColumnFor,
   createTableFor,
   disconnect,
+  isOverrideColumn,
   KIND_COLORS,
   KIND_LABELS,
   kindChoices,
   linkClass,
   linkType,
+  mappingExtras,
+  OVERRIDE_KINDS,
   removeMapping,
   removeType,
   setTypeClass,
@@ -61,12 +81,14 @@ import {
   type ClassMember,
   type ColumnEntry,
   type ColumnSetEntry,
+  type ExtraGroup,
   type MappedColumn,
   type MappingEntry,
   type MappingKind,
   type TypeCard,
   type TypeLink
 } from '../composables/ormMapping'
+import { focusOf, setFocusOf, type MappingFocus } from '../composables/mappingFocus'
 
 const props = defineProps<{
   object: any
@@ -88,6 +110,146 @@ function change(write: () => void): void {
 
 function nameOf(o: any): string {
   return String(attr(o, 'name') ?? '?')
+}
+
+/* ── focus: one managed type and what it touches ─────────────────── */
+
+/** From this many managed types on, the board starts focused on the first */
+const FOCUS_FROM = 7
+
+/** The managed type a choice stands for: the type itself, or the class it maps */
+function typeCardFor(choice: any): TypeCard | null {
+  if (!choice || choice === 'all' || choice === 'unmapped') return null
+  return board.value.types.find(t => t.type === choice || t.card?.cls === choice) ?? null
+}
+
+/** What the board shows: everything, the unmapped, or one managed type (its card) */
+const focus = computed<MappingFocus>(() => {
+  const chosen = focusOf(props.object)
+  if (chosen === 'all' || chosen === 'unmapped') return chosen
+  const t = typeCardFor(chosen) ?? (board.value.types.length >= FOCUS_FROM ? board.value.types[0] : null)
+  return t ? t.type : 'all'
+})
+
+function focusOn(choice: MappingFocus): void {
+  setFocusOf(props.object, choice)
+}
+
+const focused = computed(() => typeCardFor(focus.value))
+
+const isKind = (k: MappingKind, kinds: readonly string[]) => kinds.includes(k)
+
+/** The part of the board in view */
+const view = computed<{ classes: ClassCard[]; types: TypeCard[]; sets: ColumnSetEntry[] }>(() => {
+  const b = board.value
+  if (focus.value === 'all') return { classes: b.classes, types: b.types, sets: b.sets }
+  if (focus.value === 'unmapped') {
+    const linked = new Set(b.links.map(l => l.set))
+    return { classes: b.classes.filter(c => !c.type), types: [], sets: b.sets.filter(s => !linked.has(s.set)) }
+  }
+  const t = focused.value
+  if (!t) return { classes: b.classes, types: b.types, sets: b.sets }
+  // The class and the classes it specializes; then those their members embed or lead to
+  const classes = new Set<ClassCard>()
+  const ancestors = new Set<ClassCard>()
+  for (let c = t.card; c && !ancestors.has(c); c = c.parent) ancestors.add(c)
+  for (const c of ancestors) classes.add(c)
+  const byCls = new Map(b.classes.map(c => [c.cls, c]))
+  for (const c of ancestors) {
+    for (const m of c.members) {
+      const target = byCls.get(m.typeObject)
+      if (target) classes.add(target)
+    }
+  }
+  // The type, those of its superclasses, and the embeddables and mapped superclasses on view - not the neighbouring entities
+  const types = b.types.filter(x => x === t || (x.card && (ancestors.has(x.card) || (classes.has(x.card) && x.kind !== 'Entity'))))
+  // The tables they are stored in and those their columns lie in
+  const setObjects = new Set<any>()
+  for (const x of types) {
+    for (const s of x.model.sets) setObjects.add(s.set)
+    for (const e of x.model.mappings) for (const c of e.columns) setObjects.add(c.column.eContainer?.())
+  }
+  return {
+    classes: b.classes.filter(c => classes.has(c)),
+    types,
+    sets: b.sets.filter(s => setObjects.has(s.set))
+  }
+})
+
+/** One entry of the strip: the type, its mappings counted by kind, its overrides and its table */
+interface StripEntry {
+  tcard: TypeCard
+  counts: { kind: MappingKind; n: number }[]
+  overrides: number
+  table: string
+}
+
+const strip = computed<StripEntry[]>(() => board.value.types.map(t => {
+  const counts = new Map<MappingKind, number>()
+  let overrides = 0
+  for (const e of t.model.mappings) {
+    if (isKind(e.kind, OVERRIDE_KINDS)) { overrides++; continue }
+    counts.set(e.kind, (counts.get(e.kind) ?? 0) + 1)
+    overrides += e.columns.filter(isOverrideColumn).length
+  }
+  const table = t.model.sets[0]?.name ?? ''
+  return { tcard: t, counts: [...counts].map(([kind, n]) => ({ kind, n })), overrides, table }
+}))
+
+const stripQuery = ref('')
+const shownStrip = computed(() => {
+  const q = stripQuery.value.trim().toLowerCase()
+  return q ? strip.value.filter(e => e.tcard.name.toLowerCase().includes(q) || e.table.toLowerCase().includes(q)) : strip.value
+})
+
+/** Classes without a managed type and tables no type is stored in */
+const unmappedCount = computed(() => {
+  const linked = new Set(board.value.links.map(l => l.set))
+  return board.value.classes.filter(c => !c.type).length + board.value.sets.filter(s => !linked.has(s.set)).length
+})
+
+const STRIP_BADGE: Record<string, string> = { MappedSuperclass: 'MS', Embeddable: 'Emb' }
+
+/* ── folded overrides ────────────────────────────────────────────── */
+
+/** Types whose overrides and embeddings whose overrides are unfolded */
+const unfolded = shallowRef(new Set<any>())
+
+function isOpen(o: any): boolean {
+  return unfolded.value.has(toRaw(o))
+}
+
+function toggleOpen(o: any): void {
+  const next = new Set(unfolded.value)
+  const raw = toRaw(o)
+  if (next.has(raw)) next.delete(raw)
+  else next.add(raw)
+  unfolded.value = next
+}
+
+/** The columns an embedding's overrides name - folded below its row */
+function overrideColumnsOf(e: MappingEntry): MappedColumn[] {
+  return isKind(e.kind, OVERRIDE_KINDS) ? [] : e.columns.filter(isOverrideColumn)
+}
+
+/* ── what the set holds besides its types ────────────────────────── */
+
+const extras = computed<ExtraGroup[]>(() => {
+  void props.version
+  return mappingExtras(props.object)
+})
+
+const pane = ref<'board' | ExtraGroup['id']>('board')
+const currentExtras = computed(() => extras.value.find(g => g.id === pane.value) ?? null)
+
+/** The heads of an extras table; an empty one leaves its column out */
+const EXTRA_HEADS: Record<ExtraGroup['id'], { kind: string; detail: string; refs: string }> = {
+  queries: { kind: 'Art', detail: 'Abfrage', refs: 'Ergebnis' },
+  results: { kind: '', detail: '', refs: 'Ergebnisse' },
+  graphs: { kind: 'Entity', detail: 'Umfang', refs: 'Attribute' },
+  converters: { kind: 'Anwendung', detail: 'Klasse', refs: '' },
+  generators: { kind: 'Art', detail: 'Sequenz / Wert', refs: '' },
+  listeners: { kind: '', detail: 'Klasse', refs: '' }
 }
 
 /* ── lookups ─────────────────────────────────────────────────────── */
@@ -118,7 +280,7 @@ const linksByType = computed(() => {
   return map
 })
 
-const shownColumns = computed(() => new Set(board.value.sets.flatMap(s => s.columns.map(c => c.column))))
+const shownColumns = computed(() => new Set(view.value.sets.flatMap(s => s.columns.map(c => c.column))))
 
 /** Columns of a mapping outside every column set shown here (e.g. the target's FK of a 1:n) */
 function elsewhere(entry: MappingEntry): string[] {
@@ -146,18 +308,22 @@ interface MappingGroup {
   /** The table the mappings' columns lie in; null for those in none of its tables */
   link: TypeLink | null
   mappings: MappingEntry[]
+  /** The type's own overrides, folded under one row */
+  overrides?: boolean
 }
 
-/** A type's tables, each with the mappings whose (first) column lies there - then the mappings in none of them */
+/** A type's tables, each with the mappings whose (first) column lies there - then the mappings in none of them, last its overrides */
 function groupsOf(tcard: TypeCard): MappingGroup[] {
   const links = linksByType.value.get(tcard.type) ?? []
   const groups: MappingGroup[] = links.map(link => ({ link, mappings: [] }))
   const rest: MappingGroup = { link: null, mappings: [] }
+  const overrides: MappingGroup = { link: null, mappings: [], overrides: true }
   for (const e of tcard.model.mappings) {
+    if (isKind(e.kind, OVERRIDE_KINDS)) { overrides.mappings.push(e); continue }
     const home = e.columns.map(c => c.column.eContainer?.()).find(set => links.some(l => l.set === set))
     ;(groups.find(g => g.link!.set === home) ?? rest).mappings.push(e)
   }
-  return rest.mappings.length ? [...groups, rest] : groups
+  return [...groups, ...(rest.mappings.length ? [rest] : []), ...(overrides.mappings.length ? [overrides] : [])]
 }
 
 /** The member a mapping maps, on the board: of the type's class, or - an override - of a class it specializes */
@@ -171,11 +337,11 @@ function memberOfEntry(tcard: TypeCard, entry: MappingEntry): ClassMember | null
 
 /* ── the rows and heads the lines and drags attach to ────────────── */
 
-type Part = 'class' | 'member' | 'type' | 'link' | 'mapping' | 'set' | 'column'
+type Part = 'class' | 'member' | 'type' | 'link' | 'mapping' | 'override' | 'set' | 'column'
 
 interface Target {
   part: Part
-  /** ClassCard, ClassMember, TypeCard, TypeLink, MappingEntry, ColumnSetEntry, ColumnEntry */
+  /** ClassCard, ClassMember, TypeCard, TypeLink, MappingEntry, MappedColumn (an unfolded override), ColumnSetEntry, ColumnEntry */
   item: any
   /** For a member: its class card; for a mapping: its type card */
   owner?: any
@@ -183,7 +349,7 @@ interface Target {
 
 /** part -> model object -> element */
 const els: Record<Part, Map<any, Element>> = {
-  class: new Map(), member: new Map(), type: new Map(), link: new Map(), mapping: new Map(), set: new Map(), column: new Map()
+  class: new Map(), member: new Map(), type: new Map(), link: new Map(), mapping: new Map(), override: new Map(), set: new Map(), column: new Map()
 }
 const targets = new Map<Element, Target>()
 
@@ -195,6 +361,7 @@ function keyOf(t: Target): any {
     case 'type': return t.item.type
     case 'link': return t.item.holder ?? t.item.tcard.type
     case 'mapping': return t.item.mapping
+    case 'override': return t.item
     case 'set': return t.item.set
     case 'column': return t.item.column
   }
@@ -271,7 +438,7 @@ function layout(): void {
     const z = anchor(to, 'l')
     if (a && z) out.push({ key, d: curve(a, z), mid: { x: (a.x + z.x) / 2, y: (a.y + z.y) / 2 }, ...line })
   }
-  for (const t of board.value.types) {
+  for (const t of view.value.types) {
     const tk = slug(t.name)
     // A line lights for the class, the entity and its tables - hovering any of them shows the whole chain
     const own = [t.card?.cls, t.type, ...(linksByType.value.get(t.type) ?? []).map(l => l.set)].filter(Boolean)
@@ -301,7 +468,10 @@ function layout(): void {
         })
       }
       for (const c of e.columns) {
-        add(`${mk}.${slug(nameOf(c.column))}`, els.mapping.get(e.mapping), els.column.get(c.column), {
+        // An embedding's override starts at its own row below the mapping - while unfolded
+        const sub = isOverrideColumn(c) && !isKind(e.kind, OVERRIDE_KINDS)
+        if (sub && !isOpen(e.mapping)) continue
+        add(`${mk}.${slug(nameOf(c.column))}`, sub ? els.override.get(c) : els.mapping.get(e.mapping), els.column.get(c.column), {
           color, heavy: false, touches: [t.card?.cls, t.type, e.feature, e.mapping, c.column, c.column.eContainer?.()].filter(Boolean), mapping: e.mapping,
           remove: () => disconnect(c as MappedColumn), label: `${nameOf(e.mapping)} → ${nameOf(c.column)}`
         })
@@ -333,7 +503,7 @@ function layoutClassSide(out: Line[]): void {
     const r = el.getBoundingClientRect()
     return { left: r.left - o.left, right: r.right - o.left, top: r.top - o.top, bottom: r.bottom - o.top, mid: r.top + r.height / 2 - o.top }
   }
-  const cards = board.value.classes
+  const cards = view.value.classes
   let lane = 0
   /** The next lane: a few px apart, from the column's edge outwards */
   const nextLane = (left: number) => left - 14 - (lane++ % LANES) * 5
@@ -402,13 +572,16 @@ function layoutClassSide(out: Line[]): void {
 let observer: ResizeObserver | null = null
 onMounted(() => {
   nextTick(layout)
-  if (boardEl.value && typeof ResizeObserver !== 'undefined') {
-    observer = new ResizeObserver(() => layout())
-    observer.observe(boardEl.value)
-  }
+  if (typeof ResizeObserver !== 'undefined') observer = new ResizeObserver(() => layout())
+  if (boardEl.value) observer?.observe(boardEl.value)
+})
+// The board is drawn anew when its tab comes back
+watch(boardEl, (el, old) => {
+  if (old) observer?.unobserve(old)
+  if (el) observer?.observe(el)
 })
 onBeforeUnmount(() => observer?.disconnect())
-watch(board, () => nextTick(layout))
+watch([board, view, unfolded, pane], () => nextTick(layout))
 
 /* ── picking ─────────────────────────────────────────────────────── */
 
@@ -490,7 +663,8 @@ const DROPS: Record<Part, Part[]> = {
   link: [],
   member: ['column', 'mapping'],
   column: ['member', 'mapping'],
-  mapping: ['column', 'member']
+  mapping: ['column', 'member'],
+  override: []
 }
 
 /** Which side its line leaves on: right for the left columns, left for the tables */
@@ -569,7 +743,10 @@ function onUp(event: PointerEvent): void {
   const objects = editing.objects.value
   const cls = get('class'), set = get('set'), type = get('type')
   const member = get('member'), column = get('column'), mapping = get('mapping')
-  if (cls && set) change(() => linkClass(board.value, cls.item as ClassCard, (set.item as ColumnSetEntry).set))
+  if (cls && set) {
+    change(() => linkClass(board.value, cls.item as ClassCard, (set.item as ColumnSetEntry).set))
+    followNew((cls.item as ClassCard).cls)
+  }
   else if (cls && type) change(() => setTypeClass((type.item as TypeCard).type, (cls.item as ClassCard).cls))
   else if (type && set) change(() => linkType((type.item as TypeCard).type, (set.item as ColumnSetEntry).set))
   else if (member && column) {
@@ -612,12 +789,20 @@ function isTarget(part: Part, key: any): boolean {
 
 /* ── creating the other side ─────────────────────────────────────── */
 
+/** Mapped from the unmapped view: the board follows the class to its new entity */
+function followNew(cls: any): void {
+  if (focus.value === 'unmapped' && cls) focusOn(toRaw(cls))
+}
+
 function addTable(card: ClassCard): void {
   change(() => { createTableFor(board.value, card, editing.dataTypes.value, editing.objects.value) })
+  followNew(card.cls)
 }
 
 function addClass(set: ColumnSetEntry): void {
-  change(() => { createClassFor(board.value, set, editing.objects.value) })
+  let cls: any = null
+  change(() => { cls = createClassFor(board.value, set, editing.objects.value) })
+  followNew(cls)
 }
 
 function addColumn(card: ClassCard, member: ClassMember): void {
@@ -660,13 +845,113 @@ const popoverStyle = computed(() => {
   <section class="mapping" :data-testid="testId">
     <header class="bar">
       <span class="heading">Mapping</span>
-      <span class="legend">
-        <span v-for="k in presentKinds" :key="k" class="chip" :style="{ '--c': KIND_COLORS[k] }">{{ KIND_LABELS[k] }}</span>
-      </span>
-      <button v-if="matchCount" class="auto" type="button" :data-testid="`${testId}.Auto`" :title="matchTitle" @click="autoMap">
-        <i class="pi pi-bolt"></i> Automatisch zuordnen ({{ matchCount }})
-      </button>
+      <!-- the board, and a tab per kind of what the set holds besides its types -->
+      <nav v-if="extras.length" class="panes" role="tablist">
+        <button
+          type="button"
+          role="tab"
+          :aria-selected="pane === 'board'"
+          :class="{ on: pane === 'board' }"
+          :data-testid="`${testId}.Pane@board`"
+          @click="pane = 'board'"
+        >Tafel</button>
+        <button
+          v-for="g in extras"
+          :key="g.id"
+          type="button"
+          role="tab"
+          :aria-selected="pane === g.id"
+          :class="{ on: pane === g.id }"
+          :data-testid="`${testId}.Pane@${g.id}`"
+          @click="pane = g.id"
+        >{{ g.label }}<span class="n">{{ g.items.length }}</span></button>
+      </nav>
+      <template v-if="pane === 'board'">
+        <span class="legend">
+          <span v-for="k in presentKinds" :key="k" class="chip" :style="{ '--c': KIND_COLORS[k] }">{{ KIND_LABELS[k] }}</span>
+        </span>
+        <button v-if="matchCount" class="auto" type="button" :data-testid="`${testId}.Auto`" :title="matchTitle" @click="autoMap">
+          <i class="pi pi-bolt"></i> Automatisch zuordnen ({{ matchCount }})
+        </button>
+      </template>
     </header>
+
+    <!-- queries, result set mappings, entity graphs … -->
+    <div v-if="currentExtras" class="extras">
+      <table class="extra-table">
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th v-if="EXTRA_HEADS[currentExtras.id].kind">{{ EXTRA_HEADS[currentExtras.id].kind }}</th>
+            <th v-if="EXTRA_HEADS[currentExtras.id].detail">{{ EXTRA_HEADS[currentExtras.id].detail }}</th>
+            <th v-if="EXTRA_HEADS[currentExtras.id].refs">{{ EXTRA_HEADS[currentExtras.id].refs }}</th>
+            <th class="actions"></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="(it, n) in currentExtras.items" :key="n" :data-testid="`${testId}.Extra@${slug(it.name)}`">
+            <td class="mono extra-name">{{ it.name }}</td>
+            <td v-if="EXTRA_HEADS[currentExtras.id].kind"><span v-if="it.kind" class="extra-kind">{{ it.kind }}</span></td>
+            <td v-if="EXTRA_HEADS[currentExtras.id].detail" class="extra-detail">
+              <code v-if="it.detail" class="mono">{{ it.detail }}</code>
+            </td>
+            <td v-if="EXTRA_HEADS[currentExtras.id].refs">
+              <span class="extra-refs">
+                <span v-for="(r, i) in it.refs" :key="i" class="extra-ref" :title="r.title">{{ r.label }}</span>
+                <span v-if="!it.refs.length" class="type">–</span>
+              </span>
+            </td>
+            <td class="actions">
+              <button class="icon" type="button" title="In der Kontextansicht öffnen" @click="editing.setContext(it.object)"><i class="pi pi-external-link"></i></button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <template v-else>
+    <!-- every managed type, the picked one on the board -->
+    <div v-if="board.types.length > 1" class="strip" :data-testid="`${testId}.Strip`">
+      <div class="strip-bar">
+        <button
+          type="button"
+          class="strip-mode"
+          :class="{ on: focus === 'all' }"
+          :data-testid="`${testId}.Strip.All`"
+          title="Die ganze Tafel zeigen"
+          @click="focusOn('all')"
+        >Alle</button>
+        <button
+          v-if="unmappedCount"
+          type="button"
+          class="strip-mode"
+          :class="{ on: focus === 'unmapped' }"
+          :data-testid="`${testId}.Strip.Unmapped`"
+          title="Klassen ohne Entity und Tabellen ohne Klasse - zum Verbinden"
+          @click="focusOn('unmapped')"
+        >Ohne Mapping<span class="n">{{ unmappedCount }}</span></button>
+        <input v-if="strip.length > 12" v-model="stripQuery" class="strip-search" placeholder="Entity suchen …" aria-label="Entity suchen" />
+      </div>
+      <div class="strip-list">
+        <button
+          v-for="e in shownStrip"
+          :key="e.tcard.name + '@' + strip.indexOf(e)"
+          type="button"
+          class="strip-item"
+          :class="[e.tcard.kind, { on: focus === e.tcard.type }]"
+          :title="e.table ? `${e.tcard.name} → ${e.table}` : e.tcard.name"
+          :data-testid="`${testId}.Strip.Type@${slug(e.tcard.name)}`"
+          @click="focusOn(e.tcard.type)"
+        >
+          <span v-if="STRIP_BADGE[e.tcard.kind]" class="strip-badge">{{ STRIP_BADGE[e.tcard.kind] }}</span>
+          <span class="strip-name">{{ e.tcard.name }}</span>
+          <span class="strip-counts">
+            <span v-for="c in e.counts" :key="c.kind" class="count" :style="{ '--c': KIND_COLORS[c.kind] }" :title="`${c.n} × ${KIND_LABELS[c.kind]}`">{{ c.n }}</span>
+            <span v-if="e.overrides" class="count override" :title="`${e.overrides} Overrides`">{{ e.overrides }}</span>
+          </span>
+        </button>
+      </div>
+    </div>
     <div v-if="!hasPackage || !hasSchema" class="hint">
       <i class="pi pi-info-circle"></i>
       <template v-if="!hasPackage">Solange keine Klasse gemappt ist, zeigt die Tafel alle Klassen und kann keine neuen anlegen – das Paket ergibt sich aus den gemappten Klassen. </template>
@@ -684,10 +969,10 @@ const popoverStyle = computed(() => {
       <!-- the classes -->
       <div class="side">
         <div class="column-title">Klassen</div>
-        <div v-if="!board.classes.length" class="card"><div class="empty">Keine Klassen.</div></div>
+        <div v-if="!view.classes.length" class="card"><div class="empty">{{ focus === 'unmapped' ? 'Jede Klasse hat eine Entity.' : 'Keine Klassen.' }}</div></div>
         <div
-          v-for="card in board.classes"
-          :key="card.name + '@' + board.classes.indexOf(card)"
+          v-for="card in view.classes"
+          :key="card.name + '@' + view.classes.indexOf(card)"
           class="card class-card"
           :class="{ unmapped: !card.type }"
           :data-testid="`${testId}.Class@${slug(card.name)}`"
@@ -711,6 +996,14 @@ const popoverStyle = computed(() => {
               title="Neue Tabelle mit einer Spalte je Attribut anlegen und verbinden"
               @click="addTable(card)"
             >+ Tabelle</button>
+            <button
+              v-if="focus !== 'all' && card.type && card.kind === 'Entity' && card.type !== focus"
+              class="icon focus-to"
+              type="button"
+              :data-testid="`${testId}.Class@${slug(card.name)}.Focus`"
+              :title="`${card.name} in den Fokus`"
+              @click="focusOn(card.type)"
+            ><i class="pi pi-arrow-circle-right"></i></button>
             <span class="dot r"></span>
           </div>
           <div v-if="!card.members.length" class="empty">Keine Attribute.</div>
@@ -751,10 +1044,10 @@ const popoverStyle = computed(() => {
       <!-- the managed types with their mappings -->
       <div class="side">
         <div class="column-title">Mapping</div>
-        <div v-if="!board.types.length" class="card"><div class="empty">Noch keine Entity – eine Klasse auf eine Tabelle ziehen.</div></div>
+        <div v-if="!view.types.length" class="card"><div class="empty">{{ focus === 'unmapped' ? 'Eine Klasse auf eine Tabelle ziehen – daraus wird eine Entity.' : 'Noch keine Entity – eine Klasse auf eine Tabelle ziehen.' }}</div></div>
         <div
-          v-for="t in board.types"
-          :key="t.name + '@' + board.types.indexOf(t)"
+          v-for="t in view.types"
+          :key="t.name + '@' + view.types.indexOf(t)"
           class="card type-card"
           :class="t.kind"
           :data-testid="`${testId}.Type@${slug(t.name)}`"
@@ -776,7 +1069,7 @@ const popoverStyle = computed(() => {
           </div>
           <!-- each table it is stored in, with the mappings whose columns lie there; then those without -->
           <div v-if="!t.model.mappings.length && !linksByType.get(t.type)" class="empty">Keine Mappings – ein Attribut auf eine Spalte ziehen.</div>
-          <template v-for="g in groupsOf(t)" :key="g.link ? nameOf(g.link.set) + g.link.role : '-'">
+          <template v-for="g in groupsOf(t)" :key="g.overrides ? '#overrides' : g.link ? nameOf(g.link.set) + g.link.role : '-'">
             <div
               v-if="g.link"
               :ref="reg('link', g.link)"
@@ -792,12 +1085,24 @@ const popoverStyle = computed(() => {
               <button class="icon danger row-action" type="button" title="Tabelle lösen" @click="change(() => unlinkClass(g.link!))"><i class="pi pi-times"></i></button>
               <span class="dot r"></span>
             </div>
+            <button
+              v-else-if="g.overrides"
+              type="button"
+              class="item fold-row"
+              :aria-expanded="isOpen(t.type)"
+              :data-testid="`${testId}.Type@${slug(t.name)}.Overrides`"
+              title="Überschriebene Attribute und Assoziationen der Oberklassen"
+              @click="toggleOpen(t.type)"
+            >
+              <i class="pi fold-icon" :class="isOpen(t.type) ? 'pi-chevron-down' : 'pi-chevron-right'"></i>
+              <span class="name">Overrides</span>
+              <span class="n">{{ g.mappings.length }}</span>
+            </button>
             <div v-else-if="g.mappings.length && linksByType.get(t.type)" class="item link-row none">
               <span class="type">ohne Tabelle</span>
             </div>
+            <template v-for="e in g.overrides && !isOpen(t.type) ? [] : g.mappings" :key="nameOf(e.mapping) + e.kind">
             <div
-              v-for="e in g.mappings"
-              :key="nameOf(e.mapping) + e.kind"
               :ref="reg('mapping', e, t)"
               class="item mapping-row"
               :class="{ picked: pickedMapping === e.mapping, target: isTarget('mapping', e.mapping), orphan: !memberOfEntry(t, e) }"
@@ -822,6 +1127,15 @@ const popoverStyle = computed(() => {
               </select>
               <span class="name">{{ nameOf(e.mapping) }}</span>
               <span v-for="x in elsewhere(e)" :key="x" class="elsewhere" title="Spalte in einer anderen Tabelle">→ {{ x }}</span>
+              <button
+                v-if="overrideColumnsOf(e).length"
+                type="button"
+                class="fold-chip"
+                :aria-expanded="isOpen(e.mapping)"
+                :data-testid="`${testId}.Type@${slug(t.name)}.Mapping@${slug(nameOf(e.mapping))}.Overrides`"
+                title="Die Spalten der eingebetteten Attribute"
+                @click.stop="toggleOpen(e.mapping)"
+              ><i class="pi" :class="isOpen(e.mapping) ? 'pi-chevron-down' : 'pi-chevron-right'"></i> {{ overrideColumnsOf(e).length }} Overrides</button>
               <span class="row-actions">
                 <button class="icon" type="button" title="In der Kontextansicht öffnen" @click.stop="editing.setContext(e.mapping)"><i class="pi pi-external-link"></i></button>
                 <button
@@ -834,6 +1148,23 @@ const popoverStyle = computed(() => {
               </span>
               <span class="dot r"></span>
             </div>
+            <!-- an embedding's overrides, each with its own line -->
+            <template v-if="isOpen(e.mapping)">
+              <div
+                v-for="c in overrideColumnsOf(e)"
+                :key="(c.path ?? '') + '|' + nameOf(c.column)"
+                :ref="reg('override', c, t)"
+                class="item override-row"
+                :style="{ '--c': colorOf(e.kind) }"
+                @pointerenter="hovered = c.column"
+                @pointerleave="hovered = null"
+              >
+                <span class="name">{{ c.path }}</span>
+                <span class="type mono">{{ nameOf(c.column) }}</span>
+                <span class="dot r"></span>
+              </div>
+            </template>
+            </template>
           </template>
         </div>
       </div>
@@ -843,10 +1174,10 @@ const popoverStyle = computed(() => {
       <!-- the tables and views -->
       <div class="side">
         <div class="column-title">Tabellen und Views</div>
-        <div v-if="!board.sets.length" class="card"><div class="empty">Keine Tabellen oder Views.</div></div>
+        <div v-if="!view.sets.length" class="card"><div class="empty">{{ focus === 'unmapped' ? 'Jede Tabelle hat eine Entity.' : 'Keine Tabellen oder Views.' }}</div></div>
         <div
-          v-for="s in board.sets"
-          :key="s.name + '@' + board.sets.indexOf(s)"
+          v-for="s in view.sets"
+          :key="s.name + '@' + view.sets.indexOf(s)"
           class="card set-card"
           :class="[s.kind === 'View' ? 'view' : 'table', { unmapped: !linksBySet.get(s.set) }]"
           :data-testid="`${testId}.Set@${slug(s.name)}`"
@@ -918,6 +1249,7 @@ const popoverStyle = computed(() => {
         <button type="button" class="icon danger" title="Verbindung lösen (Entf)" @click="unlinkLine(picked)"><i class="pi pi-times"></i></button>
       </div>
     </div>
+    </template>
   </section>
 </template>
 
@@ -981,6 +1313,229 @@ button.chip.on {
 
 .auto:hover {
   background: var(--surface-hover);
+}
+
+/* ── the tabs: the board, then queries and the like ── */
+.panes {
+  display: flex;
+  gap: 0.15rem;
+  flex-wrap: wrap;
+}
+
+.panes button,
+.strip-mode {
+  font: inherit;
+  font-size: var(--cwm-fs-text, 0.85rem);
+  cursor: pointer;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-color-secondary);
+  padding: 0.1rem 0.5rem;
+}
+
+.panes button:hover,
+.strip-mode:hover {
+  background: var(--surface-hover);
+  color: var(--text-color);
+}
+
+.panes button.on,
+.strip-mode.on {
+  border-color: var(--surface-border);
+  background: var(--surface-card);
+  color: var(--text-color);
+  font-weight: 600;
+}
+
+.n {
+  margin-left: 0.3rem;
+  font-size: var(--cwm-fs-small, 0.72rem);
+  color: var(--text-color-secondary);
+  font-weight: 400;
+}
+
+/* ── the strip of managed types ── */
+.strip {
+  margin-bottom: 0.6rem;
+  padding: 0.4rem;
+  border: 1px solid var(--surface-border);
+  border-radius: 6px;
+  background: var(--surface-ground);
+}
+
+.strip-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-bottom: 0.35rem;
+}
+
+.strip-search {
+  margin-left: auto;
+  font: inherit;
+  font-size: var(--cwm-fs-text, 0.85rem);
+  padding: 0.1rem 0.4rem;
+  border: 1px solid var(--surface-border);
+  border-radius: 4px;
+  background: var(--surface-card);
+  color: var(--text-color);
+  width: 12rem;
+}
+
+.strip-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  gap: 0.25rem;
+  max-height: 9.5rem;
+  overflow-y: auto;
+}
+
+.strip-item {
+  --head: #4f46e5;
+  font: inherit;
+  font-size: var(--cwm-fs-text, 0.85rem);
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+  cursor: pointer;
+  padding: 0.15rem 0.4rem;
+  border: 1px solid var(--surface-border);
+  border-left: 3px solid var(--head);
+  border-radius: 4px;
+  background: var(--surface-card);
+  color: var(--text-color);
+  text-align: left;
+}
+
+.strip-item.MappedSuperclass {
+  --head: #9333ea;
+}
+
+.strip-item.Embeddable {
+  --head: #16a34a;
+}
+
+.strip-item:hover {
+  background: var(--surface-hover);
+}
+
+.strip-item.on {
+  background: color-mix(in srgb, var(--head) 14%, var(--surface-card));
+  border-color: var(--head);
+  font-weight: 600;
+}
+
+.strip-badge {
+  font-size: var(--cwm-fs-small, 0.72rem);
+  font-weight: 700;
+  color: var(--head);
+}
+
+.strip-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.strip-counts {
+  display: flex;
+  gap: 0.15rem;
+  flex: none;
+}
+
+.count {
+  font-size: var(--cwm-fs-small, 0.72rem);
+  font-weight: 600;
+  line-height: 1.3;
+  min-width: 1.1rem;
+  text-align: center;
+  padding: 0 0.2rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--c) 16%, transparent);
+  color: var(--c);
+}
+
+.count.override {
+  --c: #b45309;
+  background: transparent;
+  border: 1px dashed color-mix(in srgb, var(--c) 50%, transparent);
+}
+
+/* ── queries, result set mappings … ── */
+.extras {
+  overflow-x: auto;
+}
+
+.extra-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--cwm-fs-text, 0.85rem);
+}
+
+.extra-table th {
+  text-align: left;
+  font-size: var(--cwm-fs-small, 0.72rem);
+  font-weight: 600;
+  color: var(--text-color-secondary);
+  padding: 0.2rem 0.5rem;
+  border-bottom: 1px solid var(--surface-border);
+}
+
+.extra-table td {
+  padding: 0.3rem 0.5rem;
+  vertical-align: top;
+  border-bottom: 1px solid color-mix(in srgb, var(--surface-border) 60%, transparent);
+}
+
+.extra-table tr:hover td {
+  background: var(--surface-hover);
+}
+
+.extra-name {
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+.extra-kind {
+  font-size: var(--cwm-fs-small, 0.72rem);
+  font-weight: 600;
+  padding: 0.05rem 0.4rem;
+  border-radius: 999px;
+  border: 1px solid var(--surface-border);
+  white-space: nowrap;
+}
+
+.extra-detail code {
+  display: block;
+  max-height: 8.5em;
+  overflow: auto;
+  white-space: pre-wrap;
+  font-size: var(--cwm-fs-small, 0.72rem);
+  color: var(--text-color);
+}
+
+.extra-refs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem;
+}
+
+.extra-ref {
+  font-size: var(--cwm-fs-small, 0.72rem);
+  padding: 0 0.4rem;
+  border: 1px solid var(--surface-border);
+  border-radius: 999px;
+  background: var(--surface-ground);
+  white-space: nowrap;
+}
+
+.extra-table .actions {
+  width: 1%;
+  white-space: nowrap;
 }
 
 .board {
@@ -1298,6 +1853,63 @@ button.chip.on {
   border-left-color: var(--c);
   /* Below its table's row */
   padding-left: 1.2rem;
+}
+
+/* Folded overrides: the row that unfolds them, and each one below */
+.fold-row {
+  font: inherit;
+  font-size: var(--cwm-fs-text, 0.85rem);
+  width: 100%;
+  cursor: pointer;
+  border: none;
+  border-top: 1px solid color-mix(in srgb, var(--surface-border) 60%, transparent);
+  border-left: 3px solid #b45309;
+  background: transparent;
+  color: var(--text-color-secondary);
+  text-align: left;
+}
+
+.fold-icon {
+  font-size: 0.65rem;
+}
+
+.fold-chip {
+  font: inherit;
+  font-size: var(--cwm-fs-small, 0.72rem);
+  cursor: pointer;
+  white-space: nowrap;
+  padding: 0 0.35rem;
+  border: 1px dashed color-mix(in srgb, var(--c) 50%, transparent);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--c);
+}
+
+.fold-chip .pi {
+  font-size: 0.6rem;
+}
+
+.override-row {
+  cursor: default;
+  padding-left: 2.2rem;
+  border-left-color: color-mix(in srgb, var(--c) 45%, transparent);
+  background: color-mix(in srgb, var(--c) 4%, transparent);
+}
+
+.override-row .dot {
+  background: var(--c);
+  width: 7px;
+  height: 7px;
+  margin-top: -4px;
+}
+
+.override-row .type {
+  margin-left: auto;
+}
+
+.focus-to {
+  margin-left: auto;
+  color: var(--head);
 }
 
 .mapping-row.picked {
