@@ -217,6 +217,12 @@ export const ASPECTS: Record<string, Aspect> = {
     focus: ['SystemOfUnits', 'Quantity', 'BaseUnit', 'DerivedUnit', 'ScaledUnit', 'PrefixedUnit', 'AlternateUnit', 'LogarithmicUnit', 'Prefix', 'QuantityKind', { name: 'Dimension', ns: UNITS }],
     alsoInTree: [all(UNITS)],
     overview: [{ name: 'Attribute', ns: 'objectmodel/core' }],
+    // Systems first, then what units are built from, the units by kind, last the quantities using them
+    classTabs: [
+      'SystemOfUnits', 'Dimension', 'QuantityKind', 'Prefix',
+      'BaseUnit', 'DerivedUnit', 'ScaledUnit', 'PrefixedUnit', 'AlternateUnit', 'LogarithmicUnit',
+      'Quantity'
+    ].map(name => ({ name, ns: UNITS })),
     testId: 'cwm.Units'
   },
   geo: {
