@@ -109,9 +109,53 @@ function createSibling(): void {
   creating.value = { parent, feature, index: list.indexOf(o) }
 }
 
+/**
+ * A new child: where its children show right below (the zone lies above the
+ * first of them), it becomes the first one; otherwise it goes to the end
+ */
 function createChildOf(): void {
-  creating.value = { parent: props.row.object }
+  creating.value = props.nextDepth > props.row.depth ? { parent: props.row.object, index: 0 } : { parent: props.row.object }
 }
+
+/** A new sibling right after `owner` (the row's object or one of its ancestors), in its list */
+function createAfter(owner: any): void {
+  const o = toRaw(owner)
+  const parent = parentOf(o)
+  const feature = o?.eContainingFeature?.()
+  if (!parent || !feature?.isMany?.()) return
+  const list = parent.eGet(feature)
+  creating.value = { parent, feature, index: list.indexOf(o) + 1 }
+}
+
+/** A new child of the context object, at the end - below the view's last row */
+function createInContext(): void {
+  const context = props.row.ancestors[0] ?? null
+  if (context) creating.value = { parent: context }
+}
+
+/**
+ * The elements whose subtree ends in this row without a sibling following
+ * right below (that one has its own gap zone "Schwester" before it): each
+ * gets a zone "Schwester nach …" at the row's lower edge, innermost first.
+ * Below the view's last row every level ends, the context object's too -
+ * there a new child of it can go.
+ */
+const afterZones = computed(() => {
+  void props.version
+  const lowest = Math.max(props.nextDepth + 1, 1)
+  const zones: { level: number; owner: any; context: boolean }[] = []
+  const owners = [...props.row.ancestors, props.row.object]
+  for (let level = props.row.depth; level >= lowest; level--) {
+    const owner = owners[level]
+    const feature = toRaw(owner)?.eContainingFeature?.()
+    if (parentOf(owner) && feature?.isMany?.()) zones.push({ level, owner, context: false })
+  }
+  if (props.nextDepth === -1 && owners[0] && containmentFeatures(owners[0]).length) zones.push({ level: 0, owner: owners[0], context: true })
+  return zones
+})
+
+/** The zones at the row's lower edge, from the content down: "Kind", then the "Schwester nach …" ones */
+const bottomZones = computed(() => (canHaveChildren.value ? 1 : 0) + afterZones.value.length)
 
 /** "Kind" at the element's lower edge, "Schwester" in the gap before a sibling */
 const canHaveChildren = computed(() => {
@@ -201,21 +245,24 @@ const id = computed(() => `cwm.Editor.ContextView.ObjectRow@${props.row.slug}`)
 const INSERT_ZONE = 18
 
 /**
- * The "Kind" zone at a row's lower edge and the "Schwester" zone in the gap
- * right below it (in the next row) belong together: hovering one shows the
+ * The lowest zone at a row's lower edge and the "Schwester" zone in the gap
+ * right below it (in the next row) lie side by side: hovering one shows the
  * other too. They lie in neighbouring rows, so it is found in the page.
  */
 function pairZone(event: MouseEvent, on: boolean): void {
   const zone = event.currentTarget as HTMLElement
   const row = zone.closest('.object-row')
-  const other = zone.classList.contains('child-zone')
-    ? row?.nextElementSibling?.querySelector(':scope > .insert-zone:not(.child-zone)')
-    : row?.previousElementSibling?.querySelector(':scope > .child-zone')
+  const other = zone.classList.contains('bottom-most')
+    ? row?.nextElementSibling?.querySelector(':scope > .gap-zone')
+    : zone.classList.contains('gap-zone')
+      ? row?.previousElementSibling?.querySelector(':scope > .bottom-most')
+      : null
   other?.classList.toggle('paired', on)
 }
 
 /** The insert zones span the row's card: from its bracket line (left of it the lines stay free) to its right end */
 const insertLeft = computed(() => `${props.row.depth * SLOT + SLOT / 2 + 2}px`)
+const levelLeft = (level: number) => `${level * SLOT + SLOT / 2 + 2}px`
 
 /** Gap above a row whose sibling (or a sibling's descendant) comes before it - the "Schwester" zone */
 const GAP = INSERT_ZONE
@@ -482,7 +529,7 @@ const shown = computed(() => {
     <!-- The gap before this row (it follows a sibling's subtree), right of the lines: hovering it offers a new sister at this place -->
     <div
       v-if="gap && canAddSibling"
-      class="insert-zone"
+      class="insert-zone gap-zone"
       :style="{ left: insertLeft, height: `${gap}px` }"
       :data-testid="`${id}.Insert`"
       title="Neue Schwester an dieser Stelle"
@@ -502,7 +549,8 @@ const shown = computed(() => {
     <div
       v-if="canHaveChildren"
       class="insert-zone child-zone"
-      :style="{ left: insertLeft, height: `${INSERT_ZONE}px` }"
+      :class="{ 'bottom-most': !afterZones.length }"
+      :style="{ left: insertLeft, height: `${INSERT_ZONE}px`, bottom: `${afterZones.length * INSERT_ZONE}px` }"
       :data-testid="`${id}.InsertChildZone`"
       title="Neues Kind anlegen"
       @click.self="createChildOf"
@@ -516,6 +564,26 @@ const shown = computed(() => {
         :data-testid="`${id}.InsertChild`"
         @click="createChildOf"
       ><i class="pi pi-plus"></i> Kind</button>
+    </div>
+    <!-- Below it, for every element ending here without a sibling right below: a new sister after it, at its own level -->
+    <div
+      v-for="(z, k) in afterZones"
+      :key="`after-${z.level}`"
+      class="insert-zone after-zone"
+      :class="{ 'bottom-most': k === afterZones.length - 1 }"
+      :style="{ left: levelLeft(z.level), height: `${INSERT_ZONE}px`, bottom: `${(afterZones.length - 1 - k) * INSERT_ZONE}px` }"
+      :data-testid="z.context ? `${id}.InsertInContextZone` : `${id}.InsertAfterZone@${z.level}`"
+      :title="z.context ? `Neues Kind von ${displayName(z.owner)} anlegen` : `Neue Schwester nach ${displayName(z.owner)}`"
+      @click.self="z.context ? createInContext() : createAfter(z.owner)"
+      @mouseenter="pairZone($event, true)"
+      @mouseleave="pairZone($event, false)"
+    >
+      <button
+        type="button"
+        class="insert"
+        :data-testid="z.context ? `${id}.InsertInContext` : `${id}.InsertAfter@${z.level}`"
+        @click="z.context ? createInContext() : createAfter(z.owner)"
+      ><i class="pi pi-plus"></i> {{ z.context ? `Kind von ${displayName(z.owner)}` : `Schwester nach ${displayName(z.owner)}` }}</button>
     </div>
     <!-- The top of the own bracket, after its round corner: a line across the whole card to its right end, fading out - it parts the elements on the right too -->
     <span class="top-line" :style="topLineStyle"></span>
@@ -543,7 +611,7 @@ const shown = computed(() => {
       <img v-if="icon?.iconDataUrl" :src="icon.iconDataUrl" alt="" />
       <i v-else-if="icon?.iconClass" :class="icon.iconClass"></i>
     </div>
-    <div class="row" :style="{ marginTop: `${gap}px`, paddingBottom: canHaveChildren ? `${INSERT_ZONE + 2}px` : undefined }" :data-testid="`${id}.Row`">
+    <div class="row" :style="{ marginTop: `${gap}px`, paddingBottom: bottomZones ? `${bottomZones * INSERT_ZONE + 2}px` : undefined }" :data-testid="`${id}.Row`">
       <div class="main">
         <header class="row-title" :class="headingClass" :title="row.kind">
           <template v-if="renaming">
@@ -913,7 +981,7 @@ const shown = computed(() => {
   }
 }
 
-:global(.dark-theme) .object-row {
+.dark-theme .object-row {
   --hover-card: color-mix(in srgb, var(--text-color) 6%, transparent);
   --layer-shade-step: 3.5%;
   --layer-shadow: 1;
@@ -948,8 +1016,8 @@ const shown = computed(() => {
   padding: 0 0.5rem;
   font: inherit;
   font-size: var(--cwm-fs-small, 0.72rem);
-  font-weight: 600;
-  border: 1px solid var(--primary-color);
+  font-weight: 500;
+  border: 1px solid color-mix(in srgb, var(--primary-color) 45%, transparent);
   border-radius: 999px;
   background: var(--surface-card, var(--surface-ground));
   color: var(--primary-color);
@@ -962,12 +1030,13 @@ const shown = computed(() => {
 }
 
 .insert:hover {
-  background: var(--primary-color);
-  color: var(--primary-color-text, #fff);
+  border-color: var(--primary-color);
+  background: color-mix(in srgb, var(--primary-color) 8%, var(--surface-card, var(--surface-ground)));
 }
 
-/* At the element's lower edge */
-.insert-zone.child-zone {
+/* At the element's lower edge (stacked: "Kind", then the "Schwester nach …" zones, each at its level) */
+.insert-zone.child-zone,
+.insert-zone.after-zone {
   top: auto;
   bottom: 0;
 }
@@ -975,8 +1044,8 @@ const shown = computed(() => {
 /* Being there (or at its partner): the zone lights up, framed, and shows its button */
 .insert-zone:hover,
 .insert-zone.paired {
-  background: color-mix(in srgb, var(--primary-color) 20%, transparent);
-  border-color: color-mix(in srgb, var(--primary-color) 65%, transparent);
+  background: color-mix(in srgb, var(--primary-color) 7%, transparent);
+  border-color: color-mix(in srgb, var(--primary-color) 35%, transparent);
 }
 
 .insert-zone:hover .insert,
@@ -1150,7 +1219,7 @@ const shown = computed(() => {
   color: hsl(var(--kind-hue) 60% 34%);
 }
 
-:global(.dark-theme) .row-title .kind {
+.dark-theme .row-title .kind {
   border-color: hsl(var(--kind-hue) 60% 65% / 0.45);
   background: hsl(var(--kind-hue) 70% 60% / 0.14);
   color: hsl(var(--kind-hue) 75% 75%);
@@ -1163,7 +1232,7 @@ const shown = computed(() => {
   color: hsl(from var(--primary-color) calc(h + 180) calc(s * 0.45) 38%);
 }
 
-:global(.dark-theme) .row-title .kind.accent {
+.dark-theme .row-title .kind.accent {
   border-color: hsl(from var(--primary-color) calc(h + 180) calc(s * 0.45) 70% / 0.4);
   background: hsl(from var(--primary-color) calc(h + 180) calc(s * 0.45) 60% / 0.1);
   color: hsl(from var(--primary-color) calc(h + 180) calc(s * 0.45) 75%);
