@@ -18,6 +18,8 @@ interface ToolbarItem {
   label: string
   group?: string
   disabled?: boolean | (() => boolean)
+  /** Left out of the bar while true - for tools the tab in front has no use for */
+  hidden?: boolean | (() => boolean)
   active?: boolean | (() => boolean)
   loading?: boolean | (() => boolean)
   separator?: boolean
@@ -93,7 +95,7 @@ const menuVersion = ref(0)
  */
 const reported = new Set<string>()
 
-function stateOf(item: ToolbarItem, which: 'disabled' | 'active' | 'loading', fallback: boolean): boolean {
+function stateOf(item: ToolbarItem, which: 'disabled' | 'hidden' | 'active' | 'loading', fallback: boolean): boolean {
   const value = item[which]
   if (typeof value !== 'function') return !!value
   try {
@@ -112,6 +114,20 @@ function isDisabled(item: ToolbarItem): boolean {
   void menuVersion.value
   return stateOf(item, 'disabled', true)
 }
+
+function isHidden(item: ToolbarItem): boolean {
+  void menuVersion.value
+  return stateOf(item, 'hidden', false)
+}
+
+/*
+ * The items shown: hidden ones left out, and with them a separator that
+ * would stand at either end or next to another one.
+ */
+const shownItems = computed(() => {
+  const visible = items.value.filter(item => !isHidden(item))
+  return visible.filter((item, i) => !item.separator || (i > 0 && i < visible.length - 1 && !visible[i - 1]!.separator))
+})
 
 function isActive(item: ToolbarItem): boolean {
   void menuVersion.value
@@ -178,7 +194,7 @@ onMounted(() => {
 
 <template>
   <div class="menu-toolbar">
-    <template v-for="(item, i) in items" :key="item.id || i">
+    <template v-for="(item, i) in shownItems" :key="item.id || i">
       <div v-if="item.separator" class="menu-divider"></div>
       <button
         v-else

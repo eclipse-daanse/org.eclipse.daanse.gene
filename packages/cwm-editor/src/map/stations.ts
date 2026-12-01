@@ -3,7 +3,7 @@
  * names what it counts and the rules that find its gaps; `assess` runs them
  * over a resource and returns counts, gaps and a state per aspect. The
  * aspects stand side by side, none comes first; some belong to a group
- * (Semantik, Relational, Governance, sensiNact, Architektur, Operation, Files) and show as parts of one card. The rules are data,
+ * (Semantik, Relational, Transformation, Governance, sensiNact, Architektur, Operation, Files) and show as parts of one card. The rules are data,
  * like the guide - adding a rule is adding a line.
  */
 import { toRaw } from 'tsm:vue'
@@ -129,8 +129,11 @@ const RECORD = 'http://www.omg.org/spec/CWM/1.1/resource/record'
 const BUSINESSINFO = 'http://www.omg.org/spec/CWM/1.1/foundation/businessinformation'
 const ROLAP = 'https://www.daanse.org/spec/org.eclipse.daanse.rolap.mapping'
 const SENSINACT = 'https://www.daanse.org/spec/org.eclipse.daanse.cwm.model.daanse.resource.sensinact'
+const TRANSFORMATION = 'http://www.omg.org/spec/CWM/1.1/analysis/transformation'
 
 const rel = (name: string): ClassRef => ({ name, ns: RELATIONAL })
+const tr = (name: string): ClassRef => ({ name, ns: TRANSFORMATION })
+const TRANSFORMATIONS: ClassRef[] = [tr('Transformation'), tr('TransformationMap'), tr('TransformationTree')]
 
 const DESCRIBABLE: ClassRef[] = ['Model', 'Package', 'Class', rel('Table'), rel('View'), rel('Schema'), 'PhysicalCube', 'VirtualCube']
 const OWNABLE: ClassRef[] = [rel('Table'), rel('Schema'), 'PhysicalCube', 'VirtualCube']
@@ -142,6 +145,7 @@ const RELATIONAL_GROUP: StationGroup = { id: 'relational', title: 'Relational', 
 const GOVERNANCE: StationGroup = { id: 'governance', title: 'Governance', icon: 'pi pi-shield' }
 const SENSINACT_GROUP: StationGroup = { id: 'sensinact', title: 'sensiNact', icon: 'pi pi-wifi' }
 const OPERATION: StationGroup = { id: 'operation', title: 'Operation', icon: 'pi pi-wrench' }
+const TRANSFORMATION_GROUP: StationGroup = { id: 'transformation', title: 'Transformation', icon: 'pi pi-sync' }
 
 /** Text of a vocabulary element's definition, empty when unset */
 function defined(o: any): boolean {
@@ -379,6 +383,37 @@ export const STATIONS: Station[] = [
     ],
     rules: [],
     entry: ix => of(ix, 'ProviderMapping', 'ServiceMapping', 'ResourceMapping')[0] ?? null
+  },
+  {
+    id: 'transformationMaps', editor: 'cwm-transformation', title: 'Abbildungen', icon: 'pi pi-sync', group: TRANSFORMATION_GROUP,
+    about: 'Transformationen von Quell- zu Zieldaten: Data Object Sets, Classifier- und Feature-Maps (analysis.transformation)',
+    subjects: [...TRANSFORMATIONS, tr('ClassifierMap')],
+    counts: [
+      { label: 'Transformationen', classes: TRANSFORMATIONS },
+      { label: 'Data Object Sets', classes: [tr('DataObjectSet')] },
+      { label: 'Classifier-Maps', classes: [tr('ClassifierMap')] }
+    ],
+    rules: [
+      { label: 'Jede Transformation hat Quelle und Ziel', classes: TRANSFORMATIONS, check: o => (many(attr(o, 'source')).length && many(attr(o, 'target')).length ? null : `Transformation ${displayName(o)}: ${many(attr(o, 'source')).length ? 'kein Ziel' : 'keine Quelle'}`) },
+      { label: 'Jede Transformation sagt, was sie tut', classes: TRANSFORMATIONS, check: o => (String(attr(o, 'functionDescription') ?? '').trim() ? null : `Transformation ${displayName(o)}: keine Funktionsbeschreibung`) },
+      { label: 'Jedes Data Object Set nennt Elemente', classes: [tr('DataObjectSet')], check: o => (many(attr(o, 'element')).length ? null : `Data Object Set ${displayName(o)}: keine Elemente`) }
+    ],
+    entry: ix => of(ix, ...TRANSFORMATIONS)[0] ?? of(ix, tr('ClassifierMap'))[0] ?? null
+  },
+  {
+    id: 'transformationRuns', editor: 'cwm-transformation', title: 'Abläufe', icon: 'pi pi-play', group: TRANSFORMATION_GROUP,
+    about: 'Aktivitäten mit ihren Schritten, deren Reihenfolge und den Tasks, die Transformationen ausführen',
+    subjects: [tr('TransformationActivity'), tr('TransformationTask')],
+    counts: [
+      { label: 'Aktivitäten', classes: [tr('TransformationActivity')] },
+      { label: 'Schritte', classes: [tr('TransformationStep')] },
+      { label: 'Tasks', classes: [tr('TransformationTask')] }
+    ],
+    rules: [
+      { label: 'Jeder Schritt hat einen Task', classes: [tr('TransformationStep')], check: o => (attr(o, 'task') ? null : `Schritt ${displayName(o)}: kein Task`) },
+      { label: 'Jeder Task führt eine Transformation aus', classes: [tr('TransformationTask')], check: o => (attr(o, 'transformation') ? null : `Task ${displayName(o)}: keine Transformation`) }
+    ],
+    entry: ix => of(ix, tr('TransformationActivity'))[0] ?? of(ix, tr('TransformationTask'))[0] ?? null
   },
   {
     id: 'hardware', editor: 'cwm-architecture', title: 'Hardware', icon: 'pi pi-server', group: ARCHITECTURE,

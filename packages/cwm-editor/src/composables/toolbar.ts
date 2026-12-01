@@ -35,6 +35,12 @@ export interface CwmTabTools {
   outlineOn: () => boolean
   toggleOverview: () => void
   overviewOpen: () => boolean
+  /**
+   * False for a tab without rows (mapping boards, transformation flows):
+   * folding, outline, overview, field rules, numbering and the view filter
+   * have nothing to act on there and leave the bar
+   */
+  rows?: boolean
 }
 
 /** Reactive, so the menu enables its buttons once a tab has registered */
@@ -68,6 +74,8 @@ export function cwmMenu(
     const id = frontTabId()
     return id ? tabs.get(id) ?? null : null
   }
+  /** The tab in front has no rows: its row tools leave the bar */
+  const noRows = () => front()?.rows === false
   return [
     {
       id: 'cwm.save',
@@ -77,21 +85,21 @@ export function cwmMenu(
     },
     { id: 'cwm.sep1', separator: true, icon: '', label: '', action: () => {} },
     {
-      id: 'cwm.collapseAll',
+      id: 'cwm.collapseAll', hidden: noRows,
       icon: 'pi pi-angle-double-up',
       label: 'Alle minimieren',
       disabled: () => !front(),
       action: () => front()?.collapseAll()
     },
     {
-      id: 'cwm.expandAll',
+      id: 'cwm.expandAll', hidden: noRows,
       icon: 'pi pi-angle-double-down',
       label: 'Alle maximieren',
       disabled: () => !front(),
       action: () => front()?.expandAll()
     },
     {
-      id: 'cwm.outline',
+      id: 'cwm.outline', hidden: noRows,
       icon: 'pi pi-list',
       label: 'Nur Köpfe - alle Ebenen bleiben sichtbar',
       // Optional call: a tab registered by an older module (HMR) may lack it
@@ -99,9 +107,9 @@ export function cwmMenu(
       disabled: () => !front(),
       action: () => front()?.toggleOutline()
     },
-    { id: 'cwm.sep-fold', separator: true, icon: '', label: '', action: () => {} },
+    { id: 'cwm.sep-fold', separator: true, hidden: noRows, icon: '', label: '', action: () => {} },
     {
-      id: 'cwm.overview',
+      id: 'cwm.overview', hidden: noRows,
       icon: 'pi pi-table',
       label: 'Overview ein-/ausblenden',
       active: () => !!front()?.overviewOpen(),
@@ -109,23 +117,23 @@ export function cwmMenu(
       action: () => front()?.toggleOverview()
     },
     {
-      id: 'cwm.fieldRules',
+      id: 'cwm.fieldRules', hidden: noRows,
       icon: 'pi pi-sliders-h',
       label: 'Feldregeln: Vorschlagswerte, Defaults und ausgeblendete Attribute',
       disabled: () => !front(),
       action: () => front()?.openFieldRules()
     },
     {
-      id: 'cwm.numbering',
+      id: 'cwm.numbering', hidden: noRows,
       icon: 'pi pi-sort-numeric-down',
       label: 'Nummerierung ein-/ausblenden',
       active: () => numbering.value,
       action: () => { numbering.value = !numbering.value }
     },
     ...(viewFilter ? [
-      { id: 'cwm.sep-views', separator: true, icon: '', label: '', action: () => {} },
+      { id: 'cwm.sep-views', separator: true, hidden: noRows, icon: '', label: '', action: () => {} },
       {
-        id: 'cwm.views',
+        id: 'cwm.views', hidden: noRows,
         icon: 'pi pi-filter',
         label: 'Views & Filter',
         active: viewFilter.active,

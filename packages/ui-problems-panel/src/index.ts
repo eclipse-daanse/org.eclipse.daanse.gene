@@ -46,7 +46,7 @@ export { OclPanel } from './components'
 
 // Import for registration
 import { ProblemsPanel } from './components'
-import { useProblemsService, useSharedProblemsService, loadCoclFromString, setCanonicalPackageRegistry } from './composables'
+import { useProblemsService, useSharedProblemsService, loadCoclFromString, getLoadedConstraintSets, setCanonicalPackageRegistry } from './composables'
 import { setEventBus } from './composables/useProblemsService'
 
 /**
@@ -79,7 +79,9 @@ export async function activate(context: ModuleContext): Promise<void> {
   context.services.register('ui.problems-panel.service', {
     useProblemsService,
     useSharedProblemsService,
-    loadCoclFromString
+    loadCoclFromString,
+    // The loaded constraint files with their constraints - which file holds the constraints of a class
+    getLoadedConstraintSets
   })
 
   // Legacy service IDs for backwards compatibility

@@ -79,7 +79,7 @@ const empty = computed(() => {
 
 /** The file the tab shows: its path from the tab id (`cwm-map:<path>`) */
 const filePath = props.tabId.replace(/^cwm-map:/, '')
-const EDITOR_NAMES: Record<string, string> = { 'cwm': 'CWM-Dokumentation', 'cwm-model': 'CWM-Modell', 'cwm-parties': 'CWM-Verantwortliche', 'cwm-taxonomy': 'CWM-Taxonomie', 'cwm-classes': 'CWM-Klassen', 'cwm-data': 'CWM-Datenbanken', 'cwm-orm': 'CWM-Relationales-Mapping', 'cwm-architecture': 'CWM-Architektur', 'cwm-changes': 'CWM-Change-Requests', 'cwm-measures': 'CWM-Measures', 'cwm-handbook': 'CWM-Handbuch', 'cwm-files': 'CWM-Files', 'cwm-rolap': 'CWM-ROLAP-Mapping', 'cwm-governance': 'CWM-Governance', 'cwm-units': 'CWM-Units', 'cwm-geo': 'CWM-Geodaten', 'cwm-sensinact': 'CWM-sensiNact' }
+const EDITOR_NAMES: Record<string, string> = { 'cwm': 'CWM-Dokumentation', 'cwm-model': 'CWM-Modell', 'cwm-parties': 'CWM-Verantwortliche', 'cwm-taxonomy': 'CWM-Taxonomie', 'cwm-classes': 'CWM-Klassen', 'cwm-data': 'CWM-Datenbanken', 'cwm-orm': 'CWM-Relationales-Mapping', 'cwm-architecture': 'CWM-Architektur', 'cwm-changes': 'CWM-Change-Requests', 'cwm-measures': 'CWM-Measures', 'cwm-handbook': 'CWM-Handbuch', 'cwm-files': 'CWM-Files', 'cwm-rolap': 'CWM-ROLAP-Mapping', 'cwm-governance': 'CWM-Governance', 'cwm-units': 'CWM-Units', 'cwm-geo': 'CWM-Geodaten', 'cwm-sensinact': 'CWM-sensiNact', 'cwm-transformation': 'CWM-Transformation' }
 
 /**
  * Opens the file in another editor and selects the object there. The CWM

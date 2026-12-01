@@ -66,7 +66,7 @@ const badge = computed(() => {
 })
 const badgeTitle = computed(() =>
   issues.value.length
-    ? `OCL: ${issues.value.map(i => `${i.severity}: ${i.message}`).join('\n')}\n– Klick validiert neu`
+    ? `OCL: ${issues.value.map(i => `${i.severity}${i.constraintName ? ` [${i.constraintName}]` : ''}: ${i.message}`).join('\n')}\n– Klick validiert neu`
     : 'OCL: keine Befunde – Klick validiert neu'
 )
 

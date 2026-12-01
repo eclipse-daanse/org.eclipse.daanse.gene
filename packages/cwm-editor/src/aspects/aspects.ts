@@ -36,6 +36,16 @@ export interface Aspect {
    * full below
    */
   classTabs?: ClassRef[]
+  /**
+   * Instead of the rows: a tab per mapping set of the file, each only its
+   * mapping board (the relational mapping)
+   */
+  boards?: boolean
+  /**
+   * Instead of the rows: the transformation flows - Ablauf, Wer führt aus,
+   * Was - from the schedule down to the column (the CWM Transformation package)
+   */
+  flows?: boolean
   /** Prefix of the test ids */
   testId: string
 }
@@ -51,6 +61,7 @@ const SPATIAL = 'cwm.model.daanse.spatial'
 const SPATIAL_FEATURE = 'cwm.model.daanse.resource.spatial.feature'
 const SENSINACT = 'cwm.model.daanse.resource.sensinact'
 const SENSINACT_MAPPING = 'cwm.model.daanse.mapping.sensinact'
+const TRANSFORMATION = 'cwm/1.1/analysis/transformation'
 
 const rel = (name: string): ClassRef => ({ name, ns: RELATIONAL })
 
@@ -76,6 +87,22 @@ export function isOfClass(o: any, refs: ClassRef[]): boolean {
 const all = (ns: string): ClassRef => ({ name: '*', ns })
 const rolap = (name: string): ClassRef => ({ name, ns: ROLAP })
 
+const ROLAP_FOCUS: ClassRef[] = [
+  rolap('Catalog'), rolap('PhysicalCube'), rolap('VirtualCube'),
+  rolap('StandardDimension'), rolap('TimeDimension'), rolap('ExplicitHierarchy'), rolap('ParentChildHierarchy'), rolap('Level'),
+  ...['SumMeasure', 'CountMeasure', 'AvgMeasure', 'MinMeasure', 'MaxMeasure', 'NoneMeasure', 'TextAggMeasure', 'BitAggMeasure', 'PercentileMeasure', 'NthAggMeasure', 'CustomMeasure'].map(rolap)
+]
+
+const GOVERNANCE_FOCUS: ClassRef[] = [
+  'DataProcessingRecord', 'DataProcessing', 'DataProtectionImpactAssessment',
+  'TransparencyAssessment', 'TransparencyClassRating',
+  'CriticalityAssessment', 'CriticalityRating',
+  'DeidentificationPolicy', 'PseudonymizationDomain',
+  'RetentionSchedule',
+  'LegalSource', 'RetentionObligation', 'DeletionObligation', 'RetentionHold', 'DeletionClass',
+  'AbsoluteChangeRule', 'RelativeChangeRule', 'RangeChangeRule', 'SamplingRule', 'ThrottleRule', 'ChangedValueRule', 'SwingingDoorRule', 'HistorisationRule'
+]
+
 export const ASPECTS: Record<string, Aspect> = {
   handbook: {
     id: 'handbook',
@@ -94,6 +121,7 @@ export const ASPECTS: Record<string, Aspect> = {
     icon: 'pi pi-users',
     focus: ['ResponsibleParty'],
     overview: ['Contact'],
+    classTabs: ['ResponsibleParty', 'Contact'],
     testId: 'cwm.Parties'
   },
   taxonomy: {
@@ -103,6 +131,7 @@ export const ASPECTS: Record<string, Aspect> = {
     icon: 'pi pi-tags',
     focus: ['BusinessDomain', 'Glossary', 'Taxonomy', 'Concept', 'Term'],
     overview: ['Term'],
+    classTabs: ['BusinessDomain', 'Glossary', 'Taxonomy', 'Concept', 'Term'],
     testId: 'cwm.Taxonomy'
   },
   classes: {
@@ -114,6 +143,10 @@ export const ASPECTS: Record<string, Aspect> = {
     focus: ['Package', 'Class', 'Interface', 'Enumeration', 'DataType', 'Association'],
     alsoInTree: [{ name: 'Attribute', ns: 'objectmodel/core' }, 'Operation', 'Method', { name: 'Parameter', ns: 'objectmodel/behavioral' }, 'EnumerationLiteral', 'AssociationEnd', 'Generalization'],
     overview: ['Class'],
+    classTabs: [
+      'Package', 'Class', 'Interface', 'Enumeration', 'DataType', 'Association',
+      { name: 'Attribute', ns: 'objectmodel/core' }, 'Operation', 'EnumerationLiteral', 'AssociationEnd', 'Generalization'
+    ],
     testId: 'cwm.Classes'
   },
   data: {
@@ -136,6 +169,7 @@ export const ASPECTS: Record<string, Aspect> = {
     // The mapping board of a set shows its entities itself
     focus: ['EntityMappings'],
     overview: ['Class', rel('Table')],
+    boards: true,
     testId: 'cwm.Orm'
   },
   architecture: {
@@ -145,6 +179,7 @@ export const ASPECTS: Record<string, Aspect> = {
     icon: 'pi pi-server',
     focus: ['Site', 'Machine', 'SoftwareSystem', 'Component', 'DeployedSoftwareSystem', 'DeployedComponent', 'DataManager', 'DataProvider', 'ProviderConnection'],
     overview: ['Machine'],
+    classTabs: ['Site', 'Machine', 'SoftwareSystem', 'Component', 'DeployedSoftwareSystem', 'DeployedComponent', 'DataManager', 'DataProvider', 'ProviderConnection'],
     testId: 'cwm.Architecture'
   },
   changes: {
@@ -154,6 +189,7 @@ export const ASPECTS: Record<string, Aspect> = {
     icon: 'pi pi-pencil',
     focus: ['ChangeRequest'],
     overview: ['Class', rel('Table')],
+    classTabs: ['ChangeRequest'],
     testId: 'cwm.Changes'
   },
   measures: {
@@ -163,6 +199,7 @@ export const ASPECTS: Record<string, Aspect> = {
     icon: 'pi pi-gauge',
     focus: ['Measurement'],
     overview: ['Class', rel('Table')],
+    classTabs: ['Measurement'],
     testId: 'cwm.Measures'
   },
   files: {
@@ -174,6 +211,10 @@ export const ASPECTS: Record<string, Aspect> = {
     focus: [{ name: 'Document', ns: BUSINESSINFO }, { name: 'Schema', ns: XML }, { name: 'ElementType', ns: XML }, { name: 'RecordFile', ns: RECORD }, { name: 'RecordDef', ns: RECORD }, { name: 'Group', ns: RECORD }],
     alsoInTree: [all(RECORD), all(XML)],
     overview: ['Class', rel('Table')],
+    classTabs: [
+      { name: 'Document', ns: BUSINESSINFO }, { name: 'Schema', ns: XML }, { name: 'ElementType', ns: XML },
+      { name: 'RecordFile', ns: RECORD }, { name: 'RecordDef', ns: RECORD }, { name: 'Group', ns: RECORD }, { name: 'Field', ns: RECORD }
+    ],
     testId: 'cwm.Files'
   },
   rolap: {
@@ -181,13 +222,10 @@ export const ASPECTS: Record<string, Aspect> = {
     editorId: 'cwm-rolap',
     title: 'Daanse ROLAP-Mapping',
     icon: 'pi pi-chart-bar',
-    focus: [
-      rolap('Catalog'), rolap('PhysicalCube'), rolap('VirtualCube'),
-      rolap('StandardDimension'), rolap('TimeDimension'), rolap('ExplicitHierarchy'), rolap('ParentChildHierarchy'), rolap('Level'),
-      ...['SumMeasure', 'CountMeasure', 'AvgMeasure', 'MinMeasure', 'MaxMeasure', 'NoneMeasure', 'TextAggMeasure', 'BitAggMeasure', 'PercentileMeasure', 'NthAggMeasure', 'CustomMeasure'].map(rolap)
-    ],
+    focus: ROLAP_FOCUS,
     alsoInTree: [all(ROLAP)],
     overview: [rel('Table')],
+    classTabs: ROLAP_FOCUS,
     testId: 'cwm.Rolap'
   },
   governance: {
@@ -195,18 +233,11 @@ export const ASPECTS: Record<string, Aspect> = {
     editorId: 'cwm-governance',
     title: 'Governance',
     icon: 'pi pi-shield',
-    focus: [
-      'DataProcessingRecord', 'DataProcessing', 'DataProtectionImpactAssessment',
-      'TransparencyAssessment', 'TransparencyClassRating',
-      'CriticalityAssessment', 'CriticalityRating',
-      'DeidentificationPolicy', 'PseudonymizationDomain',
-      'RetentionSchedule',
-      'LegalSource', 'RetentionObligation', 'DeletionObligation', 'RetentionHold', 'DeletionClass',
-      'AbsoluteChangeRule', 'RelativeChangeRule', 'RangeChangeRule', 'SamplingRule', 'ThrottleRule', 'ChangedValueRule', 'SwingingDoorRule', 'HistorisationRule'
-    ],
+    focus: GOVERNANCE_FOCUS,
     // What the assessments, policies and schedules contain
     alsoInTree: GOVERNANCE.map(all),
     overview: ['Class', rel('Table')],
+    classTabs: GOVERNANCE_FOCUS,
     testId: 'cwm.Governance'
   },
   units: {
@@ -255,6 +286,24 @@ export const ASPECTS: Record<string, Aspect> = {
     focus: [{ name: 'Provider', ns: SENSINACT }, { name: 'Service', ns: SENSINACT }, 'ProviderMapping', 'ServiceMapping', 'ResourceMapping', 'AdminMapping'],
     alsoInTree: [all(SENSINACT), all(SENSINACT_MAPPING)],
     overview: ['Class'],
+    classTabs: [{ name: 'Provider', ns: SENSINACT }, { name: 'Service', ns: SENSINACT }, 'ProviderMapping', 'ServiceMapping', 'ResourceMapping', 'AdminMapping'],
     testId: 'cwm.Sensinact'
+  },
+  transformation: {
+    id: 'transformation',
+    editorId: 'cwm-transformation',
+    title: 'Transformation',
+    icon: 'pi pi-sync',
+    // Activities, steps, tasks and transformations; the flows show how they hang together
+    focus: [
+      'TransformationActivity', 'TransformationStep', 'TransformationTask',
+      'Transformation', 'TransformationMap', 'TransformationTree',
+      'ClassifierMap', 'DataObjectSet'
+    ].map(name => ({ name, ns: TRANSFORMATION })),
+    alsoInTree: [all(TRANSFORMATION)],
+    // What data object sets and maps name: classes and tables
+    overview: ['Class', rel('Table')],
+    flows: true,
+    testId: 'cwm.Transformation'
   }
 }

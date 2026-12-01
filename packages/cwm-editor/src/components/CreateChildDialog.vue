@@ -23,7 +23,7 @@ const props = defineProps<{
   index?: number
 }>()
 
-const emit = defineEmits<{ close: [] }>()
+const emit = defineEmits<{ close: []; created: [object: any] }>()
 
 const editing = inject(CWM_EDITING)!
 
@@ -75,7 +75,10 @@ function pick(c: any): void {
   if (!f) return
   let created: any = null
   editing.change(() => { created = createChild(props.parent, f, c, props.index) })
-  if (created) editing.select(created)
+  if (created) {
+    editing.select(created)
+    emit('created', created)
+  }
   close()
 }
 

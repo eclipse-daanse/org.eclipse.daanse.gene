@@ -2294,7 +2294,8 @@ const CWM_ASPECT_TABS: Record<string, { editorId: string; icon: string; title: s
   governance: { editorId: 'cwm-governance', icon: 'pi pi-shield', title: 'Governance' },
   units: { editorId: 'cwm-units', icon: 'pi pi-calculator', title: 'Units' },
   geo: { editorId: 'cwm-geo', icon: 'pi pi-globe', title: 'Geodaten' },
-  sensinact: { editorId: 'cwm-sensinact', icon: 'pi pi-wifi', title: 'sensiNact' }
+  sensinact: { editorId: 'cwm-sensinact', icon: 'pi pi-wifi', title: 'sensiNact' },
+  transformation: { editorId: 'cwm-transformation', icon: 'pi pi-sync', title: 'Transformation' }
 }
 
 /** A CWM file in an aspect view: the same loading, under a tab of its own (`<editorId>:<path>`). */

@@ -94,6 +94,15 @@ function constraintsFor(eClass: EClass): any[] {
   return entries
 }
 
+/** Removes the constraint documents a C-OCL file registered; the index starts anew */
+function dropConstraintDocsOf(filePath: string): void {
+  const kept = allConstraintDocs.filter(entry => entry.sourceFile !== filePath)
+  if (kept.length === allConstraintDocs.length) return
+  allConstraintDocs.length = 0
+  allConstraintDocs.push(...kept)
+  constraintDocsGeneration++
+}
+
 // Derived attribute expressions: "ClassName.attrName" → OCL expression string
 const derivedExpressions = new Map<string, string>()
 
@@ -1688,13 +1697,15 @@ export function useProblemsService(options: OclServiceOptions = {}) {
 
     // Register validation constraints via ocl-langium parsing
     if (await loadOclModules()) {
+      // Loaded again (opened, saved): the file's former constraints go first, else they pile up
+      dropConstraintDocsOf(filePath)
       for (const constraint of constraintSet.constraints) {
         if (constraint.role === 'VALIDATION' && constraint.active) {
           try {
             const fullExpr = `context ${constraint.contextClass} inv ${constraint.name}: ${constraint.expression}`
             const doc = await parseOclExpression(fullExpr)
             if (doc) {
-              allConstraintDocs.push({ document: doc, contextClassName: constraint.contextClass, name: constraint.name })
+              allConstraintDocs.push({ document: doc, contextClassName: constraint.contextClass, name: constraint.name, sourceFile: filePath })
             }
             console.log(`[ProblemsService] Registered C-OCL validation constraint: ${constraint.name}`)
           } catch (e) {

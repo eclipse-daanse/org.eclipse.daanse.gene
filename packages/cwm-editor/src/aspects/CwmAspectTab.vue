@@ -9,6 +9,11 @@
  * the fields of an element that would take it; dropping it there links it.
  * The tree on the left shows the aspect's elements in full, the rest paler.
  *
+ * The relational mapping shows, instead of the rows, a tab per mapping set
+ * with only its board (`MappingBoards`). The transformations show their
+ * flows from the schedule down to the column (`TransformationFlows`), with
+ * the chosen element in full below, as the class tabs have it.
+ *
  * An aspect with class tabs (the databases) shows, instead of the rows
  * above, a tab per class: a sortable table of its objects - optionally with
  * what they own as a tree - and below it the picked object as its row in
@@ -20,6 +25,8 @@
 import { computed, inject, onBeforeUnmount, provide, ref, shallowRef, toRaw, watch } from 'tsm:vue'
 import CwmContextView from '../components/CwmContextView.vue'
 import GlossaryView from '../components/GlossaryView.vue'
+import MappingBoards from './MappingBoards.vue'
+import TransformationFlows from './TransformationFlows.vue'
 import { objectSlug } from '../composables/documentation'
 import { useSplitPane } from '../composables/splitPane'
 import { CWM_TAB_STATE, createTabState } from '../composables/tabState'
@@ -124,7 +131,9 @@ onBeforeUnmount(registerTabTools(props.tabId, {
   toggleOutline: () => contextView.value?.toggleOutline(),
   outlineOn: () => !!contextView.value?.outlineOn(),
   toggleOverview: () => { overviewOpen.value = !overviewOpen.value },
-  overviewOpen: () => overviewOpen.value
+  overviewOpen: () => overviewOpen.value,
+  // Mapping boards and transformation flows have no rows to fold, number or filter
+  rows: !(aspect.boards || aspect.flows)
 }))
 
 // A drag that ends outside the window leaves no marks behind
@@ -197,6 +206,19 @@ const tabObjects = computed(() => tabClasses.map(r => {
 
 /** Objects per tab, for the counts on the tabs */
 const tabCounts = computed(() => tabClasses.map((r, i) => tabObjects.value[i]!.filter(o => isOfClass(o, [r])).length))
+
+/** Until a tab is chosen, the first one with objects opens - the first class of an aspect may have none in the file */
+let tabChosen = false
+function chooseTab(i: number): void {
+  tabChosen = true
+  openTab(i)
+}
+watch(tabCounts, counts => {
+  if (tabChosen || counts[activeTab.value]) return
+  const i = counts.findIndex(n => n > 0)
+  if (i >= 0) openTab(i)
+}, { immediate: true })
+
 
 const scopeLabel = (o: any) => `${o.eClass?.()?.getName?.() ?? ''} ${displayName(o)}`
 
@@ -281,6 +303,11 @@ function showDetail(o: any): void {
   ctx?.selectObject?.(detail.value)
 }
 
+if (aspect.flows) {
+  // A click on an element of the flows - or a selection in the tree - shows it in full below
+  watch(() => ctx?.selectedObject?.value, o => { if (o) detail.value = toRaw(o) }, { immediate: true })
+}
+
 if (tabClasses.length) {
   // A selection - in the tree, or a jump from another view - shows below, on the tab of its class
   watch(() => ctx?.selectedObject?.value, o => {
@@ -321,7 +348,7 @@ function treeItemTestId(object: any): string {
               :aria-selected="i === activeTab"
               :class="{ active: i === activeTab, empty: !tabCounts[i] }"
               :data-testid="`${aspect.testId}.ClassTabs.Tab@${refName(c)}`"
-              @click="openTab(i)"
+              @click="chooseTab(i)"
             >{{ refName(c) }}<span class="n">{{ tabCounts[i] }}</span></button>
           </nav>
           <div v-if="scopes.length" class="scope-bar" :data-testid="`${aspect.testId}.Scopes`">
@@ -393,6 +420,24 @@ function treeItemTestId(object: any): string {
               </div>
             </div>
           </Teleport>
+        </div>
+        <MappingBoards v-else-if="aspect.boards" :context="ctx" :resource="resource" :test-id="`${aspect.testId}.Boards`" />
+        <div v-else-if="aspect.flows" ref="splitEl" class="split column">
+          <div class="pane main" :data-testid="`${aspect.testId}.Main`">
+            <TransformationFlows :context="ctx" :resource="resource" :test-id="`${aspect.testId}.Flows`" @top-object="topObject = $event" />
+          </div>
+          <div class="divider" @pointerdown="split.startDrag($event, splitEl)"></div>
+          <div class="pane side detail" :style="{ flexBasis: `${split.share.value}%` }" :data-testid="`${aspect.testId}.Detail`">
+            <div v-if="!detail" class="hint">Ein Element der Ansicht wählen — hier steht dann das Element im Ganzen.</div>
+            <CwmContextView
+              v-if="resource"
+              v-show="detail"
+              :context="ctx"
+              :root="detail ?? resource"
+              :row-filter="detailFilter"
+              :start-outline="false"
+            />
+          </div>
         </div>
         <div v-else ref="splitEl" class="split" :class="split.orientation.value">
           <div class="pane main" :data-testid="`${aspect.testId}.Main`">

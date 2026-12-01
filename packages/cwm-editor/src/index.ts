@@ -12,6 +12,7 @@ import { markRaw } from 'tsm:vue'
 import { CwmEditorTab, CwmContextView, CwmViewFilter } from './components'
 import { diagramRegistry } from './composables/diagrams'
 import { actionRegistry } from './composables/actions'
+import { constraintActions } from './composables/oclConstraints'
 import {
   addFieldDefaultsFromXmi,
   registerFieldDefaultsPackage,
@@ -38,6 +39,7 @@ export { addFieldDefaultsFromXmi, reloadWorkspaceFieldDefaults, fieldRule, FIELD
 /** The app dispatches this event on window once the workspace's models and instances are loaded */
 const WORKSPACE_LOADED = 'gene:workspace-loaded'
 const onWorkspaceLoaded = () => { void reloadWorkspaceFieldDefaults() }
+let dropConstraintActions: Array<() => void> = []
 
 export async function activate(context: ModuleContext): Promise<void> {
   context.log.info('Activating CWM Editor plugin...')
@@ -46,6 +48,9 @@ export async function activate(context: ModuleContext): Promise<void> {
   context.services.register('ui.cwm-editor.diagrams', diagramRegistry)
   // Actions menu per EClass (PH-4); plugins add their own
   context.services.register('ui.cwm-editor.actions', actionRegistry)
+  // The C-OCL constraints of a row's class: open them, or add one, in the constraint editor
+  const services = (id: string) => context.services.get<any>(id)
+  dropConstraintActions = constraintActions(services).map(a => actionRegistry.register(a))
 
   // Field rules (CR-2): kept in the workspace file; legacy *.fielddefaults.xmi are still read
   await registerFieldDefaultsPackage()
@@ -90,6 +95,8 @@ export async function deactivate(context: ModuleContext): Promise<void> {
   setEditorConfigForFieldRules(null)
   context.services.unregister('ui.cwm-editor.components')
   context.services.unregister('ui.cwm-editor.diagrams')
+  dropConstraintActions.forEach(drop => drop())
+  dropConstraintActions = []
   context.services.unregister('ui.cwm-editor.actions')
   window.removeEventListener(WORKSPACE_LOADED, onWorkspaceLoaded)
   context.services.unregister('ui.cwm-editor.fielddefaults')

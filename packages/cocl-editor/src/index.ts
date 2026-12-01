@@ -12,10 +12,12 @@ import coclCommandsEcore from '../model/cocl-commands.ecore?raw'
 // Re-export components
 export { CoclEditor, CoclEditorTab } from './components'
 export { setTabDocument, tabDocument, closeTabDocument, openTabIds, type CoclDocument } from './composables/tabDocuments'
+export { requestFocus, type FocusRequest } from './composables/focusRequests'
 
 // Import for service registration
 import { CoclEditor, CoclEditorTab } from './components'
 import { setTabDocument, tabDocument, closeTabDocument, openTabIds } from './composables/tabDocuments'
+import { requestFocus } from './composables/focusRequests'
 
 // Type imports
 import type { PanelRegistry, ActivityRegistry, PerspectiveManager } from 'ui-perspectives'
@@ -36,7 +38,9 @@ export async function activate(context: ModuleContext): Promise<void> {
     setTabDocument,
     tabDocument,
     closeTabDocument,
-    openTabIds
+    openTabIds,
+    // Another view opening a file at a class: its constraints, or a new one
+    requestFocus
   })
 
   // Register cocl-editor perspective
