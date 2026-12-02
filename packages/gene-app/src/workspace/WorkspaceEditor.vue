@@ -3,8 +3,9 @@
  * The workspace tab while a workspace is loaded: what it consists of, in
  * which state each part is, and the means to change that.
  *
- * Models and instances can be opened, added and removed, Atlas connections
- * connected and disconnected. The constraint files are those beside the
+ * Models and instances can be opened, added and removed. Below them come the
+ * sections plugins contribute (`gene.workspace.sections`) - the Atlas
+ * connections, when the Atlas plugin is loaded - with their own actions. The constraint files are those beside the
  * workspace file - they are opened here, not declared. Presentation (icons,
  * views, widgets, actions) stays in the settings dialog; this links there.
  *
@@ -15,9 +16,10 @@
  * what is loaded or connected belongs to the open workspace.
  */
 import { ref } from 'tsm:vue'
+import type { WorkspaceSectionAction } from 'gene-contracts'
 import type { EntryStatus, OverviewEntry, WorkspaceOverview } from '../services/workspaceOverview'
 
-export type SectionKind = 'model' | 'instance' | 'constraints' | 'atlas' | 'resolver'
+export type SectionKind = 'model' | 'instance' | 'constraints' | 'resolver'
 
 export interface AddableFile {
   name: string
@@ -40,8 +42,8 @@ const emit = defineEmits<{
   open: [kind: SectionKind, entry: OverviewEntry]
   remove: [kind: SectionKind, entry: OverviewEntry]
   add: [kind: 'model' | 'instance', file: AddableFile]
-  connect: [entry: OverviewEntry]
-  disconnect: [entry: OverviewEntry]
+  /** An action of a contributed section */
+  action: [action: WorkspaceSectionAction]
   settings: [section: string]
   openWorkspace: []
 }>()
@@ -76,6 +78,11 @@ function showsStatus(status: EntryStatus): boolean {
 
 function addable(kind: 'model' | 'instance'): AddableFile[] {
   return kind === 'model' ? props.addableModels : props.addableInstances
+}
+
+/** A location behind a URI scheme (atlas://, https://) is no file to open */
+function isRemote(location: string): boolean {
+  return /^[a-z][a-z0-9+.-]*:\/\//i.test(location)
 }
 
 function tone(status: EntryStatus): string {
@@ -178,7 +185,7 @@ function tone(status: EntryStatus): string {
               v-if="!readonly"
               class="ws-icon-btn"
               title="Öffnen"
-              :disabled="entry.status === 'missing' || entry.location.startsWith('atlas://')"
+              :disabled="entry.status === 'missing' || isRemote(entry.location)"
               @click="emit('open', section.kind, entry)"
             >
               <i class="pi pi-external-link"></i>
@@ -214,15 +221,20 @@ function tone(status: EntryStatus): string {
         <p v-else class="ws-empty">Keine .c-ocl-Dateien neben der Workspace-Datei.</p>
       </section>
 
-      <!-- Atlas connections -->
-      <section class="ws-section" data-testid="gene.WorkspaceEditor.atlas">
+      <!-- Contributed sections (gene.workspace.sections) -->
+      <section
+        v-for="section in overview.sections"
+        :key="section.id"
+        class="ws-section"
+        :data-testid="`gene.WorkspaceEditor.${section.id}`"
+      >
         <div class="ws-section-head">
-          <i class="pi pi-globe"></i>
-          <span class="ws-section-title">Atlas</span>
-          <span class="ws-count">{{ overview.atlas.length }}</span>
+          <i :class="section.icon"></i>
+          <span class="ws-section-title">{{ section.title }}</span>
+          <span class="ws-count">{{ section.entries.length }}</span>
         </div>
-        <ul v-if="overview.atlas.length" class="ws-list">
-          <li v-for="entry in overview.atlas" :key="entry.key" class="ws-row">
+        <ul v-if="section.entries.length" class="ws-list">
+          <li v-for="entry in section.entries" :key="entry.key" class="ws-row">
             <span class="ws-dot" :class="`ws-dot--${tone(entry.status)}`"></span>
             <div class="ws-row-text">
               <span class="ws-row-label">{{ entry.label }}</span>
@@ -233,26 +245,20 @@ function tone(status: EntryStatus): string {
             <span v-if="showsStatus(entry.status)" class="ws-status" :class="`ws-status--${tone(entry.status)}`">{{ STATUS_LABEL[entry.status] }}</span>
             <template v-if="!readonly">
               <button
-                v-if="entry.status === 'connected' || entry.status === 'connecting'"
+                v-for="action in section.actions(entry)"
+                :key="action.id"
                 class="ws-icon-btn"
-                title="Trennen"
-                @click="emit('disconnect', entry)"
+                :title="action.title"
+                :disabled="action.disabled"
+                :data-testid="`gene.WorkspaceEditor.${section.id}.${action.id}`"
+                @click="emit('action', action)"
               >
-                <i class="pi pi-times-circle"></i>
-              </button>
-              <button
-                v-else
-                class="ws-icon-btn"
-                title="Verbinden"
-                :disabled="entry.status === 'disabled'"
-                @click="emit('connect', entry)"
-              >
-                <i class="pi pi-sync"></i>
+                <i :class="action.icon"></i>
               </button>
             </template>
           </li>
         </ul>
-        <p v-else class="ws-empty">Keine Atlas-Verbindungen eingetragen.</p>
+        <p v-else class="ws-empty">{{ section.emptyText }}</p>
       </section>
 
       <!-- Resolvers: edited in the settings dialog -->

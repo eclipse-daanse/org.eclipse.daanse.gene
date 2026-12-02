@@ -17,6 +17,8 @@ import { PrimeVue, Aura, Tooltip, Button } from 'tsm:primevue'
 import { useSharedEditorConfig } from '@/services/useEditorConfig'
 export type { EditorConfigService } from '@/services/useEditorConfig'
 import appCommandsEcore from '../model/app-commands.ecore?raw'
+import { METAMODEL_SOURCES, WORKSPACE_SECTIONS } from 'gene-contracts'
+import { metamodelSources, workspaceSections } from './services/contributions'
 
 /*
  * Die Dateiansichten. Als Komponenten exportiert — der Loader liest die
@@ -37,6 +39,10 @@ export async function activate(context: ModuleContext): Promise<void> {
 
   // Get TSM system from services (registered by main.ts)
   const tsm = context.services.getRequired('tsm.system')
+
+  // Places plugins add to - there before the app asks for them
+  context.services.register(METAMODEL_SOURCES, metamodelSources)
+  context.services.register(WORKSPACE_SECTIONS, workspaceSections)
 
   // Create Vue app
   app = createApp(AppComponent)

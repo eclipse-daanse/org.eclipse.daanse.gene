@@ -5,11 +5,13 @@
  * - Local filesystem (File System Access API)
  * - Git repositories
  * - IndexedDB storage
+ * - whatever plugins add as source providers (`gene.filesystem.providers`)
  */
 
 import { ref, computed, reactive } from 'tsm:vue'
 import type { FileEntry, FileFilter, FileTreeNode, FileSource, SourceType } from '../types'
 import { getFileIcon, getSourceIcon, isWorkspaceFile } from '../types'
+import { sourceProviderFor } from '../sourceProviders'
 
 /**
  * Check if File System Access API is supported
@@ -204,34 +206,23 @@ export function useFileSystem() {
   }
 
   /**
-   * Add a Model Atlas source
+   * Add a source of a type a plugin provides (`gene.filesystem.providers`).
+   * Null when no provider for the type is registered.
    */
-  /**
-   * `auth` only describes **how** to authenticate (kind and user) — the secret
-   * lives in the session store of `storage-model-atlas` and is carried
-   * nowhere. The old `token` parameter stays for callers that still pass one;
-   * it then counts as Bearer.
-   */
-  function addAtlasSource(
-    name: string,
-    baseUrl: string,
-    scopeName: string,
-    token?: string,
-    auth?: { kind: 'none' | 'bearer' | 'basic'; user?: string }
-  ): FileSource {
+  function addProviderSource(type: string, name: string, data: Record<string, unknown>): FileSource | null {
+    const provider = sourceProviderFor(type)
+    if (!provider) return null
     const source: FileSource = {
-      id: `atlas-${Date.now()}`,
+      id: `${type}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       name,
-      type: 'model-atlas',
-      icon: getSourceIcon('model-atlas'),
+      type,
+      icon: provider.icon,
       connected: false, // Need to connect first
-      data: { baseUrl, scopeName, token, auth }
+      data
     }
 
     sources.value.push(source)
     filesBySource.set(source.id, [])
-    // Auto-connect
-    refreshSource(source.id)
     return source
   }
 
@@ -282,9 +273,11 @@ export function useFileSystem() {
         case 'git':
           files = await scanGitRepo(source.data, sourceId)
           break
-        case 'model-atlas':
-          files = await scanAtlasScope(source.data, sourceId)
-          break
+        default: {
+          const provider = sourceProviderFor(source.type)
+          if (!provider) throw new Error(`No provider for source type '${source.type}'`)
+          files = (await provider.scan(source.data, sourceId)) as FileEntry[]
+        }
       }
 
       filesBySource.set(sourceId, files)
@@ -384,119 +377,6 @@ export function useFileSystem() {
   }
 
   /**
-   * Scan a Model Atlas scope and build file tree using EMFTs for XMI parsing
-   */
-  async function scanAtlasScope(data: any, sourceId: string): Promise<FileEntry[]> {
-    const { baseUrl, scopeName, token, auth } = data
-
-    // Import EMFTs-based client and parsers from storage-model-atlas
-    const { ModelAtlasClient, parseScopeXmi, parseMetadataListXmi } = await import('storage-model-atlas')
-
-    const client = new ModelAtlasClient({ baseUrl, token, auth })
-
-    // Get scope using XMI and parse with EMFTs
-    const scopeXmi = await client.getScope(scopeName)
-    if (!scopeXmi) throw new Error(`Scope '${scopeName}' not found`)
-
-    const scope = parseScopeXmi(scopeXmi)
-    if (!scope) throw new Error(`Failed to parse scope '${scopeName}'`)
-
-    // Get registries and stages from the parsed Scope EObject
-    const registries = scope.registries || []
-
-    // Ob eine Registry Schemas oder Objekte fuehrt, sagt der Server ueber
-    // Registry.type ('SCHEMA'). Frueher wurde das am Namen geraten
-    // (registryName === 'schema'), was nur bei Servern zutraf, die ihre
-    // Schema-Registry genau so nennen — bei 'atlas-schema-registry' landeten
-    // Ecore-Schemas als .xmi im Baum und die Modell-Aktionen fehlten.
-    const istSchemaRegistry = (r: any): boolean => r?.type === 'SCHEMA'
-
-    const registryNames: string[] = registries.map((r: any) => r.name)
-    // Nur wenn der Scope keine Schema-Registry ausweist, den Kurzweg
-    // '/schema' als eigenen Ordner anbieten — sonst waere er leer.
-    if (!registries.some(istSchemaRegistry) && !registryNames.includes('schema')) {
-      registryNames.unshift('schema')
-    }
-
-    const entries: FileEntry[] = []
-
-    for (const registryName of registryNames) {
-      const registryEntry: FileEntry = {
-        name: registryName,
-        path: registryName,
-        isDirectory: true,
-        sourceId,
-        children: []
-      }
-
-      // Get stages from registry definition or use defaults
-      const registry = registries.find((r: any) => r.name === registryName)
-      const stages: string[] = registry?.stages?.map((s: any) => s.name) || ['draft', 'review', 'approved', 'release']
-      // Zwei verschiedene Fragen, die frueher ein Flag beantworten musste:
-      //   isSchema        -> ist der Inhalt ein Metamodell? (Endung, Aktionen)
-      //   nutztKurzweg    -> ueber '/schema/...' abrufen oder ueber
-      //                      '/registries/<name>/...'?
-      // Der Kurzweg gilt nur fuer die synthetische 'schema'-Registry; eine
-      // echte Registry wird immer ueber ihren Namen angesprochen, auch wenn
-      // sie Schemas fuehrt.
-      const isSchema = registry ? istSchemaRegistry(registry) : registryName === 'schema'
-      const nutztKurzweg = !registry && registryName === 'schema'
-
-      for (const stageName of stages) {
-        const stageEntry: FileEntry = {
-          name: stageName,
-          path: `${registryName}/${stageName}`,
-          isDirectory: true,
-          sourceId,
-          children: []
-        }
-
-        try {
-          let metadataXmi: string
-          if (nutztKurzweg) {
-            metadataXmi = await client.listSchemas(scopeName, stageName)
-          } else {
-            metadataXmi = await client.listObjects(scopeName, registryName, stageName)
-          }
-
-          // Parse metadata list XMI with EMFTs
-          const metadataList = parseMetadataListXmi(metadataXmi)
-
-          for (const meta of metadataList) {
-            const fileName = meta.objectName
-              ? `${meta.objectName}${isSchema ? '.ecore' : '.xmi'}`
-              : `${meta.objectId}${isSchema ? '.ecore' : '.xmi'}`
-            const ext = isSchema ? '.ecore' : '.xmi'
-
-            stageEntry.children!.push({
-              name: fileName,
-              path: `${registryName}/${stageName}/${fileName}`,
-              isDirectory: false,
-              sourceId,
-              extension: ext,
-              isWorkspace: ext === '.wsp' || ext === '.workspace',
-              handle: {
-                atlasBaseUrl: baseUrl, scopeName, token, auth,
-                registryName, stage: stageName,
-                objectId: meta.objectId, isSchema, nutztKurzweg,
-                metadata: meta
-              }
-            })
-          }
-        } catch {
-          // Stage not available - skip
-        }
-
-        registryEntry.children!.push(stageEntry)
-      }
-
-      entries.push(registryEntry)
-    }
-
-    return entries
-  }
-
-  /**
    * Read a text file
    */
   async function readTextFile(entry: FileEntry): Promise<string> {
@@ -519,32 +399,11 @@ export function useFileSystem() {
       case 'git':
         // TODO: Implement
         throw new Error('Git read not implemented')
-      case 'model-atlas': {
-        /*
-         * Through the client, not through a fetch of our own: the client knows
-         * the paths, the authentication and the second attempt after a 401.
-         * The copy that used to live here built its URLs itself — and encoded
-         * the nsUri differently from every other caller.
-         */
-        const h = entry.handle
-        if (!h?.atlasBaseUrl) throw new Error('No Atlas handle for file')
-        const { ModelAtlasClient } = await import('storage-model-atlas')
-        const client = new ModelAtlasClient({
-          baseUrl: h.atlasBaseUrl,
-          token: h.token,
-          auth: h.auth
-        })
-
-        // The '/schema' shortcut is for the synthetic registry only; a real
-        // schema registry is addressed by its name (otherwise 400).
-        const content = h.nutztKurzweg
-          ? await client.getSchemaContent(h.scopeName, h.stage, h.objectId)
-          : await client.getObjectContent(h.scopeName, h.registryName, h.stage, h.objectId)
-        if (content === null) throw new Error(`Atlas read failed: ${entry.path}`)
-        return content
+      default: {
+        const provider = sourceProviderFor(source.type)
+        if (!provider) throw new Error('Unknown source type')
+        return provider.read(entry)
       }
-      default:
-        throw new Error('Unknown source type')
     }
   }
 
@@ -573,30 +432,11 @@ export function useFileSystem() {
       case 'git':
         // TODO: Implement
         throw new Error('Git write not implemented')
-      case 'model-atlas': {
-        // Through the client here as well — same paths, same authentication
-        const h = entry.handle
-        if (!h?.atlasBaseUrl) throw new Error('No Atlas handle for file')
-        const { ModelAtlasClient } = await import('storage-model-atlas')
-        const client = new ModelAtlasClient({
-          baseUrl: h.atlasBaseUrl,
-          token: h.token,
-          auth: h.auth
-        })
-
-        // The '/schema' shortcut is for the synthetic registry only; a real
-        // schema registry is addressed by its name (otherwise 400).
-        if (h.nutztKurzweg) {
-          await client.updateSchemaContent(h.scopeName, h.stage, h.objectId, content)
-        } else {
-          await client.updateObjectContent(h.scopeName, h.registryName, h.stage, h.objectId, content, {
-            version: '1.0.0'
-          })
-        }
-        break
+      default: {
+        const provider = sourceProviderFor(source.type)
+        if (!provider?.write) throw new Error(`Cannot write to a ${source.type} source`)
+        await provider.write(entry, content)
       }
-      default:
-        throw new Error('Unknown source type')
     }
   }
 
@@ -966,7 +806,7 @@ export function useFileSystem() {
     addLocalSource,
     addIndexedDBSource,
     addGitSource,
-    addAtlasSource,
+    addProviderSource,
     removeSource,
     getSource,
 

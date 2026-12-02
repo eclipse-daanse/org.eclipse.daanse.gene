@@ -1,6 +1,6 @@
 /**
  * The metamodel resolver looks where the instance loader looks: registry first,
- * then the workspace's .ecore files, then the Atlas providers.
+ * then the workspace's .ecore files, then the sources plugins contribute.
  */
 import { describe, it, expect, beforeEach } from 'vitest'
 import { EPackageRegistry, BasicEPackage } from '@emfts/core'
@@ -42,8 +42,7 @@ describe('Metamodell-Aufloesung des Hosts', () => {
     const resolver = createMetamodelResolver({
       fileSystem: () => fakeWorkspace([{ path: 'model/sensor.ecore', content: ECORE }, { path: 'model/other.ecore', content: ECORE.replace(NS, 'http://test/other') }]),
       workspaceSourceId: () => 'ws',
-      modelBrowser: () => modelBrowser,
-      editorConfig: () => null
+      modelBrowser: () => modelBrowser
     })
     const result = await resolver.resolve([NS])
     expect(result.resolved).toEqual([NS])
@@ -59,8 +58,7 @@ describe('Metamodell-Aufloesung des Hosts', () => {
     const resolver = createMetamodelResolver({
       fileSystem: () => fakeWorkspace([{ path: 'model/sensor.ecore', content: ECORE }]),
       workspaceSourceId: () => 'ws',
-      modelBrowser: () => modelBrowser,
-      editorConfig: () => null
+      modelBrowser: () => modelBrowser
     })
     const result = await resolver.resolve([NS])
     expect(result.resolved).toEqual([NS])
@@ -71,11 +69,72 @@ describe('Metamodell-Aufloesung des Hosts', () => {
     const resolver = createMetamodelResolver({
       fileSystem: () => fakeWorkspace([]),
       workspaceSourceId: () => 'ws',
-      modelBrowser: () => modelBrowser,
-      editorConfig: () => null
+      modelBrowser: () => modelBrowser
     })
     const result = await resolver.resolve(['http://test/nowhere'])
     expect(result.resolved).toEqual([])
     expect(result.missing).toEqual(['http://test/nowhere'])
+  })
+
+  describe('beigetragene Quellen (Atlas-Plugin)', () => {
+    it('ohne geladenes Plugin wird nur Registry und Workspace gefragt', async () => {
+      const resolver = createMetamodelResolver({
+        fileSystem: () => fakeWorkspace([]),
+        workspaceSourceId: () => 'ws',
+        modelBrowser: () => modelBrowser,
+        sources: () => []
+      })
+      const result = await resolver.resolve([NS])
+      expect(result.missing).toEqual([NS])
+      expect(result.searched).toEqual([])
+      expect(loaded).toEqual([])
+    })
+
+    it('mit einer Quelle laedt sie, was der Workspace nicht hat - unter <id>:<nsURI>', async () => {
+      const asked: string[][] = []
+      const resolver = createMetamodelResolver({
+        fileSystem: () => fakeWorkspace([]),
+        workspaceSourceId: () => 'ws',
+        modelBrowser: () => modelBrowser,
+        sources: () => [{
+          id: 'atlas',
+          async fetch(nsURIs: string[]) {
+            asked.push(nsURIs)
+            return { found: new Map([[NS, ECORE]]), searched: ['main@release'] }
+          }
+        }]
+      })
+      const result = await resolver.resolve([NS])
+      expect(asked).toEqual([[NS]])
+      expect(result.resolved).toEqual([NS])
+      expect(result.searched).toEqual(['main@release'])
+      expect(loaded).toEqual([`atlas:${NS}`])
+    })
+
+    it('fragt eine Quelle nicht nach dem, was der Workspace schon fand', async () => {
+      const asked: string[][] = []
+      const resolver = createMetamodelResolver({
+        fileSystem: () => fakeWorkspace([{ path: 'model/sensor.ecore', content: ECORE }]),
+        workspaceSourceId: () => 'ws',
+        modelBrowser: () => modelBrowser,
+        sources: () => [{ id: 'atlas', async fetch(n: string[]) { asked.push(n); return { found: new Map(), searched: [] } } }]
+      })
+      await resolver.resolve([NS])
+      expect(asked).toEqual([])
+    })
+
+    it('eine fehlschlagende Quelle haelt die naechste nicht auf', async () => {
+      const resolver = createMetamodelResolver({
+        fileSystem: () => fakeWorkspace([]),
+        workspaceSourceId: () => 'ws',
+        modelBrowser: () => modelBrowser,
+        sources: () => [
+          { id: 'broken', async fetch() { throw new Error('offline') } },
+          { id: 'atlas', async fetch() { return { found: new Map([[NS, ECORE]]), searched: ['x'] } } }
+        ]
+      })
+      const result = await resolver.resolve([NS])
+      expect(result.resolved).toEqual([NS])
+    })
   })
 })

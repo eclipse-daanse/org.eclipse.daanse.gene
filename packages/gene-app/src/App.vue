@@ -30,7 +30,10 @@ function isOclSource(s: string | null | undefined): boolean { return !!s && OCL_
 import type { PerspectiveManager } from 'ui-perspectives'
 import { registerWorkspaceActions } from './services/WorkspaceActionService'
 import { createEditorFront, type EditorFrontService } from './layout/editorFront'
-import { prepareAtlasResolution, registerUsedModels } from './services/atlasResolution'
+import { prepareMetamodelConverter } from './services/metamodelConverter'
+import { registerUsedModels } from './services/usedModels'
+import { metamodelSources, workspaceSections } from './services/contributions'
+import { RESOLVER_KINDS, type ContributionRegistry, type ResolverKind, type WorkspaceSectionAction } from 'gene-contracts'
 import type { WorkspaceActionService, FileEntryLike } from './services/WorkspaceActionService'
 
 // EditorContext injection key (matches the one in editorContext.ts)
@@ -124,13 +127,12 @@ function openAtlasUploadDialog(
 // Register as TSM service for cross-plugin access
 tsm.registerService('gene.atlas.openUpload', openAtlasUploadDialog)
 
-// Metamodelle per nsURI - die eine Kette (Registry, Workspace, Atlas) fuer alle Plugins
+// Metamodelle per nsURI - die eine Kette (Registry, Workspace, beigetragene Quellen) fuer alle Plugins
 tsm.registerService('gene.metamodel.resolver', createMetamodelResolver({
   fileSystem: () => tsm.getService('gene.filesystem'),
   workspaceSourceId: () => currentWorkspaceEntry.value?.sourceId,
   modelBrowser: () => (modelBrowserComposables.value as any) ?? tsm.getService('ui.model-browser.composables'),
-  editorConfig: () => getGlobalEditorConfig(),
-  atlasBrowser: () => tsm.getService('gene.atlas.browser')
+  sources: () => metamodelSources.items.value
 }))
 
 // XMI Load result type
@@ -1836,34 +1838,34 @@ async function reloadFailedInstanceFiles(sourceId: string) {
 
 // Handle adding instances (.xmi file) to the workspace
 /**
- * Installs the Atlas route for missing metamodels before loading.
+ * Installs the route for missing metamodels before loading - from the
+ * contributed metamodel sources (the Atlas plugin, when loaded).
  *
  * Since @emfts/core 0.3 the loader fetches them itself (emf.ts#88): it collects
  * the unknown nsURIs, gets them through the resource set's URI converter and
- * parses again. All that is said here is where it may look — in the scope the
- * file came from, including its inherited parents.
+ * parses again. All that is said here is where it may look.
  *
- * Returns the providers, for the message afterwards.
+ * Returns where it looks, for the message afterwards.
  */
 async function prepareMetamodelResolution(
   entry: any,
   filePath: string
-): Promise<{ searched: string[]; providers: unknown[] }> {
+): Promise<{ searched: string[] }> {
   try {
-    const setup = await prepareAtlasResolution(entry, {
-      editorConfig: getGlobalEditorConfig(),
-      atlasBrowser: tsm.getService<any>('gene.atlas.browser'),
-      instanceTreeComposables: instanceTreeComposables.value as any
-    })
+    const setup = await prepareMetamodelConverter(
+      entry,
+      metamodelSources.items.value,
+      (instanceTreeComposables.value as any)?.setPackageURIConverter
+    )
     console.log(
       '[App] Metamodell-Aufloesung fuer', entry?.name || filePath,
       '- Fundstellen:', setup.searched.join(' | ') || '(keine)',
       setup.note ? `- ${setup.note}` : ''
     )
-    return { searched: setup.searched, providers: setup.providers }
+    return { searched: setup.searched }
   } catch (e) {
     console.warn('[App] Metamodell-Aufloesung liess sich nicht einhaengen:', e)
-    return { searched: [], providers: [] }
+    return { searched: [] }
   }
 }
 
@@ -2529,6 +2531,29 @@ function findWorkspaceFile(location: string, workspace: any = currentWorkspaceEn
   return null
 }
 
+/**
+ * What plugins add to the workspace view: their sections, the resolver kinds
+ * they provide, notes on model locations of theirs. Without the plugin there
+ * is nothing of it - no Atlas section, no Atlas resolver.
+ */
+function contributedOverviewParts(config: unknown, live: boolean) {
+  const kinds = tsm.getService<ContributionRegistry<ResolverKind>>(RESOLVER_KINDS)
+  const sources = metamodelSources.items.value
+  return {
+    config,
+    live,
+    sections: workspaceSections.items.value,
+    resolverKinds: new Set(['LOCAL', ...(kinds?.items.value ?? []).map((k: ResolverKind) => k.kind)]),
+    describeLocation: (location: string) => {
+      for (const source of sources) {
+        const note = source.describeLocation?.(location)
+        if (note) return note
+      }
+      return undefined
+    },
+  }
+}
+
 const workspaceOverview = computed(() => {
   const workspace = currentWorkspaceEntry.value
   const editorConfig = getGlobalEditorConfig()
@@ -2539,7 +2564,6 @@ const workspaceOverview = computed(() => {
   const tabIds = new Set<string>(
     (layoutStateService.value?.useLayoutState?.()?.state.editorTabs ?? []).map((t: any) => t.id))
   const instanceSources = toArray(editorConfig.instanceSources?.value)
-  const atlas = tsm.getService<any>('gene.atlas.browser')
   const fs = tsm.getService<any>('gene.filesystem')
   const tree = (workspace.sourceId && fs?.filesBySource?.get(workspace.sourceId)) || []
 
@@ -2556,13 +2580,12 @@ const workspaceOverview = computed(() => {
   return buildWorkspaceOverview({
     modelSources: toArray(editorConfig.modelSources?.value),
     instanceSources,
-    atlasConnections: config ? toArray(readFeature(config, 'atlasConnections')) : [],
     resolvers: toArray(readFeature(editorConfig.packageResolverChain?.value, 'resolvers')),
+    ...contributedOverviewParts(config, true),
     loadedModels,
     openInstances,
     constraintFiles: constraintFilesBeside(workspace.path, tree).map((f: any) => f.path),
     loadedConstraints: loadedConstraintFiles.value,
-    liveAtlas: atlas?.connections?.value ?? [],
     fileExists: (location) => !!findWorkspaceFile(location),
   })
 })
@@ -2637,13 +2660,12 @@ watch(selectedFile, async (file: any) => {
     const overview = buildWorkspaceOverview({
       modelSources: toArray(readFeature(config, 'modelSources')),
       instanceSources: toArray(readFeature(config, 'instanceSources')),
-      atlasConnections: toArray(readFeature(config, 'atlasConnections')),
       resolvers: toArray(readFeature(readFeature(config, 'packageResolverChain'), 'resolvers')),
+      ...contributedOverviewParts(config, false),
       loadedModels: new Map(),
       openInstances: new Set(),
       constraintFiles: constraintFilesBeside(file.path, tree).map((f: any) => f.path),
       loadedConstraints: new Set(),
-      liveAtlas: [],
       fileExists: (location) => !!findWorkspaceFile(location, file),
     })
     const name = readFeature(config, 'name')
@@ -2704,40 +2726,6 @@ async function addWorkspaceFile(kind: 'model' | 'instance', file: AddableFile): 
   else await handleInstanceAdd(entry, content)
 }
 
-function liveAtlasConnectionOf(entry: OverviewEntry): any | null {
-  const atlas = tsm.getService<any>('gene.atlas.browser')
-  const baseUrl = readFeature(entry.source, 'baseUrl')
-  const scopeName = readFeature(entry.source, 'scopeName')
-  return (atlas?.connections?.value ?? []).find((c: any) => c.baseUrl === baseUrl && c.scopeName === scopeName) ?? null
-}
-
-async function connectWorkspaceAtlas(entry: OverviewEntry): Promise<void> {
-  const atlas = tsm.getService<any>('gene.atlas.browser')
-  if (!atlas) return
-  const live = liveAtlasConnectionOf(entry)
-  try {
-    if (live) {
-      await atlas.reconnect(live.id)
-      return
-    }
-    const token = readFeature(entry.source, 'token')
-    await atlas.connect({
-      baseUrl: readFeature(entry.source, 'baseUrl'),
-      scopeName: readFeature(entry.source, 'scopeName'),
-      token: token || '',
-      authKind: readFeature(entry.source, 'authKind') || (token ? 'bearer' : 'none'),
-      user: readFeature(entry.source, 'user') || undefined,
-    })
-  } catch (e) {
-    console.warn('[Workspace] Connecting to the Atlas failed:', e)
-  }
-}
-
-function disconnectWorkspaceAtlas(entry: OverviewEntry): void {
-  const live = liveAtlasConnectionOf(entry)
-  if (live) tsm.getService<any>('gene.atlas.browser')?.disconnect(live.id)
-}
-
 /**
  * Die Workspace-Vorschau in der Mitte — solange keine Datei offen ist.
  *
@@ -2789,8 +2777,9 @@ function zeigeWorkspaceVorschau(layout: any): void {
             onOpen: openWorkspaceEntry,
             onRemove: removeWorkspaceEntry,
             onAdd: addWorkspaceFile,
-            onConnect: connectWorkspaceAtlas,
-            onDisconnect: disconnectWorkspaceAtlas,
+            onAction: (action: WorkspaceSectionAction) => {
+              Promise.resolve(action.run()).catch((e) => console.warn('[Workspace] Action failed:', action.id, e))
+            },
             onSettings: (section: string) =>
               tsm.getService<any>('gene.eventbus')?.emit?.('show-workspace-settings', { section }),
           })

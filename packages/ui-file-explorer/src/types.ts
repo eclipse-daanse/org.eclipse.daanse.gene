@@ -10,7 +10,8 @@
 /**
  * Source types for the file explorer
  */
-export type SourceType = 'local' | 'git' | 'indexeddb' | 'model-atlas'
+/** Built-in types, or one a plugin provides (`gene.filesystem.providers`) */
+export type SourceType = 'local' | 'git' | 'indexeddb' | (string & {})
 
 /**
  * Represents a file/folder source (mount point)
@@ -108,7 +109,6 @@ export const FILE_ICONS: Record<string, string> = {
   'source-local': 'pi pi-folder',
   'source-git': 'pi pi-github',
   'source-indexeddb': 'pi pi-database',
-  'source-model-atlas': 'pi pi-globe',
 
   // Special files
   'workspace': 'pi pi-box',

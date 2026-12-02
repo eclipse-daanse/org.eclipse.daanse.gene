@@ -14,6 +14,8 @@ import { Button } from 'tsm:primevue'
 import { Dialog } from 'tsm:primevue'
 import type { StorageStrategy } from 'ui-perspectives'
 import type { EditorConfigService } from 'gene-app'
+import type { ResolverKind } from 'gene-contracts'
+import { knownResolverKinds } from '../resolverKinds'
 
 const props = defineProps<{
   visible: boolean
@@ -343,19 +345,40 @@ const canSave = computed(() => !!editorConfig?.workspaceFileEntry?.value)
 
 // === Package Resolvers ===
 
-const resolverKindOptions = [
-  { label: 'Local Registry', value: 'LOCAL' },
-  { label: 'Model Atlas', value: 'MODEL_ATLAS' }
-]
+/*
+ * The kinds on offer: the local registry, and what loaded plugins provide
+ * (`gene.resolver.kinds`). Without the Atlas plugin there is no Atlas kind -
+ * and a resolver of that kind in the workspace is not shown either.
+ */
+const resolverKinds = computed<ResolverKind[]>(() => knownResolverKinds())
+const resolverKindOptions = computed(() => resolverKinds.value.map((k) => ({ label: k.label, value: k.kind })))
 
-const newResolver = ref({
-  name: '',
-  kind: 'MODEL_ATLAS' as string,
-  baseUrl: '',
-  scopeName: '',
-  stage: 'release',
-  token: ''
+function kindOf(kind: unknown): ResolverKind | undefined {
+  return resolverKinds.value.find((k) => k.kind === String(kind))
+}
+
+/** A contributed kind comes first, as the Atlas did before; otherwise the local registry */
+function freshResolver(kind?: string) {
+  const chosen = kindOf(kind) ?? resolverKinds.value.find((k) => k.kind !== 'LOCAL') ?? resolverKinds.value[0]!
+  const values: Record<string, string> = {}
+  for (const field of chosen.fields) values[field.name] = field.initial ?? ''
+  return { name: '', kind: chosen.kind, values }
+}
+
+const newResolver = ref(freshResolver())
+watch(() => newResolver.value.kind, (kind) => {
+  if (Object.keys(newResolver.value.values).join() !== (kindOf(kind)?.fields ?? []).map((f) => f.name).join()) {
+    newResolver.value = { ...freshResolver(kind), name: newResolver.value.name }
+  }
 })
+// A kind arriving after the dialog was built (plugin loaded later) is offered first
+watch(() => resolverKinds.value.length, () => {
+  if (!newResolver.value.name && !Object.values(newResolver.value.values).some(Boolean)) newResolver.value = freshResolver()
+})
+
+const newResolverIncomplete = computed(() =>
+  (kindOf(newResolver.value.kind)?.fields ?? []).some((f) => f.required && !newResolver.value.values[f.name])
+)
 
 const resolversList = computed(() => {
   const ec = editorConfig as any
@@ -374,17 +397,24 @@ const resolversList = computed(() => {
 
   if (!resolvers) return []
   const arr = typeof resolvers.toArray === 'function' ? resolvers.toArray() : resolvers
-  return Array.from(arr).map((r: any, index: number) => ({
-    index,
-    name: getFeatureValue(r, 'name') || '',
-    kind: getFeatureValue(r, 'kind') || 'LOCAL',
-    enabled: getFeatureValue(r, 'enabled') ?? true,
-    baseUrl: getFeatureValue(r, 'baseUrl') || '',
-    scopeName: getFeatureValue(r, 'scopeName') || '',
-    stage: getFeatureValue(r, 'stage') || 'release',
-    token: getFeatureValue(r, 'token') || '',
-    _original: r
-  }))
+  return Array.from(arr)
+    .map((r: any, index: number) => {
+      const kind = String(getFeatureValue(r, 'kind') || 'LOCAL')
+      const known = kindOf(kind)
+      const values: Record<string, string> = {}
+      for (const field of known?.fields ?? []) values[field.name] = String(getFeatureValue(r, field.name) ?? '')
+      return {
+        index,
+        name: getFeatureValue(r, 'name') || '',
+        kind,
+        known,
+        enabled: getFeatureValue(r, 'enabled') ?? true,
+        details: known?.describe?.(values) ?? '',
+        _original: r
+      }
+    })
+    // A kind no loaded plugin provides is not shown; it stays in the workspace
+    .filter((r) => !!r.known)
 })
 
 const autoResolveReferences = computed(() => {
@@ -409,18 +439,19 @@ function addResolver() {
   const ec = editorConfig as any
   if (!ec?.addPackageResolver) return
 
+  const kind = kindOf(newResolver.value.kind)
+  if (!kind) return
+  const values: Record<string, string | undefined> = {}
+  for (const field of kind.fields) values[field.name] = newResolver.value.values[field.name] || field.initial || undefined
   ec.addPackageResolver({
-    name: newResolver.value.name || (newResolver.value.kind === 'MODEL_ATLAS' ? 'Atlas Server' : 'Local'),
-    kind: newResolver.value.kind,
+    name: newResolver.value.name || kind.defaultName,
+    kind: kind.kind,
     enabled: true,
-    baseUrl: newResolver.value.baseUrl || undefined,
-    scopeName: newResolver.value.scopeName || undefined,
-    stage: newResolver.value.stage || 'release',
-    token: newResolver.value.token || undefined
+    ...values
   })
 
   // Reset form
-  newResolver.value = { name: '', kind: 'MODEL_ATLAS', baseUrl: '', scopeName: '', stage: 'release', token: '' }
+  newResolver.value = freshResolver(kind.kind)
 }
 
 function removeResolver(index: number) {
@@ -445,7 +476,7 @@ function toggleResolver(resolver: any) {
 }
 
 function formatKind(kind: string): string {
-  return kind === 'MODEL_ATLAS' ? 'Model Atlas' : 'Local'
+  return kindOf(kind)?.label ?? kind
 }
 </script>
 
@@ -689,58 +720,32 @@ function formatKind(kind: string): string {
                     <input
                       v-model="newResolver.name"
                       class="resolver-input"
-                      placeholder="e.g. Company Atlas"
+                      placeholder="e.g. Company Server"
                     />
                   </div>
                 </div>
-                <template v-if="newResolver.kind === 'MODEL_ATLAS'">
-                  <div class="form-row">
-                    <div class="field">
-                      <label>Server URL</label>
-                      <input
-                        v-model="newResolver.baseUrl"
-                        class="resolver-input"
-                        placeholder="http://localhost:8185/rest"
-                      />
-                    </div>
+                <div
+                  v-for="field in kindOf(newResolver.kind)?.fields ?? []"
+                  :key="field.name"
+                  class="form-row"
+                >
+                  <div class="field">
+                    <label>{{ field.label }}</label>
+                    <input
+                      v-model="newResolver.values[field.name]"
+                      class="resolver-input"
+                      :type="field.type ?? 'text'"
+                      :placeholder="field.placeholder"
+                    />
                   </div>
-                  <div class="form-row">
-                    <div class="field">
-                      <label>Scope</label>
-                      <input
-                        v-model="newResolver.scopeName"
-                        class="resolver-input"
-                        placeholder="main"
-                      />
-                    </div>
-                    <div class="field">
-                      <label>Stage</label>
-                      <input
-                        v-model="newResolver.stage"
-                        class="resolver-input"
-                        placeholder="release"
-                      />
-                    </div>
-                  </div>
-                  <div class="form-row">
-                    <div class="field">
-                      <label>Token (optional)</label>
-                      <input
-                        v-model="newResolver.token"
-                        class="resolver-input"
-                        type="password"
-                        placeholder="Bearer token"
-                      />
-                    </div>
-                  </div>
-                </template>
+                </div>
                 <div class="form-row">
                   <div class="field-action">
                     <Button
                       icon="pi pi-plus"
                       label="Add Resolver"
                       @click="addResolver"
-                      :disabled="newResolver.kind === 'MODEL_ATLAS' && (!newResolver.baseUrl || !newResolver.scopeName)"
+                      :disabled="newResolverIncomplete"
                     />
                   </div>
                 </div>
@@ -769,7 +774,7 @@ function formatKind(kind: string): string {
                   <div class="resolver-header">
                     <div class="resolver-left">
                       <span class="resolver-order">{{ idx + 1 }}</span>
-                      <i :class="resolver.kind === 'MODEL_ATLAS' ? 'pi pi-globe' : 'pi pi-folder'"></i>
+                      <i :class="resolver.known?.icon ?? 'pi pi-folder'"></i>
                       <span class="resolver-name">{{ resolver.name || formatKind(resolver.kind) }}</span>
                       <span class="resolver-kind-badge">{{ formatKind(resolver.kind) }}</span>
                     </div>
@@ -789,16 +794,12 @@ function formatKind(kind: string): string {
                         rounded
                         severity="danger"
                         size="small"
-                        @click="removeResolver(idx)"
+                        @click="removeResolver(resolver.index)"
                       />
                     </div>
                   </div>
-                  <div v-if="resolver.kind === 'MODEL_ATLAS'" class="resolver-details">
-                    <span class="resolver-url">{{ resolver.baseUrl }}</span>
-                    <span class="resolver-sep">/</span>
-                    <span class="resolver-scope">{{ resolver.scopeName }}</span>
-                    <span class="resolver-sep">@</span>
-                    <span class="resolver-stage">{{ resolver.stage }}</span>
+                  <div v-if="resolver.details" class="resolver-details">
+                    <span class="resolver-url">{{ resolver.details }}</span>
                   </div>
                 </div>
               </div>

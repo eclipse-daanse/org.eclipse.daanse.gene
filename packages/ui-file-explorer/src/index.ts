@@ -41,6 +41,11 @@ export async function activate(context: ModuleContext): Promise<void> {
   const { fileActionRegistry } = await import('./fileActions')
   context.services.register('gene.file.actions', fileActionRegistry)
 
+  // Contribution point: source types beyond local, IndexedDB and Git
+  const { fileSourceProviders } = await import('./sourceProviders')
+  const { FILE_SOURCE_PROVIDERS } = await import('gene-contracts')
+  context.services.register(FILE_SOURCE_PROVIDERS, fileSourceProviders)
+
   // Note: restoreLocalSources() requires a user gesture for requestPermission().
   // It is called from the Recent Workspaces list on click, not automatically.
 
@@ -152,6 +157,7 @@ export async function deactivate(context: ModuleContext): Promise<void> {
 
   context.services.unregister('gene.filesystem')
   context.services.unregister('gene.file.actions')
+  context.services.unregister('gene.filesystem.providers')
   context.services.unregister('ui.file-explorer.components')
   context.services.unregister('ui.file-explorer.composables')
 

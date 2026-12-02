@@ -8,16 +8,25 @@
  *
  * Since @emfts/core 0.3 the loader fetches it itself (emf.ts#88): it collects
  * the unknown nsURIs, gets them through the resource set's URI converter and
- * parses again. `prepareAtlasResolution` only installs the Atlas converter for
- * that — with the providers of the scope the file came from, including its
- * inherited parents. See #152.
+ * parses again. The Atlas plugin's metamodel source hands the core the Atlas
+ * converter for that — with the providers of the scope the file came from,
+ * including its inherited parents. See #152.
+ *
+ * Moved here from gene-app with the code: the explorer source type and the
+ * metamodel source are the plugin's contributions now, and this is what they
+ * did before.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, beforeAll, afterAll } from 'vitest'
 import { useFileSystem } from 'ui-file-explorer'
 import { loadInstancesFromXMI } from 'ui-instance-tree'
 import { setPackageURIConverter } from 'ui-instance-tree'
-import { prepareAtlasResolution } from '../services/atlasResolution'
 import { ModelAtlasClient } from 'storage-model-atlas'
+import { fileSourceProviders } from '../../../ui-file-explorer/src/sourceProviders'
+import { prepareMetamodelConverter } from '../../../gene-app/src/services/metamodelConverter'
+import { atlasFileSourceProvider } from '../contributions/fileSource'
+import { createAtlasMetamodelSource } from '../contributions/metamodelSource'
+import { createMetamodelResolver } from '../../../gene-app/src/services/metamodelResolver'
+import { BasicEPackage, EPackageRegistry } from '@emfts/core'
 
 const NS = 'https://example.org/person/1.0.0'
 /** Its own nsURI for the inheritance case — NS is long registered by then. */
@@ -121,13 +130,13 @@ function fakeAtlas(url: string): Response {
   return new Response('not found', { status: 404 })
 }
 
-/** Installs the Atlas converter for this entry, the way the app does. */
+/** Installs the converter for this entry, the way the app does - with the Atlas source as the only one. */
 async function installConverter(entry: unknown, editorConfig?: unknown, atlasBrowser?: unknown) {
-  return prepareAtlasResolution(entry, {
-    editorConfig,
-    atlasBrowser: atlasBrowser as never,
-    instanceTreeComposables: { setPackageURIConverter },
+  const source = createAtlasMetamodelSource({
+    editorConfig: () => editorConfig,
+    atlasBrowser: () => atlasBrowser as never,
   })
+  return prepareMetamodelConverter(entry, [source], setPackageURIConverter as never)
 }
 
 /** Workspace settings with one Model Atlas resolver, as the settings dialog writes them. */
@@ -142,12 +151,17 @@ function resolverSettings(resolver: Record<string, unknown>) {
 /** The scope in the explorer, as after "Add Source → Model Atlas". */
 async function atlasSource() {
   const fs = useFileSystem()
-  const source = fs.addAtlasSource(`jena-${Math.random()}`, '/atlas/rest', 'jena')
+  const source = fs.addProviderSource('model-atlas', `jena-${Math.random()}`, { baseUrl: '/atlas/rest', scopeName: 'jena' })!
   await fs.refreshSource(source.id)
   return { fs, source }
 }
 
 describe('instance from the Model Atlas', () => {
+  // The plugin is loaded: its explorer source type is registered
+  let unregister: () => void
+  beforeAll(() => { unregister = fileSourceProviders.register(atlasFileSourceProvider) })
+  afterAll(() => unregister())
+
   beforeEach(() => {
     requested = []
     inherited = false
@@ -216,6 +230,15 @@ describe('instance from the Model Atlas', () => {
     expect(setup.note).toMatch(/keine Fundstelle/)
   })
 
+  it('without the plugin the explorer has no Atlas source type', () => {
+    unregister()
+    try {
+      expect(useFileSystem().addProviderSource('model-atlas', 'jena', { baseUrl: '/atlas/rest', scopeName: 'jena' })).toBeNull()
+    } finally {
+      unregister = fileSourceProviders.register(atlasFileSourceProvider)
+    }
+  })
+
   it('the schema may live in the inherited platform scope', async () => {
     // The scope itself does not hold it — its registry listing does not carry
     // inherited schemas. Without the parent chain it would stay unfindable.
@@ -277,6 +300,39 @@ describe('instance from the Model Atlas', () => {
     }
     const setup = await installConverter({ name: 'x.xmi', path: 'x.xmi' }, undefined, browser)
     expect(setup.searched).toEqual([])
-    expect(setup.note).toMatch(/kein Atlas verbunden/)
+    expect(setup.note).toMatch(/keine Fundstelle/)
+  })
+
+  it('the metamodel resolver finds the schema through the Atlas source - as gene.metamodel.resolver did', async () => {
+    const { fs, source } = await atlasSource()
+    const instance = fs.getFileByPath(source.id, 'configurations/draft/persons.xmi')
+    const NS_RESOLVER = 'https://example.org/resolver/1.0.0'
+    const loaded: string[] = []
+    const atlas = createAtlasMetamodelSource({ editorConfig: () => undefined, atlasBrowser: () => undefined })
+    // The scope serves the schema under this nsURI too
+    const original = atlas.fetch
+    atlas.fetch = async (nsURIs, entry) => {
+      const result = await original([NS], entry)
+      return { found: new Map([...result.found].map(([, c]) => [NS_RESOLVER, c.replace(NS, NS_RESOLVER)])), searched: result.searched }
+    }
+    const resolver = createMetamodelResolver({
+      fileSystem: () => null,
+      workspaceSourceId: () => undefined,
+      modelBrowser: () => ({
+        // The model browser's part, reduced: what it was handed lands in the registry
+        async loadEcoreFile(content: string, sourceFile: string) {
+          loaded.push(sourceFile)
+          expect(content).toContain(`nsURI="${NS_RESOLVER}"`)
+          const pkg = new BasicEPackage()
+          pkg.setName('resolver'); pkg.setNsURI(NS_RESOLVER)
+          EPackageRegistry.INSTANCE.set(NS_RESOLVER, pkg)
+        },
+      }),
+      sources: () => [atlas],
+    })
+    const result = await resolver.resolve([NS_RESOLVER], instance)
+    expect(result.resolved).toEqual([NS_RESOLVER])
+    expect(result.searched).toContain('jena/atlas-schema-registry/draft')
+    expect(loaded).toEqual([`atlas:${NS_RESOLVER}`])
   })
 })
