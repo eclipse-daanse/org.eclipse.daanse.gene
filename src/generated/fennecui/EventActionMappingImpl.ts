@@ -6,12 +6,13 @@
  */
 
 import { BasicEObject } from '@emfts/core';
-import type { EClass, EStructuralFeature } from '@emfts/core';
-import type { EventSpec } from './EventSpec';
-import type { ParameterOverride } from './ParameterOverride';
-import { ExecuteMode } from './ExecuteMode';
-import type { EventActionMapping } from './EventActionMapping';
-import { FennecuiPackage } from './FennecuiPackage';
+import { createContainmentEList, createBasicEList } from '@emfts/core';
+import type { EClass, EStructuralFeature, EList, EReference } from '@emfts/core';
+import type { EventSpec } from './EventSpec.js';
+import type { ParameterOverride } from './ParameterOverride.js';
+import { ExecuteMode } from './ExecuteMode.js';
+import type { EventActionMapping } from './EventActionMapping.js';
+import { FennecuiPackage } from './FennecuiPackage.js';
 
 /**
  * Implementation of EventActionMapping
@@ -37,8 +38,8 @@ export class EventActionMappingImpl extends BasicEObject implements EventActionM
   private _order: number = 0;
   private _event?: EventSpec;
   private _condition?: string;
-  private _actionRefs: string[] = [];
-  private _parameterOverrides: ParameterOverride[] = [];
+  private _actionRefs!: EList<string>;
+  private _parameterOverrides!: EList<ParameterOverride>;
   private _debounceMs: number = 0;
   private _executeMode: ExecuteMode = ExecuteMode.ALL;
 
@@ -194,52 +195,18 @@ export class EventActionMappingImpl extends BasicEObject implements EventActionM
     }
   }
 
-  get actionRefs(): string[] {
+  get actionRefs(): EList<string> {
+    if (!this._actionRefs) {
+      this._actionRefs = createBasicEList<any>(this, this.eClass().getEStructuralFeature('actionRefs')!);
+    }
     return this._actionRefs;
   }
 
-  set actionRefs(value: string[]) {
-    const oldValue = this._actionRefs;
-    this._actionRefs = value;
-    if (this.eDeliver()) {
-      this.eNotify({
-        getNotifier: () => this,
-        getEventType: () => 1, // SET
-        getFeature: () => this.eClass().getEStructuralFeature(EventActionMappingImpl.ACTION_REFS),
-        getOldValue: () => oldValue,
-        getNewValue: () => value,
-        getPosition: () => -1,
-        wasSet: () => true,
-        isTouch: () => false,
-        isReset: () => false,
-        getFeatureID: () => EventActionMappingImpl.ACTION_REFS,
-        merge: () => false
-      });
+  get parameterOverrides(): EList<ParameterOverride> {
+    if (!this._parameterOverrides) {
+      this._parameterOverrides = createContainmentEList<any>(this, this.eClass().getEStructuralFeature('parameterOverrides') as EReference);
     }
-  }
-
-  get parameterOverrides(): ParameterOverride[] {
     return this._parameterOverrides;
-  }
-
-  set parameterOverrides(value: ParameterOverride[]) {
-    const oldValue = this._parameterOverrides;
-    this._parameterOverrides = value;
-    if (this.eDeliver()) {
-      this.eNotify({
-        getNotifier: () => this,
-        getEventType: () => 1, // SET
-        getFeature: () => this.eClass().getEStructuralFeature(EventActionMappingImpl.PARAMETER_OVERRIDES),
-        getOldValue: () => oldValue,
-        getNewValue: () => value,
-        getPosition: () => -1,
-        wasSet: () => true,
-        isTouch: () => false,
-        isReset: () => false,
-        getFeatureID: () => EventActionMappingImpl.PARAMETER_OVERRIDES,
-        merge: () => false
-      });
-    }
   }
 
   get debounceMs(): number {
@@ -354,11 +321,13 @@ export class EventActionMappingImpl extends BasicEObject implements EventActionM
         super.eSet(feature, newValue);
         break;
       case EventActionMappingImpl.ACTION_REFS:
-        this.actionRefs = newValue as string[];
+        this.actionRefs.clear();
+        this.actionRefs.addAll(newValue as any[]);
         super.eSet(feature, newValue);
         break;
       case EventActionMappingImpl.PARAMETER_OVERRIDES:
-        this.parameterOverrides = newValue as ParameterOverride[];
+        this.parameterOverrides.clear();
+        this.parameterOverrides.addAll(newValue as any[]);
         super.eSet(feature, newValue);
         break;
       case EventActionMappingImpl.DEBOUNCE_MS:
@@ -393,9 +362,9 @@ export class EventActionMappingImpl extends BasicEObject implements EventActionM
       case EventActionMappingImpl.CONDITION:
         return this._condition !== undefined;
       case EventActionMappingImpl.ACTION_REFS:
-        return this._actionRefs !== undefined && this._actionRefs.length > 0;
+        return this._actionRefs !== undefined && !this._actionRefs.isEmpty();
       case EventActionMappingImpl.PARAMETER_OVERRIDES:
-        return this._parameterOverrides !== undefined && this._parameterOverrides.length > 0;
+        return this._parameterOverrides !== undefined && !this._parameterOverrides.isEmpty();
       case EventActionMappingImpl.DEBOUNCE_MS:
         return this._debounceMs !== 0;
       case EventActionMappingImpl.EXECUTE_MODE:
@@ -430,10 +399,10 @@ export class EventActionMappingImpl extends BasicEObject implements EventActionM
         this._condition = undefined;
         return;
       case EventActionMappingImpl.ACTION_REFS:
-        this._actionRefs = [];
+        if (this._actionRefs) this._actionRefs.clear();
         return;
       case EventActionMappingImpl.PARAMETER_OVERRIDES:
-        this._parameterOverrides = [];
+        if (this._parameterOverrides) this._parameterOverrides.clear();
         return;
       case EventActionMappingImpl.DEBOUNCE_MS:
         this._debounceMs = 0;

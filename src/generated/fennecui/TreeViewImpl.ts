@@ -6,10 +6,11 @@
  */
 
 import { BasicEObject } from '@emfts/core';
-import type { EClass, EStructuralFeature } from '@emfts/core';
-import type { TreeFilter } from './TreeFilter';
-import type { TreeView } from './TreeView';
-import { FennecuiPackage } from './FennecuiPackage';
+import { createContainmentEList } from '@emfts/core';
+import type { EClass, EStructuralFeature, EList, EReference } from '@emfts/core';
+import type { TreeFilter } from './TreeFilter.js';
+import type { TreeView } from './TreeView.js';
+import { FennecuiPackage } from './FennecuiPackage.js';
 
 /**
  * Implementation of TreeView
@@ -31,7 +32,7 @@ export class TreeViewImpl extends BasicEObject implements TreeView {
   private _name?: string;
   private _description?: string;
   private _enabled: boolean = true;
-  private _filters: TreeFilter[] = [];
+  private _filters!: EList<TreeFilter>;
   private _showInActivityBar: boolean = false;
   private _perspectiveIcon?: string;
   private _perspectiveOrder: number = 100;
@@ -140,28 +141,11 @@ export class TreeViewImpl extends BasicEObject implements TreeView {
     }
   }
 
-  get filters(): TreeFilter[] {
-    return this._filters;
-  }
-
-  set filters(value: TreeFilter[]) {
-    const oldValue = this._filters;
-    this._filters = value;
-    if (this.eDeliver()) {
-      this.eNotify({
-        getNotifier: () => this,
-        getEventType: () => 1, // SET
-        getFeature: () => this.eClass().getEStructuralFeature(TreeViewImpl.FILTERS),
-        getOldValue: () => oldValue,
-        getNewValue: () => value,
-        getPosition: () => -1,
-        wasSet: () => true,
-        isTouch: () => false,
-        isReset: () => false,
-        getFeatureID: () => TreeViewImpl.FILTERS,
-        merge: () => false
-      });
+  get filters(): EList<TreeFilter> {
+    if (!this._filters) {
+      this._filters = createContainmentEList<any>(this, this.eClass().getEStructuralFeature('filters') as EReference);
     }
+    return this._filters;
   }
 
   get showInActivityBar(): boolean {
@@ -288,7 +272,8 @@ export class TreeViewImpl extends BasicEObject implements TreeView {
         super.eSet(feature, newValue);
         break;
       case TreeViewImpl.FILTERS:
-        this.filters = newValue as TreeFilter[];
+        this.filters.clear();
+        this.filters.addAll(newValue as any[]);
         super.eSet(feature, newValue);
         break;
       case TreeViewImpl.SHOW_IN_ACTIVITY_BAR:
@@ -323,7 +308,7 @@ export class TreeViewImpl extends BasicEObject implements TreeView {
       case TreeViewImpl.ENABLED:
         return this._enabled !== true;
       case TreeViewImpl.FILTERS:
-        return this._filters !== undefined && this._filters.length > 0;
+        return this._filters !== undefined && !this._filters.isEmpty();
       case TreeViewImpl.SHOW_IN_ACTIVITY_BAR:
         return this._showInActivityBar !== false;
       case TreeViewImpl.PERSPECTIVE_ICON:
@@ -354,7 +339,7 @@ export class TreeViewImpl extends BasicEObject implements TreeView {
         this._enabled = true;
         return;
       case TreeViewImpl.FILTERS:
-        this._filters = [];
+        if (this._filters) this._filters.clear();
         return;
       case TreeViewImpl.SHOW_IN_ACTIVITY_BAR:
         this._showInActivityBar = false;

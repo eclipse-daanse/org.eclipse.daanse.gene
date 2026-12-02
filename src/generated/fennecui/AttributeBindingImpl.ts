@@ -7,8 +7,8 @@
 
 import { BasicEObject } from '@emfts/core';
 import type { EClass, EStructuralFeature } from '@emfts/core';
-import type { AttributeBinding } from './AttributeBinding';
-import { FennecuiPackage } from './FennecuiPackage';
+import type { AttributeBinding } from './AttributeBinding.js';
+import { FennecuiPackage } from './FennecuiPackage.js';
 
 /**
  * Implementation of AttributeBinding

@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { useSharedViews } from '../composables/useViews'
 
-const views = useSharedViews()
+/** Whose filter is chosen - the instance editor's unless an editor names its own */
+const props = defineProps<{ scope?: string }>()
+
+const views = useSharedViews(props.scope)
 
 function select(id: string | null) {
   views.setActiveView(id)

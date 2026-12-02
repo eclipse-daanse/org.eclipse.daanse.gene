@@ -29,14 +29,16 @@
     "plugins:watch:indexeddb": "npm run watch:tsm --workspace=storage-indexeddb",
     "plugins:watch:git": "npm run watch:tsm --workspace=storage-git",
     "generate": "emfts-codegen generate -m learn/fennec-generic-ui.ecore -c learn/fennec-generic-ui.genconfig -o src/generated",
-    "generate:storage": "npm run generate --workspace=storage-model"
+    "generate:storage": "npm run generate --workspace=storage-model",
+    "cwm-models:sync": "node scripts/sync-cwm-models.js",
+    "cwm-models:check": "node scripts/sync-cwm-models.js --check"
   },
   "dependencies": {
     "@eclipse-daanse/org.eclipse.daanse.feel.langium": "^0.0.1-next.1",
     "@eclipse-daanse/org.eclipse.daanse.feel.lsp.worker": "^0.0.1-next.2",
     "@eclipse-daanse/tsm": "^0.1.0-next.1",
     "@emfts/codec.jsonschema": "^0.0.1-next.1",
-    "@emfts/core": "^0.3.0-next.4",
+    "@emfts/core": "^0.3.0-next.6",
     "@emfts/ocl.engine": "^0.0.1-next.1",
     "@emfts/ocl.langium": "^0.0.1-next.1",
     "@emfts/ocl.lsp.worker": "^0.0.1-next.2",
@@ -77,7 +79,7 @@
     "vue-router": "^4.6.4"
   },
   "devDependencies": {
-    "@emfts/codegen": "^0.0.1-next.1",
+    "@emfts/codegen": "^0.0.2-next.13",
     "@originjs/vite-plugin-federation": "^1.4.1",
     "@playwright/test": "^1.59.1",
     "@tsconfig/node24": "^24.0.3",
@@ -101,6 +103,6 @@
     "vue-tsc": "^3.2.2"
   },
   "overrides": {
-    "@emfts/core": "^0.3.0-next.4"
+    "@emfts/core": "^0.3.0-next.6"
   }
 }

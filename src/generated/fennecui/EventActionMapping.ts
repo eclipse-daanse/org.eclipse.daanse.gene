@@ -5,10 +5,10 @@
  * @generated
  */
 
-import type { EObject } from '@emfts/core';
-import type { EventSpec } from './EventSpec';
-import type { ParameterOverride } from './ParameterOverride';
-import type { ExecuteMode } from './ExecuteMode';
+import type { EObject, EList, BasicEObject, EClass, EStructuralFeature } from '@emfts/core';
+import type { EventSpec } from './EventSpec.js';
+import type { ParameterOverride } from './ParameterOverride.js';
+import type { ExecuteMode } from './ExecuteMode.js';
 
 /**
  * EventActionMapping
@@ -21,8 +21,8 @@ export interface EventActionMapping extends EObject {
   order?: number;
   event: EventSpec;
   condition?: string;
-  actionRefs: string[];
-  parameterOverrides: ParameterOverride[];
+  actionRefs: EList<string>;
+  parameterOverrides: EList<ParameterOverride>;
   debounceMs?: number;
   executeMode?: ExecuteMode;
 

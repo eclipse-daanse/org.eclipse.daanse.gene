@@ -11,6 +11,7 @@ import {
   unregisterEditorArt,
   alleEditorArten,
   setEditorZuordnungen,
+  setWorkspaceKind,
   kandidatenFuer,
   editorFuer,
   wurzelNsUri,
@@ -30,6 +31,7 @@ const SHOP_ECORE = `<?xml version="1.0" encoding="UTF-8"?>
 beforeEach(() => {
   for (const art of alleEditorArten()) unregisterEditorArt(art.id)
   setEditorZuordnungen([])
+  setWorkspaceKind(null)
   registerEditorArt({ id: 'instance', name: 'Instanzen', extensions: ['.xmi'] })
   registerEditorArt({ id: 'metamodel', name: 'Metamodell', extensions: ['.ecore'] })
   registerEditorArt({ id: 'xmi', name: 'XMI-Text', extensions: ['.xmi', '.ecore', '.xml'], priority: -10 })
@@ -106,5 +108,39 @@ describe('Die Ansicht, mit der geoeffnet wird', () => {
 
   it('sagt nichts, wenn keine Ansicht passt', () => {
     expect(editorFuer('notizen.txt')).toBeNull()
+  })
+})
+
+describe('views by the kind of the open workspace', () => {
+  beforeEach(() => {
+    registerEditorArt({ id: 'cwm-map', name: 'CWM-Editor', extensions: ['.xmi'], priority: -3, workspaceKind: 'cwm' })
+    registerEditorArt({ id: 'cwm-units', name: 'CWM-Einheiten', extensions: ['.xmi'], priority: -9, workspaceKind: 'cwm' })
+  })
+
+  it('without a workspace every view is offered, as before', () => {
+    expect(kandidatenFuer('a.xmi').map((a) => a.id)).toEqual(['instance', 'cwm-map', 'cwm-units', 'xmi'])
+  })
+
+  it('in an EMF workspace the CWM views are not offered', () => {
+    setWorkspaceKind('emf')
+    expect(kandidatenFuer('a.xmi').map((a) => a.id)).toEqual(['instance', 'xmi'])
+    expect(editorFuer('a.xmi')!.id).toBe('instance')
+  })
+
+  it('in a CWM workspace the CWM views come first - the CWM editor opens', () => {
+    setWorkspaceKind('cwm')
+    expect(kandidatenFuer('a.xmi').map((a) => a.id)).toEqual(['cwm-map', 'cwm-units', 'instance', 'xmi'])
+    expect(editorFuer('a.xmi')!.id).toBe('cwm-map')
+  })
+
+  it('a workspace rule naming a view of another kind does not apply', () => {
+    setWorkspaceKind('emf')
+    setEditorZuordnungen([{ pattern: '*.xmi', editorId: 'cwm-map' }])
+    expect(editorFuer('a.xmi')!.id).toBe('instance')
+  })
+
+  it('a view that matches the metamodel still beats the kind', () => {
+    setWorkspaceKind('cwm')
+    expect(editorFuer('instances/mapping.xmi', EORM_XMI)!.id).toBe('eorm')
   })
 })

@@ -5,8 +5,8 @@
  * @generated
  */
 
-import type { EObject } from '@emfts/core';
-import type { AbstractAction } from './AbstractAction';
+import type { EObject, BasicEObject, EClass, EStructuralFeature } from '@emfts/core';
+import type { AbstractAction } from './AbstractAction.js';
 
 /**
  * QuickAction

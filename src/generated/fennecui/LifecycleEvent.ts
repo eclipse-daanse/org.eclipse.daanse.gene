@@ -5,9 +5,9 @@
  * @generated
  */
 
-import type { EObject } from '@emfts/core';
-import type { EventSpec } from './EventSpec';
-import type { LifecycleEventType } from './LifecycleEventType';
+import type { EObject, BasicEObject, EClass, EStructuralFeature } from '@emfts/core';
+import type { EventSpec } from './EventSpec.js';
+import type { LifecycleEventType } from './LifecycleEventType.js';
 
 /**
  * LifecycleEvent

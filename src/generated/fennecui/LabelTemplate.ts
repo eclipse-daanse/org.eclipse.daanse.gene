@@ -5,8 +5,8 @@
  * @generated
  */
 
-import type { EObject } from '@emfts/core';
-import type { AttributeBinding } from './AttributeBinding';
+import type { EObject, EList, BasicEObject, EClass, EStructuralFeature } from '@emfts/core';
+import type { AttributeBinding } from './AttributeBinding.js';
 
 /**
  * LabelTemplate
@@ -14,6 +14,6 @@ import type { AttributeBinding } from './AttributeBinding';
  */
 export interface LabelTemplate extends EObject {
   pattern?: string;
-  bindings: AttributeBinding[];
+  bindings: EList<AttributeBinding>;
 
 }

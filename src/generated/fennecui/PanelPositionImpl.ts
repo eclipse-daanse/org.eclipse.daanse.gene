@@ -7,9 +7,9 @@
 
 import { BasicEObject } from '@emfts/core';
 import type { EClass, EStructuralFeature } from '@emfts/core';
-import { PanelLocation } from './PanelLocation';
-import type { PanelPosition } from './PanelPosition';
-import { FennecuiPackage } from './FennecuiPackage';
+import { PanelLocation } from './PanelLocation.js';
+import type { PanelPosition } from './PanelPosition.js';
+import { FennecuiPackage } from './FennecuiPackage.js';
 
 /**
  * Implementation of PanelPosition

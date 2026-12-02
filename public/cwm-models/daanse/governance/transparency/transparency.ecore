@@ -1,0 +1,438 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+/*********************************************************************
+* Copyright (c) 2026 Contributors to the Eclipse Foundation.
+*
+* This program and the accompanying materials are made
+* available under the terms of the Eclipse Public License 2.0
+* which is available at https://www.eclipse.org/legal/epl-2.0/
+*
+* SPDX-License-Identifier: EPL-2.0
+**********************************************************************/
+-->
+<ecore:EPackage xmi:version="2.0" xmlns:xmi="http://www.omg.org/XMI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xmlns:ecore="http://www.eclipse.org/emf/2002/Ecore" name="transparency" nsURI="https://www.daanse.org/spec/org.eclipse.daanse.cwm.model.daanse.governance.transparency"
+    nsPrefix="transparency">
+  <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+    <details key="documentation" value="Package of models for transparency obligation assessment according to the Thuringian Transparency Act (ThuerTG). How long published information is kept is a retention obligation of the model obligations, how its personal data is de-identified a policy of the model deidentification; the legal sources of an assessment are obligations::LegalSource documents that name it."/>
+    <details key="caption.de" value="Transparenzpflichten ThuerTG"/>
+    <details key="caption.en" value="Transparency Obligations ThuerTG"/>
+    <details key="modelName" value="Transparency"/>
+    <details key="copyrightText" value="Copyright (c) 2026 Contributors to the Eclipse Foundation.&#xA;&#xA;This program and the accompanying materials are made&#xA;available under the terms of the Eclipse Public License 2.0&#xA;which is available at https://www.eclipse.org/legal/epl-2.0/&#xA;&#xA;SPDX-License-Identifier: EPL-2.0"/>
+    <details key="oSGiCompatible" value="true"/>
+    <details key="basePackage" value="org.eclipse.daanse.cwm.model.daanse.governance"/>
+    <details key="resource" value="XMI"/>
+    <details key="prefix" value="Transparency"/>
+    <details key="literalsInterface" value="true"/>
+    <details key="loadInitialization" value="false"/>
+  </eAnnotations>
+  <eAnnotations source="http://www.eclipse.org/emf/2002/Ecore">
+    <details key="invocationDelegates" value="http://www.eclipse.org/emf/2002/Ecore/OCL"/>
+    <details key="settingDelegates" value="http://www.eclipse.org/emf/2002/Ecore/OCL"/>
+    <details key="validationDelegates" value="http://www.eclipse.org/emf/2002/Ecore/OCL"/>
+  </eAnnotations>
+  <eAnnotations source="http://www.eclipse.org/emf/2002/Ecore/OCL">
+    <details key="hiddenOpposites" value="true"/>
+  </eAnnotations>
+  <eClassifiers xsi:type="ecore:EEnum" name="PublicationMode">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="Publication mode according to ThuerTG: proactive (§5/§6), on request (§9-§15) or excluded (§12/§13)"/>
+      <details key="caption.de" value="Veroeffentlichungsart"/>
+      <details key="caption.en" value="Publication Mode"/>
+    </eAnnotations>
+    <eLiterals name="UNEDITED" literal="UNEDITED">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Unedited"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="PROACTIVE_MANDATORY" value="1" literal="PROACTIVE_MANDATORY">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Mandatory proactive publication according to §5/§6 ThuerTG"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="PROACTIVE_OPTIONAL" value="2" literal="PROACTIVE_OPTIONAL">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Voluntary proactive publication"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="ON_REQUEST" value="3" literal="ON_REQUEST">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Access only on request according to §9-§15 ThuerTG"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="EXCLUDED" value="4" literal="EXCLUDED">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Excluded from publication according to §12/§13 ThuerTG"/>
+      </eAnnotations>
+    </eLiterals>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EEnum" name="TransparencyCategory">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="Information categories according to §6 para. 3 no. 2 ThuerTG (a-r)"/>
+      <details key="caption.de" value="Transparenzkategorie"/>
+      <details key="caption.en" value="Transparency Category"/>
+    </eAnnotations>
+    <eLiterals name="UNEDITED" literal="UNEDITED">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Unedited"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="GESETZE" value="1" literal="GESETZE">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Laws and statutory orders (§6 para. 3 no. 2 lit. a)"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="VERWALTUNGSVORSCHRIFTEN" value="2" literal="VERWALTUNGSVORSCHRIFTEN">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Administrative regulations and general directives (§6 para. 3 no. 2 lit. b)"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="KABINETTSBESCHLUESSE" value="3" literal="KABINETTSBESCHLUESSE">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Cabinet decisions (§6 para. 3 no. 2 lit. c)"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="BERICHTE" value="4" literal="BERICHTE">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Reports and communications (§6 para. 3 no. 2 lit. d)"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="SPONSORING" value="5" literal="SPONSORING">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Sponsoring (§6 para. 3 no. 2 lit. e)"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="BETEILIGUNGEN" value="6" literal="BETEILIGUNGEN">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Corporate participations (§6 para. 3 no. 2 lit. f)"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="TAETIGKEITSBERICHTE" value="7" literal="TAETIGKEITSBERICHTE">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Activity reports (§6 para. 3 no. 2 lit. g)"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="SITZUNGSBESCHLUESSE" value="8" literal="SITZUNGSBESCHLUESSE">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Meeting decisions and minutes (§6 para. 3 no. 2 lit. h)"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="UMWELTINFORMATIONEN" value="9" literal="UMWELTINFORMATIONEN">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Environmental information (§6 para. 3 no. 2 lit. i)"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="STATISTIKEN" value="10" literal="STATISTIKEN">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Statistics and data collections (§6 para. 3 no. 2 lit. j)"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="PLAENE" value="11" literal="PLAENE">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Plans and concepts (§6 para. 3 no. 2 lit. k)"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="VERTRAEGE" value="12" literal="VERTRAEGE">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Public service contracts (§6 para. 3 no. 2 lit. l)"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="ZUWENDUNGEN" value="13" literal="ZUWENDUNGEN">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Grants and subsidies (§6 para. 3 no. 2 lit. m)"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="VERGABEKAMMER" value="14" literal="VERGABEKAMMER">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Public procurement chamber decisions (§6 para. 3 no. 2 lit. n)"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="BEURTEILUNGEN" value="15" literal="BEURTEILUNGEN">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Assessments and evaluations (§6 para. 3 no. 2 lit. o)"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="FINANZHILFEN" value="16" literal="FINANZHILFEN">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Financial aid (§6 para. 3 no. 2 lit. p)"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="GUTACHTEN" value="17" literal="GUTACHTEN">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Expert opinions and studies (§6 para. 3 no. 2 lit. q)"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="SONSTIGE" value="18" literal="SONSTIGE">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Other information of public interest (§6 para. 3 no. 2 lit. r)"/>
+      </eAnnotations>
+    </eLiterals>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EEnum" name="ExclusionGround">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="Exclusion grounds for publication according to §12 (public interests) and §13 (private interests) ThuerTG"/>
+      <details key="caption.de" value="Ausschlussgrund"/>
+      <details key="caption.en" value="Exclusion Ground"/>
+    </eAnnotations>
+    <eLiterals name="UNEDITED" literal="UNEDITED">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Unedited"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="NONE" value="1" literal="NONE">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="No exclusion ground — unrestricted publication"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="PUBLIC_SECURITY" value="2" literal="PUBLIC_SECURITY">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Public security or order (§12 para. 1 no. 1 ThuerTG)"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="CONFIDENTIALITY_OBLIGATION" value="3" literal="CONFIDENTIALITY_OBLIGATION">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Statutory confidentiality obligation (§12 para. 1 no. 2 ThuerTG)"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="ONGOING_PROCEEDINGS" value="4" literal="ONGOING_PROCEEDINGS">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Ongoing court or administrative proceedings (§12 para. 1 no. 3 ThuerTG)"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="SUPERVISORY_TASKS" value="5" literal="SUPERVISORY_TASKS">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Supervisory and control tasks (§12 para. 1 no. 4 ThuerTG)"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="FISCAL_INTERESTS" value="6" literal="FISCAL_INTERESTS">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Fiscal interests (§12 para. 1 no. 5 ThuerTG)"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="PERSONAL_DATA" value="7" literal="PERSONAL_DATA">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Personal data (§13 para. 1 ThuerTG)"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="BUSINESS_SECRET" value="8" literal="BUSINESS_SECRET">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Trade and business secrets (§13 para. 2 ThuerTG)"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="DECISION_PREPARATION" value="9" literal="DECISION_PREPARATION">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Decision preparation and policy formulation (§12 para. 1 no. 6 ThuerTG)"/>
+      </eAnnotations>
+    </eLiterals>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EEnum" name="DataFormatLevel">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="Data format level according to §3 para. 3 and §7 para. 5 ThuerTG: machine-readable, open standards"/>
+      <details key="caption.de" value="Datenformat-Stufe"/>
+      <details key="caption.en" value="Data Format Level"/>
+    </eAnnotations>
+    <eLiterals name="UNEDITED" literal="UNEDITED">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Unedited"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="MACHINE_READABLE_OPEN" value="1" literal="MACHINE_READABLE_OPEN">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Machine-readable in open format (e.g. CSV, JSON, XML)"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="MACHINE_READABLE_PROPRIETARY" value="2" literal="MACHINE_READABLE_PROPRIETARY">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Machine-readable in proprietary format (e.g. XLS, DOC)"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="DIGITAL_NOT_MACHINE_READABLE" value="3" literal="DIGITAL_NOT_MACHINE_READABLE">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Digital but not machine-readable (e.g. scanned PDF)"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="NOT_DIGITAL" value="4" literal="NOT_DIGITAL">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Not digital (only available in paper form)"/>
+      </eAnnotations>
+    </eLiterals>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="TransparencyAssessment">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="Transparency assessment of a data domain according to Thuringian Transparency Act (ThuerTG). Extends core::Package; the name comes from core::ModelElement and a description is attached as businessinformation::Description. Its ratings are the typed dataClasses containment feature - keep them there. The inherited Namespace.ownedElement is only for auxiliary owned CWM objects (e.g. a businessinformation::Description)."/>
+      <details key="caption.de" value="Transparenzbewertung"/>
+      <details key="caption.en" value="Transparency Assessment"/>
+    </eAnnotations>
+    <eSuperTypes href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//Package"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="validFrom" lowerBound="1">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Validity start date of the transparency assessment"/>
+        <details key="caption.de" value="Gueltig ab"/>
+        <details key="caption.en" value="Valid From"/>
+      </eAnnotations>
+      <eType xsi:type="ecore:EDataType" href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//Time"/>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="lastReview">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Date of the last review"/>
+        <details key="caption.de" value="Letzte Ueberpruefung"/>
+        <details key="caption.en" value="Last Review"/>
+      </eAnnotations>
+      <eType xsi:type="ecore:EDataType" href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//Time"/>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="contactResponsible" lowerBound="1">
+      <eAnnotations source="http://schema.omg.org/spec/MOF/2.0/emof.xml">
+        <details key="Property.oppositeRoleName" value="transparencyResponsibleFor"/>
+      </eAnnotations>
+      <eAnnotations source="http://schema.omg.org/spec/MOF/2.0/emof.xml#Property.oppositeRoleName">
+        <details key="body" value="transparencyResponsibleFor"/>
+      </eAnnotations>
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Responsible contact person for this transparency assessment"/>
+        <details key="caption.de" value="Verantwortlicher"/>
+        <details key="caption.en" value="Responsible Contact"/>
+      </eAnnotations>
+      <eType xsi:type="ecore:EClass" href="http://www.omg.org/spec/CWM/1.1/foundation/businessinformation#//ResponsibleParty"/>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="dataClasses" ordered="false" upperBound="-1"
+        eType="//TransparencyClassRating" containment="true" resolveProxies="false">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Assessed transparency data classes within this assessment"/>
+        <details key="caption.de" value="Datenklassen"/>
+        <details key="caption.en" value="Data Classes"/>
+      </eAnnotations>
+    </eStructuralFeatures>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="TransparencyClassRating">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="Transparency rating of a data class according to Thuringian Transparency Act (ThuerTG): links a CWM Classifier (table, class, view, ...) to its transparency-law metadata."/>
+      <details key="caption.de" value="Transparenz-Klassenbewertung"/>
+      <details key="caption.en" value="Transparency Class Rating"/>
+    </eAnnotations>
+    <eSuperTypes href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//ModelElement"/>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="dataClass" lowerBound="1">
+      <eAnnotations source="http://schema.omg.org/spec/MOF/2.0/emof.xml">
+        <details key="Property.oppositeRoleName" value="transparencyClassRating"/>
+      </eAnnotations>
+      <eAnnotations source="http://schema.omg.org/spec/MOF/2.0/emof.xml#Property.oppositeRoleName">
+        <details key="body" value="transparencyClassRating"/>
+      </eAnnotations>
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Rated CWM Classifier"/>
+        <details key="caption.de" value="Datenklasse"/>
+        <details key="caption.en" value="Data Class"/>
+      </eAnnotations>
+      <eType xsi:type="ecore:EClass" href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//Classifier"/>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="publicationMode" eType="//PublicationMode">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Publication mode: proactive, on request or excluded"/>
+        <details key="caption.de" value="Veroeffentlichungsart"/>
+        <details key="caption.en" value="Publication Mode"/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="transparencyCategory" eType="//TransparencyCategory">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Information category according to §6 para. 3 no. 2 ThuerTG"/>
+        <details key="caption.de" value="Transparenzkategorie"/>
+        <details key="caption.en" value="Transparency Category"/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="exclusionGround" eType="//ExclusionGround">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Exclusion ground according to §12/§13 ThuerTG"/>
+        <details key="caption.de" value="Ausschlussgrund"/>
+        <details key="caption.en" value="Exclusion Ground"/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="dataFormatLevel" eType="//DataFormatLevel">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Data format level according to §3 para. 3 and §7 para. 5 ThuerTG"/>
+        <details key="caption.de" value="Datenformat-Stufe"/>
+        <details key="caption.en" value="Data Format Level"/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="legalReference">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Specific legal reference (e.g. ThuerTG §6 para. 3 no. 2 lit. a)"/>
+        <details key="caption.de" value="Paragraphen-Bezug"/>
+        <details key="caption.en" value="Legal Reference"/>
+      </eAnnotations>
+      <eType xsi:type="ecore:EDataType" href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//String"/>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="publicationNote">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Free-text note regarding publication"/>
+        <details key="caption.de" value="Veroeffentlichungshinweis"/>
+        <details key="caption.en" value="Publication Note"/>
+      </eAnnotations>
+      <eType xsi:type="ecore:EDataType" href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//String"/>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="lastReview">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Date of the last review"/>
+        <details key="caption.de" value="Letzte Ueberpruefung"/>
+        <details key="caption.en" value="Last Review"/>
+      </eAnnotations>
+      <eType xsi:type="ecore:EDataType" href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//Time"/>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="policy">
+      <eAnnotations source="http://schema.omg.org/spec/MOF/2.0/emof.xml">
+        <details key="Property.oppositeRoleName" value="transparencyRating"/>
+      </eAnnotations>
+      <eAnnotations source="http://schema.omg.org/spec/MOF/2.0/emof.xml#Property.oppositeRoleName">
+        <details key="body" value="transparencyRating"/>
+      </eAnnotations>
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="How the data of the class is de-identified before it is published: a policy of the model deidentification that governs the data class."/>
+        <details key="caption.de" value="Deidentifizierung"/>
+        <details key="caption.en" value="De-identification"/>
+      </eAnnotations>
+      <eType xsi:type="ecore:EClass" href="https://www.daanse.org/spec/org.eclipse.daanse.cwm.model.daanse.governance.deidentification#//DeidentificationPolicy"/>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="dataFields" ordered="false" upperBound="-1"
+        eType="//TransparencyFieldRating" containment="true" resolveProxies="false">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Transparency ratings of the data fields belonging to this data class"/>
+        <details key="caption.de" value="Datenfeld-Bewertungen"/>
+        <details key="caption.en" value="Field Ratings"/>
+      </eAnnotations>
+    </eStructuralFeatures>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="TransparencyFieldRating">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="Transparency rating of a data field according to Thuringian Transparency Act (ThuerTG): links a CWM StructuralFeature (column, attribute, field, association end, ...) to its transparency-law metadata."/>
+      <details key="caption.de" value="Transparenz-Feldbewertung"/>
+      <details key="caption.en" value="Transparency Field Rating"/>
+    </eAnnotations>
+    <eSuperTypes href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//ModelElement"/>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="dataField" lowerBound="1">
+      <eAnnotations source="http://schema.omg.org/spec/MOF/2.0/emof.xml">
+        <details key="Property.oppositeRoleName" value="transparencyFieldRating"/>
+      </eAnnotations>
+      <eAnnotations source="http://schema.omg.org/spec/MOF/2.0/emof.xml#Property.oppositeRoleName">
+        <details key="body" value="transparencyFieldRating"/>
+      </eAnnotations>
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Rated CWM StructuralFeature"/>
+        <details key="caption.de" value="Datenfeld"/>
+        <details key="caption.en" value="Data Field"/>
+      </eAnnotations>
+      <eType xsi:type="ecore:EClass" href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//StructuralFeature"/>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="publicationMode" eType="//PublicationMode">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Publication mode of the data field"/>
+        <details key="caption.de" value="Veroeffentlichungsart"/>
+        <details key="caption.en" value="Publication Mode"/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="exclusionGround" eType="//ExclusionGround">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Exclusion ground of the data field according to §12/§13 ThuerTG"/>
+        <details key="caption.de" value="Ausschlussgrund"/>
+        <details key="caption.en" value="Exclusion Ground"/>
+      </eAnnotations>
+    </eStructuralFeatures>
+  </eClassifiers>
+</ecore:EPackage>

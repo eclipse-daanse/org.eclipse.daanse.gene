@@ -6,10 +6,11 @@
  */
 
 import { BasicEObject } from '@emfts/core';
-import type { EClass, EStructuralFeature } from '@emfts/core';
-import type { SortKey } from './SortKey';
-import type { CandidatePresentation } from './CandidatePresentation';
-import { FennecuiPackage } from './FennecuiPackage';
+import { createContainmentEList } from '@emfts/core';
+import type { EClass, EStructuralFeature, EList, EReference } from '@emfts/core';
+import type { SortKey } from './SortKey.js';
+import type { CandidatePresentation } from './CandidatePresentation.js';
+import { FennecuiPackage } from './FennecuiPackage.js';
 
 /**
  * Implementation of CandidatePresentation
@@ -24,7 +25,7 @@ export class CandidatePresentationImpl extends BasicEObject implements Candidate
   // Private fields
   private _labelExpression?: string;
   private _language: string = "OCL";
-  private _sortKeys: SortKey[] = [];
+  private _sortKeys!: EList<SortKey>;
 
   /**
    * Returns the EClass of this object
@@ -82,28 +83,11 @@ export class CandidatePresentationImpl extends BasicEObject implements Candidate
     }
   }
 
-  get sortKeys(): SortKey[] {
-    return this._sortKeys;
-  }
-
-  set sortKeys(value: SortKey[]) {
-    const oldValue = this._sortKeys;
-    this._sortKeys = value;
-    if (this.eDeliver()) {
-      this.eNotify({
-        getNotifier: () => this,
-        getEventType: () => 1, // SET
-        getFeature: () => this.eClass().getEStructuralFeature(CandidatePresentationImpl.SORT_KEYS),
-        getOldValue: () => oldValue,
-        getNewValue: () => value,
-        getPosition: () => -1,
-        wasSet: () => true,
-        isTouch: () => false,
-        isReset: () => false,
-        getFeatureID: () => CandidatePresentationImpl.SORT_KEYS,
-        merge: () => false
-      });
+  get sortKeys(): EList<SortKey> {
+    if (!this._sortKeys) {
+      this._sortKeys = createContainmentEList<any>(this, this.eClass().getEStructuralFeature('sortKeys') as EReference);
     }
+    return this._sortKeys;
   }
 
   // Reflective API
@@ -140,7 +124,8 @@ export class CandidatePresentationImpl extends BasicEObject implements Candidate
         super.eSet(feature, newValue);
         break;
       case CandidatePresentationImpl.SORT_KEYS:
-        this.sortKeys = newValue as SortKey[];
+        this.sortKeys.clear();
+        this.sortKeys.addAll(newValue as any[]);
         super.eSet(feature, newValue);
         break;
       default:
@@ -159,7 +144,7 @@ export class CandidatePresentationImpl extends BasicEObject implements Candidate
       case CandidatePresentationImpl.LANGUAGE:
         return this._language !== "OCL";
       case CandidatePresentationImpl.SORT_KEYS:
-        return this._sortKeys !== undefined && this._sortKeys.length > 0;
+        return this._sortKeys !== undefined && !this._sortKeys.isEmpty();
       default:
         return super.eIsSet(feature);
     }
@@ -178,7 +163,7 @@ export class CandidatePresentationImpl extends BasicEObject implements Candidate
         this._language = "OCL";
         return;
       case CandidatePresentationImpl.SORT_KEYS:
-        this._sortKeys = [];
+        if (this._sortKeys) this._sortKeys.clear();
         return;
       default:
         super.eUnset(feature);

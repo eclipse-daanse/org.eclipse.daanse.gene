@@ -5,15 +5,15 @@
  * @generated
  */
 
-import type { EObject } from '@emfts/core';
-import type { AbstractAction } from './AbstractAction';
-import type { HttpMethod } from './HttpMethod';
-import type { SerializationType } from './SerializationType';
-import type { AuthConfiguration } from './AuthConfiguration';
-import type { RetryConfiguration } from './RetryConfiguration';
-import type { ExecutionMode } from './ExecutionMode';
-import type { AsyncConfiguration } from './AsyncConfiguration';
-import type { ResponseMapping } from './ResponseMapping';
+import type { EObject, BasicEObject, EClass, EStructuralFeature } from '@emfts/core';
+import type { AbstractAction } from './AbstractAction.js';
+import type { HttpMethod } from './HttpMethod.js';
+import type { SerializationType } from './SerializationType.js';
+import type { AuthConfiguration } from './AuthConfiguration.js';
+import type { RetryConfiguration } from './RetryConfiguration.js';
+import type { ExecutionMode } from './ExecutionMode.js';
+import type { AsyncConfiguration } from './AsyncConfiguration.js';
+import type { ResponseMapping } from './ResponseMapping.js';
 
 /**
  * RemoteAction

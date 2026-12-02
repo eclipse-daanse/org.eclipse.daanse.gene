@@ -87,6 +87,12 @@ function toDataUrl(svg: string): string {
 
 const STYLE_ELEMENT_ID = 'cwm-icons-styles'
 
+/** Icon folders of packages that were renamed: the folder also fits the new package's nsURI */
+const FOLDER_ALIASES: Record<string, string> = {
+  // …cwm.model.daanse.orm became …cwm.model.daanse.mapping.relational
+  'daanse/orm': 'daanse/mapping/relational'
+}
+
 export class CwmIconsProvider implements IconProvider {
   readonly id = 'cwm-icons'
   readonly name = 'CWM Icons'
@@ -182,5 +188,66 @@ ${rules}
    */
   getSvg(iconName: string): string | undefined {
     return this.byName.get(iconName)?.svg
+  }
+
+  /* ── default icons per class ──────────────────────────────────── */
+
+
+  private byClass: Map<string, CwmIcon[]> | null = null
+  private resolved = new WeakMap<object, string | null>()
+
+  /**
+   * The icon of an EClass: the icon of the same class name whose folder fits
+   * the class's package. The folders follow the packages - 'analysis/olap'
+   * is http://www.omg.org/spec/CWM/1.1/analysis/olap, 'daanse/orm' is
+   * …cwm.model.daanse.orm - so a folder fits when all its segments occur in
+   * the package's nsURI; the longest fitting folder wins (Schema exists in
+   * relational, olap, xml and multidimensional). A class without an icon of
+   * its own takes its nearest supertype's. Null when nothing fits.
+   */
+  resolveClass(eClass: any): string | null {
+    if (!eClass) return null
+    if (this.resolved.has(eClass)) return this.resolved.get(eClass) ?? null
+    this.resolved.set(eClass, null) // guards against cycles in the supertypes
+    let result = this.ownIcon(eClass)
+    if (!result) {
+      for (const superType of Array.from<any>(eClass.getESuperTypes?.() ?? [])) {
+        result = this.resolveClass(superType)
+        if (result) break
+      }
+    }
+    this.resolved.set(eClass, result)
+    return result
+  }
+
+  private ownIcon(eClass: any): string | null {
+    const name = String(eClass.getName?.() ?? '')
+    if (!name) return null
+    if (!this.byClass) {
+      this.byClass = new Map()
+      for (const icon of this.catalog) {
+        const list = this.byClass.get(icon.label) ?? []
+        list.push(icon)
+        this.byClass.set(icon.label, list)
+      }
+    }
+    const candidates = this.byClass.get(name)
+    if (!candidates?.length) return null
+    const nsURI = String(eClass.getEPackage?.()?.getNsURI?.() ?? '').toLowerCase()
+    const tokens = new Set(nsURI.split(/[^a-z0-9]+/).filter(Boolean))
+    let best: CwmIcon | null = null
+    let bestLength = 0
+    for (const icon of candidates) {
+      const folder = icon.category.toLowerCase()
+      const segments = [folder, FOLDER_ALIASES[folder]].filter((f): f is string => !!f)
+        .map(f => f.split('/'))
+        .find(segs => segs.every(seg => tokens.has(seg)))
+      if (!segments) continue
+      if (segments.length > bestLength) {
+        best = icon
+        bestLength = segments.length
+      }
+    }
+    return best ? this.resolveIconClass(best.name) : null
   }
 }

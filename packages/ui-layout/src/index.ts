@@ -59,6 +59,11 @@ export async function activate(context: ModuleContext): Promise<void> {
   const layoutState = useLayoutState()
   context.services.register('gene.layout.state', layoutState)
 
+  // Contribution point: package resolver kinds beside the local registry
+  const { resolverKinds } = await import('./resolverKinds')
+  const { RESOLVER_KINDS } = await import('gene-contracts')
+  context.services.register(RESOLVER_KINDS, resolverKinds)
+
   // Register components as service
   context.services.register('ui.layout.components', components)
 
@@ -104,6 +109,7 @@ export async function deactivate(context: ModuleContext): Promise<void> {
 
   context.services.unregister('gene.eventbus')
   context.services.unregister('gene.layout.state')
+  context.services.unregister('gene.resolver.kinds')
   context.services.unregister('ui.layout.components')
   context.services.unregister('ui.layout.composables')
   context.services.unregister('ui.layout.state')

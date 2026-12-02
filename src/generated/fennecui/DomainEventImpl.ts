@@ -6,12 +6,12 @@
  */
 
 import type { EClass, EStructuralFeature } from '@emfts/core';
-import type { EventSpec } from './EventSpec';
-import type { DomainChangeType } from './DomainChangeType';
-import { MappingScope } from './MappingScope';
-import { EventSpecImpl } from './EventSpecImpl';
-import type { DomainEvent } from './DomainEvent';
-import { FennecuiPackage } from './FennecuiPackage';
+import type { EventSpec } from './EventSpec.js';
+import { DomainChangeType } from './DomainChangeType.js';
+import { MappingScope } from './MappingScope.js';
+import { EventSpecImpl } from './EventSpecImpl.js';
+import type { DomainEvent } from './DomainEvent.js';
+import { FennecuiPackage } from './FennecuiPackage.js';
 
 /**
  * Implementation of DomainEvent
@@ -25,7 +25,7 @@ export class DomainEventImpl extends EventSpecImpl implements DomainEvent {
   static readonly TARGET_SCOPE: number = 3;
 
   // Private fields
-  private _changeType?: DomainChangeType;
+  private _changeType: DomainChangeType = DomainChangeType.CREATE;
   private _featureName?: string;
   private _targetTypeUri?: string;
   private _targetScope: MappingScope = MappingScope.TYPE_AND_SUBTYPES;
@@ -189,7 +189,7 @@ export class DomainEventImpl extends EventSpecImpl implements DomainEvent {
     const featureID = this.eClass().getFeatureID(feature);
     switch (featureID) {
       case DomainEventImpl.CHANGE_TYPE:
-        return this._changeType !== undefined;
+        return this._changeType !== DomainChangeType.CREATE;
       case DomainEventImpl.FEATURE_NAME:
         return this._featureName !== undefined;
       case DomainEventImpl.TARGET_TYPE_URI:
@@ -208,7 +208,7 @@ export class DomainEventImpl extends EventSpecImpl implements DomainEvent {
     const featureID = this.eClass().getFeatureID(feature);
     switch (featureID) {
       case DomainEventImpl.CHANGE_TYPE:
-        this._changeType = undefined;
+        this._changeType = DomainChangeType.CREATE;
         return;
       case DomainEventImpl.FEATURE_NAME:
         this._featureName = undefined;

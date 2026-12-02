@@ -7,9 +7,9 @@
 
 import { BasicEObject } from '@emfts/core';
 import type { EClass, EStructuralFeature } from '@emfts/core';
-import type { PackageResolverKind } from './PackageResolverKind';
-import type { PackageResolver } from './PackageResolver';
-import { FennecuiPackage } from './FennecuiPackage';
+import { PackageResolverKind } from './PackageResolverKind.js';
+import type { PackageResolver } from './PackageResolver.js';
+import { FennecuiPackage } from './FennecuiPackage.js';
 
 /**
  * Implementation of PackageResolver
@@ -27,7 +27,7 @@ export class PackageResolverImpl extends BasicEObject implements PackageResolver
 
   // Private fields
   private _name?: string;
-  private _kind?: PackageResolverKind;
+  private _kind: PackageResolverKind = PackageResolverKind.LOCAL;
   private _enabled: boolean = true;
   private _baseUrl?: string;
   private _scopeName?: string;
@@ -285,7 +285,7 @@ export class PackageResolverImpl extends BasicEObject implements PackageResolver
       case PackageResolverImpl.NAME:
         return this._name !== undefined;
       case PackageResolverImpl.KIND:
-        return this._kind !== undefined;
+        return this._kind !== PackageResolverKind.LOCAL;
       case PackageResolverImpl.ENABLED:
         return this._enabled !== true;
       case PackageResolverImpl.BASE_URL:
@@ -311,7 +311,7 @@ export class PackageResolverImpl extends BasicEObject implements PackageResolver
         this._name = undefined;
         return;
       case PackageResolverImpl.KIND:
-        this._kind = undefined;
+        this._kind = PackageResolverKind.LOCAL;
         return;
       case PackageResolverImpl.ENABLED:
         this._enabled = true;

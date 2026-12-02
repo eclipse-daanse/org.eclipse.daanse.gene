@@ -6,10 +6,11 @@
  */
 
 import { BasicEObject } from '@emfts/core';
-import type { EClass, EStructuralFeature } from '@emfts/core';
-import { ParameterType } from './ParameterType';
-import type { ActionParameter } from './ActionParameter';
-import { FennecuiPackage } from './FennecuiPackage';
+import { createBasicEList } from '@emfts/core';
+import type { EClass, EStructuralFeature, EList, EReference } from '@emfts/core';
+import { ParameterType } from './ParameterType.js';
+import type { ActionParameter } from './ActionParameter.js';
+import { FennecuiPackage } from './FennecuiPackage.js';
 
 /**
  * Implementation of ActionParameter
@@ -33,7 +34,7 @@ export class ActionParameterImpl extends BasicEObject implements ActionParameter
   private _type: ParameterType = ParameterType.STRING;
   private _required: boolean = false;
   private _defaultValue?: string;
-  private _enumValues: string[] = [];
+  private _enumValues!: EList<string>;
   private _validationExpression?: string;
 
   /**
@@ -188,28 +189,11 @@ export class ActionParameterImpl extends BasicEObject implements ActionParameter
     }
   }
 
-  get enumValues(): string[] {
-    return this._enumValues;
-  }
-
-  set enumValues(value: string[]) {
-    const oldValue = this._enumValues;
-    this._enumValues = value;
-    if (this.eDeliver()) {
-      this.eNotify({
-        getNotifier: () => this,
-        getEventType: () => 1, // SET
-        getFeature: () => this.eClass().getEStructuralFeature(ActionParameterImpl.ENUM_VALUES),
-        getOldValue: () => oldValue,
-        getNewValue: () => value,
-        getPosition: () => -1,
-        wasSet: () => true,
-        isTouch: () => false,
-        isReset: () => false,
-        getFeatureID: () => ActionParameterImpl.ENUM_VALUES,
-        merge: () => false
-      });
+  get enumValues(): EList<string> {
+    if (!this._enumValues) {
+      this._enumValues = createBasicEList<any>(this, this.eClass().getEStructuralFeature('enumValues')!);
     }
+    return this._enumValues;
   }
 
   get validationExpression(): string {
@@ -296,7 +280,8 @@ export class ActionParameterImpl extends BasicEObject implements ActionParameter
         super.eSet(feature, newValue);
         break;
       case ActionParameterImpl.ENUM_VALUES:
-        this.enumValues = newValue as string[];
+        this.enumValues.clear();
+        this.enumValues.addAll(newValue as any[]);
         super.eSet(feature, newValue);
         break;
       case ActionParameterImpl.VALIDATION_EXPRESSION:
@@ -327,7 +312,7 @@ export class ActionParameterImpl extends BasicEObject implements ActionParameter
       case ActionParameterImpl.DEFAULT_VALUE:
         return this._defaultValue !== undefined;
       case ActionParameterImpl.ENUM_VALUES:
-        return this._enumValues !== undefined && this._enumValues.length > 0;
+        return this._enumValues !== undefined && !this._enumValues.isEmpty();
       case ActionParameterImpl.VALIDATION_EXPRESSION:
         return this._validationExpression !== undefined;
       default:
@@ -360,7 +345,7 @@ export class ActionParameterImpl extends BasicEObject implements ActionParameter
         this._defaultValue = undefined;
         return;
       case ActionParameterImpl.ENUM_VALUES:
-        this._enumValues = [];
+        if (this._enumValues) this._enumValues.clear();
         return;
       case ActionParameterImpl.VALIDATION_EXPRESSION:
         this._validationExpression = undefined;

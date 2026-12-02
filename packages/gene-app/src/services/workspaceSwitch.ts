@@ -99,3 +99,14 @@ export function unloadWorkspace(parts: WorkspaceUnloading): void {
     }
   }
 }
+
+/**
+ * Opening a workspace while one is open: the same one only comes forward,
+ * another one is opened only after the user agreed to close the current one.
+ */
+export type OpenDecision = 'open' | 'same' | 'ask'
+
+export function openDecision(currentPath: string | null | undefined, nextPath: string): OpenDecision {
+  if (!currentPath) return 'open'
+  return currentPath === nextPath ? 'same' : 'ask'
+}

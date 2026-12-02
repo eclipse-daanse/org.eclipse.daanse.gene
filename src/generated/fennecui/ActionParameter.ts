@@ -5,8 +5,8 @@
  * @generated
  */
 
-import type { EObject } from '@emfts/core';
-import type { ParameterType } from './ParameterType';
+import type { EObject, EList, BasicEObject, EClass, EStructuralFeature } from '@emfts/core';
+import type { ParameterType } from './ParameterType.js';
 
 /**
  * ActionParameter
@@ -19,7 +19,7 @@ export interface ActionParameter extends EObject {
   type?: ParameterType;
   required?: boolean;
   defaultValue?: string;
-  enumValues: string[];
+  enumValues: EList<string>;
   validationExpression?: string;
 
 }

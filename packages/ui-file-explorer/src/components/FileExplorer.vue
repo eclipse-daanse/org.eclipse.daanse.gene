@@ -14,6 +14,7 @@ import { ref, computed, inject, nextTick, onMounted, onUnmounted, watch } from '
 import { Tree } from 'tsm:primevue'
 import { Button } from 'tsm:primevue'
 import { Menu } from 'tsm:primevue'
+import { TieredMenu } from 'tsm:primevue'
 import { Dialog } from 'tsm:primevue'
 import { InputText } from 'tsm:primevue'
 import { Message } from 'tsm:primevue'
@@ -23,9 +24,36 @@ import type { FileAction } from '../fileActions'
 import { addRecentWorkspace } from '../composables/useRecentWorkspaces'
 import { ecoreFilesBelow, rangeKeys, selectedEcoreFiles, visibleKeys } from '../selection'
 import type { FileEntry, FileTreeNode, FileSource } from '../types'
-import { isWorkspaceFile } from '../types'
+import { isWorkspaceFile, WORKSPACE_KINDS, workspaceBaseName, workspaceFileName, workspaceKindOf } from '../types'
+import type { WorkspaceKind } from '../types'
+import { withInstanceIcon, workspaceOpen as startViewWorkspaceOpen, workspacesOnly } from '../startView'
 
 const fileSystem = useSharedFileSystem()
+
+const props = defineProps<{
+  /** Is a workspace open? Without one the explorer is the start view. Not given: everything is shown. */
+  workspaceOpen?: boolean
+  /** The kind of the open workspace - in a CWM workspace the instance files show as CWM models */
+  workspaceKind?: 'cwm' | 'emf' | null
+}>()
+
+// The header's "add storage location" belongs to the start view only
+watch(() => props.workspaceOpen, (open: boolean | undefined) => { startViewWorkspaceOpen.value = !!open }, { immediate: true })
+
+/*
+ * Without a workspace only the workspace files are offered, in their storage
+ * locations - that is what can be opened from here.
+ */
+const shownNodes = computed(() => {
+  if (props.workspaceOpen === false) return workspacesOnly(fileSystem.treeNodes.value)
+  if (props.workspaceKind === 'cwm') return withInstanceIcon(fileSystem.treeNodes.value, cwmInstanceIcon())
+  return fileSystem.treeNodes.value
+})
+
+/** The CWM icon of a model, when the CWM icons are loaded; else the CWM editor's */
+function cwmInstanceIcon(): string {
+  return tsm?.getService?.('gene.icons.registry')?.resolveIconClass?.('cwm-icons', 'objectmodel/core/Model') || 'pi pi-map'
+}
 
 // TSM for service access
 const tsm = inject<any>('tsm')
@@ -112,7 +140,8 @@ const newGitUrl = ref('')
 const newGitToken = ref('')
 
 // Context menu for sources
-const contextMenu = ref<InstanceType<typeof Menu> | null>(null)
+// Tiered: "Öffnen mit" and the further views fold out to the side instead of filling the menu
+const contextMenu = ref<any>(null)
 const contextMenuSource = ref<FileSource | null>(null)
 const contextMenuNode = ref<FileTreeNode | null>(null)
 
@@ -131,7 +160,7 @@ function isXmiFile(entry: FileEntry): boolean {
 // Check if file is a .wsp workspace file
 function isWspFile(entry: FileEntry): boolean {
   const ext = entry.extension?.toLowerCase()
-  return ext === '.wsp' || ext === '.workspace'
+  return ext === '.wsp' || ext === '.cws' || ext === '.workspace'
 }
 
 // Check if file is a .c-ocl file (Custom OCL constraints)
@@ -188,7 +217,8 @@ const contextMenuItems = computed(() => {
     const entry = contextMenuNode.value.data as FileEntry
     const workspaceOpen = !!getActions()?.isWorkspaceOpen?.value
 
-    if (isWorkspaceFile(entry)) {
+    // With a workspace open, another one opens only after closing it
+    if (isWorkspaceFile(entry) && !workspaceOpen) {
       items.push({
         label: 'Workspace öffnen',
         icon: 'pi pi-box',
@@ -196,19 +226,33 @@ const contextMenuItems = computed(() => {
       })
     }
 
+    /*
+     * The views of the open workspace's kind (in a CWM workspace the CWM views)
+     * lead: the first one as its own entry, the others in a submenu. The
+     * general views stay under "Öffnen mit".
+     */
     const ansichten = kandidatenFuer(entry)
-    if (ansichten.length > 0) {
+    const eigene = ansichten.filter((art: any) => !!art.workspaceKind)
+    const allgemeine = ansichten.filter((art: any) => !art.workspaceKind)
+    const asItem = (art: any) => ({ label: art.name, icon: art.icon || 'pi pi-file', command: () => oeffneMit(art, entry) })
+    if (eigene.length > 0) {
+      items.push(asItem(eigene[0]))
+      if (eigene.length > 1) {
+        items.push({
+          label: `Weitere ${String(eigene[0].workspaceKind).toUpperCase()}-Ansichten`,
+          icon: 'pi pi-clone',
+          items: eigene.slice(1).map(asItem)
+        })
+      }
+    }
+    if (allgemeine.length > 0) {
       items.push({
         label: 'Öffnen mit',
         icon: 'pi pi-external-link',
-        items: ansichten.map((art: any) => ({
-          label: art.name,
-          icon: art.icon || 'pi pi-file',
-          command: () => oeffneMit(art, entry)
-        }))
+        items: allgemeine.map(asItem)
       })
-      items.push({ separator: true })
     }
+    if (ansichten.length > 0) items.push({ separator: true })
 
     if (isEcoreFile(entry)) {
       const models = modelsForMenu()
@@ -295,6 +339,16 @@ const contextMenuItems = computed(() => {
         { separator: true }
       )
     }
+    // New instance files the open workspace offers - e.g. "Neues CWM-Modell" in a CWM workspace
+    const templates = getActions()?.instanceTemplates?.() ?? []
+    for (const template of templates) {
+      items.push({
+        label: `${template.label} …`,
+        icon: template.icon,
+        command: () => startTemplate(template)
+      })
+    }
+    if (templates.length > 0) items.push({ separator: true })
     items.push(
       {
         label: 'New Workspace',
@@ -350,9 +404,39 @@ const contextMenuItems = computed(() => {
 // New folder/file/workspace dialog state
 const showNewFolderDialog = ref(false)
 const showNewFileDialog = ref(false)
+
+/* A new instance file from a template of the open workspace, in the folder of the menu */
+const templateDialog = ref<{ id: string; label: string; icon: string; folder: string; sourceId: string } | null>(null)
+const templateName = ref('')
+const templateError = ref<string | null>(null)
+const templateBusy = ref(false)
+
+function startTemplate(template: { id: string; label: string; icon: string }) {
+  const node = contextMenuNode.value
+  const folder = node?.type === 'directory' ? (node.data as FileEntry).path : ''
+  templateDialog.value = { ...template, folder, sourceId: contextMenuSource.value?.id ?? '' }
+  templateName.value = ''
+  templateError.value = null
+}
+
+async function createFromTemplate() {
+  const dialog = templateDialog.value
+  const name = templateName.value.trim()
+  if (!dialog || !name || templateBusy.value) return
+  templateBusy.value = true
+  try {
+    const problem = await getActions()?.createInstanceFromTemplate?.(dialog.id, name, dialog.folder, dialog.sourceId)
+    if (problem) templateError.value = problem
+    else templateDialog.value = null
+  } finally {
+    templateBusy.value = false
+  }
+}
 const showNewWorkspaceDialog = ref(false)
 const showNewCoclDialog = ref(false)
 const newItemName = ref('')
+/** The kind of the workspace being created - it cannot be changed later */
+const newWorkspaceKind = ref<WorkspaceKind>('cwm')
 const newCoclName = ref('')
 
 // Has any sources?
@@ -375,7 +459,7 @@ function handleNodeSelect(node: FileTreeNode) {
   // its own selection by then - it is replaced once the tree is done.
   const anchor = selectionAnchor
   if (clickModifiers.range && anchor) {
-    const order = visibleKeys(fileSystem.treeNodes.value, expandedKeys.value)
+    const order = visibleKeys(shownNodes.value, expandedKeys.value)
     void nextTick(() => { selectedKey.value = rangeKeys(order, anchor, treeNode.key) })
     return
   }
@@ -429,7 +513,7 @@ async function handleNodeDoubleClick(node: FileTreeNode) {
   const entry = treeNode.data as FileEntry
   if (entry.isDirectory) return
 
-  if (isWorkspaceFile(entry)) await openWorkspaceFile(entry)
+  if (isWorkspaceFile(entry) && !props.workspaceOpen) await openWorkspaceFile(entry)
 }
 
 /** Opens a workspace file as the workspace - double click and context menu */
@@ -462,9 +546,8 @@ async function openWorkspaceFile(entry: FileEntry): Promise<void> {
 const inhaltDerAuswahl = ref<string | null>(null)
 
 /*
- * The row's menu: on the right click and on the "more" button a row shows on
- * hover. The row spans its full width, so the right click hits it anywhere,
- * not only on the text. Opening needs no button of its own - a click does it.
+ * The row's menu: only on the "more" button (⋮) a row shows on hover - no
+ * right click. Opening needs no button of its own - a click does it.
  */
 function hasMenu(node: FileTreeNode): boolean {
   if (node.type === 'source' || node.type === 'directory') return true
@@ -633,14 +716,11 @@ async function handleCreateWorkspace() {
     parentPath = entry.path
   }
 
-  // Ensure .wsp extension
-  let fileName = newItemName.value
-  if (!fileName.endsWith('.wsp') && !fileName.endsWith('.xmi')) {
-    fileName += '.wsp'
-  }
+  // The kind is fixed now, by the extension: .cws for CWM, .wsp for EMF
+  const fileName = workspaceFileName(newItemName.value, newWorkspaceKind.value)
 
   try {
-    await fileSystem.createWorkspace(contextMenuSource.value.id, parentPath, fileName, newItemName.value.replace(/\.(wsp|xmi)$/, ''))
+    await fileSystem.createWorkspace(contextMenuSource.value.id, parentPath, fileName, workspaceBaseName(fileName))
     showNewWorkspaceDialog.value = false
     newItemName.value = ''
     // Expand the parent node
@@ -933,7 +1013,7 @@ onUnmounted(() => {
     <!-- File tree with sources -->
     <div v-else class="tree-container">
       <Tree
-        :value="fileSystem.treeNodes.value"
+        :value="shownNodes"
         v-model:selectionKeys="selectedKey"
         v-model:expandedKeys="expandedKeys"
         selectionMode="multiple"
@@ -953,11 +1033,15 @@ onUnmounted(() => {
               'is-directory': node.type === 'directory',
               'is-loading': node.loading
             }"
-            @contextmenu.prevent="showMenu($event, node)"
           >
             <span class="node-label">{{ node.label }}</span>
             <i v-if="node.loading" class="pi pi-spin pi-spinner loading-spinner"></i>
-            <span v-if="node.type === 'workspace'" class="workspace-badge">WS</span>
+            <span
+              v-if="node.type === 'workspace'"
+              class="workspace-badge"
+              :class="`workspace-badge--${workspaceKindOf(node.data.path)}`"
+              :title="workspaceKindOf(node.data.path) === 'cwm' ? 'CWM-Workspace' : 'EMF-Workspace'"
+            >{{ workspaceKindOf(node.data.path) === 'cwm' ? 'CWM' : 'EMF' }}</span>
             <!-- Shown on hover; the click stays here and does not select the row -->
             <span class="node-actions" @click.stop @dblclick.stop @mousedown.stop>
               <button v-if="hasMenu(node)" class="node-action" title="Mehr" @click="showMenu($event, node)">
@@ -973,7 +1057,7 @@ onUnmounted(() => {
     <Menu ref="addMenu" :model="addMenuItems" :popup="true" />
 
     <!-- Context Menu (for sources and folders) -->
-    <Menu ref="contextMenu" :model="contextMenuItems" :popup="true" />
+    <TieredMenu ref="contextMenu" :model="contextMenuItems" :popup="true" data-testid="gene.Explorer.Menu" />
 
     <!-- New Folder Dialog -->
     <Dialog
@@ -1053,6 +1137,36 @@ onUnmounted(() => {
       </template>
     </Dialog>
 
+    <!-- New instance file from a template of the open workspace -->
+    <Dialog
+      :visible="!!templateDialog"
+      :header="templateDialog?.label"
+      :modal="true"
+      :style="{ width: '380px' }"
+      data-testid="gene.Explorer.NewFromTemplate"
+      @update:visible="(v: boolean) => { if (!v) templateDialog = null }"
+    >
+      <div class="dialog-content">
+        <div class="field">
+          <label for="template-name">Name</label>
+          <InputText
+            id="template-name"
+            v-model="templateName"
+            placeholder="Schulwesen"
+            class="w-full"
+            autofocus
+            @keyup.enter="createFromTemplate"
+          />
+        </div>
+        <p class="hint">Wird in <code>{{ templateDialog?.folder || '/' }}</code> angelegt, in den Workspace eingetragen und geöffnet.</p>
+        <Message v-if="templateError" severity="warn" :closable="false">{{ templateError }}</Message>
+      </div>
+      <template #footer>
+        <Button label="Abbrechen" severity="secondary" @click="templateDialog = null" />
+        <Button label="Anlegen" :loading="templateBusy" :disabled="!templateName.trim()" @click="createFromTemplate" />
+      </template>
+    </Dialog>
+
     <!-- New Workspace Dialog -->
     <Dialog
       v-model:visible="showNewWorkspaceDialog"
@@ -1072,7 +1186,29 @@ onUnmounted(() => {
             @keyup.enter="handleCreateWorkspace"
           />
         </div>
-        <p class="hint">Creates a .wsp file with an empty workspace definition.</p>
+        <div class="field">
+          <label>Art</label>
+          <div class="workspace-kinds" role="radiogroup" data-testid="gene.NewWorkspace.Kind">
+            <button
+              v-for="k in WORKSPACE_KINDS"
+              :key="k.kind"
+              type="button"
+              role="radio"
+              class="workspace-kind"
+              :class="{ 'is-selected': newWorkspaceKind === k.kind }"
+              :aria-checked="newWorkspaceKind === k.kind"
+              :data-testid="`gene.NewWorkspace.Kind.${k.kind}`"
+              @click="newWorkspaceKind = k.kind"
+            >
+              <span class="workspace-kind-label">{{ k.label }}</span>
+              <span class="workspace-kind-hint">{{ k.description }}</span>
+            </button>
+          </div>
+        </div>
+        <p class="hint">
+          Legt <code>{{ newItemName ? workspaceFileName(newItemName, newWorkspaceKind) : `…${newWorkspaceKind === 'cwm' ? '.cws' : '.wsp'}` }}</code>
+          mit einer leeren Workspace-Definition an. Die Art lässt sich später nicht mehr ändern.
+        </p>
       </div>
       <template #footer>
         <Button label="Cancel" severity="secondary" @click="showNewWorkspaceDialog = false" />
@@ -1285,6 +1421,46 @@ onUnmounted(() => {
 .loading-spinner {
   font-size: 0.75rem;
   margin-left: auto;
+}
+
+.workspace-kinds {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
+.workspace-kind {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+  padding: 0.5rem 0.625rem;
+  border: 1px solid var(--p-content-border-color, #d4d4d8);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.workspace-kind.is-selected {
+  border-color: var(--p-primary-color, #3b82f6);
+  box-shadow: inset 0 0 0 1px var(--p-primary-color, #3b82f6);
+}
+
+.workspace-kind-label {
+  font-weight: 600;
+}
+
+.workspace-kind-hint {
+  font-size: 0.75rem;
+  opacity: 0.7;
+}
+
+.workspace-badge.workspace-badge--cwm {
+  background: var(--teal-100, #ccfbf1);
+  color: var(--teal-700, #0f766e);
 }
 
 .workspace-badge {

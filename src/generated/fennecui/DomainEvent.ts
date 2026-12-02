@@ -5,10 +5,10 @@
  * @generated
  */
 
-import type { EObject } from '@emfts/core';
-import type { EventSpec } from './EventSpec';
-import type { DomainChangeType } from './DomainChangeType';
-import type { MappingScope } from './MappingScope';
+import type { EObject, BasicEObject, EClass, EStructuralFeature } from '@emfts/core';
+import type { EventSpec } from './EventSpec.js';
+import type { DomainChangeType } from './DomainChangeType.js';
+import type { MappingScope } from './MappingScope.js';
 
 /**
  * DomainEvent

@@ -1,0 +1,814 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+/*********************************************************************
+* Copyright (c) 2026 Contributors to the Eclipse Foundation.
+*
+* This program and the accompanying materials are made
+* available under the terms of the Eclipse Public License 2.0
+* which is available at https://www.eclipse.org/legal/epl-2.0/
+*
+* SPDX-License-Identifier: EPL-2.0
+**********************************************************************/
+-->
+<ecore:EPackage xmi:version="2.0" xmlns:xmi="http://www.omg.org/XMI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xmlns:ecore="http://www.eclipse.org/emf/2002/Ecore" name="criticality" nsURI="https://www.daanse.org/spec/org.eclipse.daanse.cwm.model.daanse.governance.criticality"
+    nsPrefix="criticality">
+  <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+    <details key="documentation" value="KRITIS criticality overlay: rates how critical a CWM model object or its content is - classes, attributes, references, associations, warehouse processes, systems and changes - for banks, public authorities and network operators under NIS2, DORA, the BSI Act, the BSI-KritisV and the KRITIS umbrella act. A single generic rating attaches via element -> core::ModelElement to arbitrary objects, exactly like warehouseoperation::Measurement in the CWM core. Supersedes the empty critis placeholder package."/>
+    <details key="modelName" value="Criticality"/>
+    <details key="copyrightText" value="Copyright (c) 2026 Contributors to the Eclipse Foundation.&#xA;&#xA;This program and the accompanying materials are made&#xA;available under the terms of the Eclipse Public License 2.0&#xA;which is available at https://www.eclipse.org/legal/epl-2.0/&#xA;&#xA;SPDX-License-Identifier: EPL-2.0"/>
+    <details key="oSGiCompatible" value="true"/>
+    <details key="basePackage" value="org.eclipse.daanse.cwm.model.daanse.governance"/>
+    <details key="resource" value="XMI"/>
+    <details key="prefix" value="Criticality"/>
+    <details key="literalsInterface" value="true"/>
+    <details key="loadInitialization" value="false"/>
+  </eAnnotations>
+  <eAnnotations source="http://www.eclipse.org/emf/2002/Ecore">
+    <details key="invocationDelegates" value="http://www.eclipse.org/emf/2002/Ecore/OCL"/>
+    <details key="settingDelegates" value="http://www.eclipse.org/emf/2002/Ecore/OCL"/>
+    <details key="validationDelegates" value="http://www.eclipse.org/emf/2002/Ecore/OCL"/>
+  </eAnnotations>
+  <eAnnotations source="http://www.eclipse.org/emf/2002/Ecore/OCL">
+    <details key="hiddenOpposites" value="true"/>
+  </eAnnotations>
+  <eClassifiers xsi:type="ecore:EEnum" name="CriticalityLevel">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="Protection need per BSI IT-Grundschutz: normal, high, very high."/>
+      <details key="caption.de" value="Kritikalitaetsstufe"/>
+      <details key="caption.en" value="Criticality Level"/>
+    </eAnnotations>
+    <eLiterals name="UNASSESSED" literal="UNASSESSED">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Not yet assessed."/>
+        <details key="caption.de" value="Unbewertet"/>
+        <details key="caption.en" value="Not Assessed"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="NORMAL" value="1" literal="NORMAL">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Impact is limited and manageable."/>
+        <details key="caption.de" value="Normal"/>
+        <details key="caption.en" value="Normal"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="HIGH" value="2" literal="HIGH">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Impact can be considerable."/>
+        <details key="caption.de" value="Hoch"/>
+        <details key="caption.en" value="High"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="VERY_HIGH" value="3" literal="VERY_HIGH">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Impact can be existentially threatening, catastrophic."/>
+        <details key="caption.de" value="Sehr hoch"/>
+        <details key="caption.en" value="Very High"/>
+      </eAnnotations>
+    </eLiterals>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EEnum" name="CriticalityDimension">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="Rating axis. The first three are the BSI protection goals; the rest extend them with resilience, dependency and regulatory aspects from NIS2, DORA and the KRITIS umbrella act."/>
+      <details key="caption.de" value="Kritikalitaetsdimension"/>
+      <details key="caption.en" value="Criticality Dimension"/>
+    </eAnnotations>
+    <eLiterals name="CONFIDENTIALITY" literal="CONFIDENTIALITY">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Protection against unauthorised disclosure."/>
+        <details key="caption.de" value="Vertraulichkeit"/>
+        <details key="caption.en" value="Confidentiality"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="INTEGRITY" value="1" literal="INTEGRITY">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Protection against unauthorised modification."/>
+        <details key="caption.de" value="Integritaet"/>
+        <details key="caption.en" value="Integrity"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="AVAILABILITY" value="2" literal="AVAILABILITY">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Protection against outage."/>
+        <details key="caption.de" value="Verfuegbarkeit"/>
+        <details key="caption.en" value="Availability"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="RECOVERY" value="3" literal="RECOVERY">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Criticality of recoverability after an outage (KRITIS umbrella act)."/>
+        <details key="caption.de" value="Wiederanlauf"/>
+        <details key="caption.en" value="Recovery"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="DEPENDENCY" value="4" literal="DEPENDENCY">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Criticality from dependencies and cascade effects (DORA, KRITIS umbrella act)."/>
+        <details key="caption.de" value="Abhaengigkeit"/>
+        <details key="caption.en" value="Dependency"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="PUBLIC_SAFETY" value="5" literal="PUBLIC_SAFETY">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Sensitivity for public order and safety."/>
+        <details key="caption.de" value="Oeffentliche Sicherheit"/>
+        <details key="caption.en" value="Public Safety"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="MARKET_STABILITY" value="6" literal="MARKET_STABILITY">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Sensitivity for financial-market and systemic stability (DORA)."/>
+        <details key="caption.de" value="Marktstabilitaet"/>
+        <details key="caption.en" value="Market Stability"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="DISCLOSURE" value="7" literal="DISCLOSURE">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Risk from disclosure or reconnaissance (e.g. installation descriptions)."/>
+        <details key="caption.de" value="Offenlegung"/>
+        <details key="caption.en" value="Disclosure Risk"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="CHANGE" value="8" literal="CHANGE">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Criticality of major changes (DORA major change)."/>
+        <details key="caption.de" value="Aenderung"/>
+        <details key="caption.en" value="Change Risk"/>
+      </eAnnotations>
+    </eLiterals>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EEnum" name="Classification">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="German classification level (Verschlusssache) per SUeG/VSA - a confidentiality axis separate from impact level. An emergency plan can be highly available AND classified; the two are different things. English names with the German equivalent in the documentation."/>
+      <details key="caption.de" value="VS-Einstufung"/>
+      <details key="caption.en" value="Classification Level"/>
+    </eAnnotations>
+    <eLiterals name="UNCLASSIFIED" literal="UNCLASSIFIED">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Not classified (offen)."/>
+        <details key="caption.de" value="Offen"/>
+        <details key="caption.en" value="Unclassified"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="RESTRICTED" value="1" literal="RESTRICTED">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Restricted (VS - Nur fuer den Dienstgebrauch, VS-NfD)."/>
+        <details key="caption.de" value="VS-NfD"/>
+        <details key="caption.en" value="Restricted"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="CONFIDENTIAL" value="2" literal="CONFIDENTIAL">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Confidential (VS - Vertraulich)."/>
+        <details key="caption.de" value="VS-Vertraulich"/>
+        <details key="caption.en" value="Confidential"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="SECRET" value="3" literal="SECRET">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Secret (Geheim)."/>
+        <details key="caption.de" value="Geheim"/>
+        <details key="caption.en" value="Secret"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="TOP_SECRET" value="4" literal="TOP_SECRET">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Top secret (Streng geheim)."/>
+        <details key="caption.de" value="Streng geheim"/>
+        <details key="caption.en" value="Top Secret"/>
+      </eAnnotations>
+    </eLiterals>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EEnum" name="LegalRegime">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="Regulatory regime under which an assessment stands."/>
+      <details key="caption.de" value="Regulierungsregime"/>
+      <details key="caption.en" value="Legal Regime"/>
+    </eAnnotations>
+    <eLiterals name="NIS2" literal="NIS2">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="NIS 2 Directive (EU) 2022/2555."/>
+        <details key="caption.de" value="NIS 2"/>
+        <details key="caption.en" value="NIS 2"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="DORA" value="1" literal="DORA">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="DORA, Regulation (EU) 2022/2554."/>
+        <details key="caption.de" value="DORA"/>
+        <details key="caption.en" value="DORA"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="BSIG" value="2" literal="BSIG">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="BSI Act (BSIG, 2025 revision)."/>
+        <details key="caption.de" value="BSIG"/>
+        <details key="caption.en" value="BSI Act"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="BSI_KRITISV" value="3" literal="BSI_KRITISV">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="BSI Critis Regulation (BSI-KritisV, transitional)."/>
+        <details key="caption.de" value="BSI-KritisV"/>
+        <details key="caption.en" value="BSI-KritisV"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="KRITIS_UMBRELLA_ACT" value="4" literal="KRITIS_UMBRELLA_ACT">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="KRITIS umbrella act (KRITIS-Dachgesetz, 2026)."/>
+        <details key="caption.de" value="KRITIS-Dachgesetz"/>
+        <details key="caption.en" value="KRITIS Umbrella Act"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="CER" value="5" literal="CER">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="CER Directive (EU) 2022/2557."/>
+        <details key="caption.de" value="CER"/>
+        <details key="caption.en" value="CER"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="SECTOR_SPECIFIC" value="6" literal="SECTOR_SPECIFIC">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Sector-specific regime."/>
+        <details key="caption.de" value="Sektorspezifisch"/>
+        <details key="caption.en" value="Sector-Specific"/>
+      </eAnnotations>
+    </eLiterals>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EEnum" name="Sector">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="KRITIS sector per BSI-KritisV / KRITIS umbrella act."/>
+      <details key="caption.de" value="KRITIS-Sektor"/>
+      <details key="caption.en" value="KRITIS Sector"/>
+    </eAnnotations>
+    <eLiterals name="ENERGY" literal="ENERGY">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Energy."/>
+        <details key="caption.de" value="Energie"/>
+        <details key="caption.en" value="Energy"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="WATER" value="1" literal="WATER">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Water and waste water."/>
+        <details key="caption.de" value="Wasser"/>
+        <details key="caption.en" value="Water"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="FOOD" value="2" literal="FOOD">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Food."/>
+        <details key="caption.de" value="Ernaehrung"/>
+        <details key="caption.en" value="Food"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="IT_TELECOM" value="3" literal="IT_TELECOM">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Information technology and telecommunications."/>
+        <details key="caption.de" value="IT und TK"/>
+        <details key="caption.en" value="IT and Telecom"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="HEALTH" value="4" literal="HEALTH">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Health."/>
+        <details key="caption.de" value="Gesundheit"/>
+        <details key="caption.en" value="Health"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="FINANCE_INSURANCE" value="5" literal="FINANCE_INSURANCE">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Finance and insurance."/>
+        <details key="caption.de" value="Finanz- und Versicherungswesen"/>
+        <details key="caption.en" value="Finance and Insurance"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="TRANSPORT" value="6" literal="TRANSPORT">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Transport and traffic."/>
+        <details key="caption.de" value="Transport und Verkehr"/>
+        <details key="caption.en" value="Transport"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="WASTE" value="7" literal="WASTE">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Municipal waste disposal."/>
+        <details key="caption.de" value="Siedlungsabfall"/>
+        <details key="caption.en" value="Waste"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="PUBLIC_ADMINISTRATION" value="8" literal="PUBLIC_ADMINISTRATION">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="State and public administration."/>
+        <details key="caption.de" value="Staat und Verwaltung"/>
+        <details key="caption.en" value="Public Administration"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="SPACE" value="9" literal="SPACE">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Space."/>
+        <details key="caption.de" value="Weltraum"/>
+        <details key="caption.en" value="Space"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="OTHER" value="10" literal="OTHER">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Other sector."/>
+        <details key="caption.de" value="Sonstige"/>
+        <details key="caption.en" value="Other"/>
+      </eAnnotations>
+    </eLiterals>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EEnum" name="EntityCategory">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="Regulatory category of the entity per NIS2 / BSIG."/>
+      <details key="caption.de" value="Einrichtungskategorie"/>
+      <details key="caption.en" value="Entity Category"/>
+    </eAnnotations>
+    <eLiterals name="ESSENTIAL" literal="ESSENTIAL">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Essential entity (NIS2)."/>
+        <details key="caption.de" value="Wesentlich"/>
+        <details key="caption.en" value="Essential"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="IMPORTANT" value="1" literal="IMPORTANT">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Important entity (NIS2)."/>
+        <details key="caption.de" value="Wichtig"/>
+        <details key="caption.en" value="Important"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="CRITICAL_INSTALLATION" value="2" literal="CRITICAL_INSTALLATION">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Operator of a critical installation (BSIG)."/>
+        <details key="caption.de" value="Kritische Anlage"/>
+        <details key="caption.en" value="Critical Installation"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="NOT_REGULATED" value="3" literal="NOT_REGULATED">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Not regulated."/>
+        <details key="caption.de" value="Nicht reguliert"/>
+        <details key="caption.en" value="Not Regulated"/>
+      </eAnnotations>
+    </eLiterals>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EEnum" name="MeasureRole">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="Functional role of an assigned measure."/>
+      <details key="caption.de" value="Massnahmenrolle"/>
+      <details key="caption.en" value="Measure Role"/>
+    </eAnnotations>
+    <eLiterals name="PREVENTIVE" literal="PREVENTIVE">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Preventive."/>
+        <details key="caption.de" value="Praeventiv"/>
+        <details key="caption.en" value="Preventive"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="DETECTIVE" value="1" literal="DETECTIVE">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Detective."/>
+        <details key="caption.de" value="Detektiv"/>
+        <details key="caption.en" value="Detective"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="CORRECTIVE" value="2" literal="CORRECTIVE">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Corrective."/>
+        <details key="caption.de" value="Korrektiv"/>
+        <details key="caption.en" value="Corrective"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="RECOVERY" value="3" literal="RECOVERY">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Recovery."/>
+        <details key="caption.de" value="Wiederanlauf"/>
+        <details key="caption.en" value="Recovery"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="COMPENSATING" value="4" literal="COMPENSATING">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Compensating."/>
+        <details key="caption.de" value="Kompensierend"/>
+        <details key="caption.en" value="Compensating"/>
+      </eAnnotations>
+    </eLiterals>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EEnum" name="EvidenceKind">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="Kind of compliance evidence (NIS2, BSIG, KRITIS umbrella act)."/>
+      <details key="caption.de" value="Nachweisart"/>
+      <details key="caption.en" value="Evidence Kind"/>
+    </eAnnotations>
+    <eLiterals name="AUDIT" literal="AUDIT">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Audit."/>
+        <details key="caption.de" value="Audit"/>
+        <details key="caption.en" value="Audit"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="CERTIFICATE" value="1" literal="CERTIFICATE">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Certificate."/>
+        <details key="caption.de" value="Zertifikat"/>
+        <details key="caption.en" value="Certificate"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="ASSURANCE_AUDIT" value="2" literal="ASSURANCE_AUDIT">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Assurance audit (formerly Section 8a BSIG)."/>
+        <details key="caption.de" value="Nachweispruefung"/>
+        <details key="caption.en" value="Assurance Audit"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="RESILIENCE_PLAN" value="3" literal="RESILIENCE_PLAN">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Resilience plan (KRITIS umbrella act)."/>
+        <details key="caption.de" value="Resilienzplan"/>
+        <details key="caption.en" value="Resilience Plan"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="TEST" value="4" literal="TEST">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Test or exercise."/>
+        <details key="caption.de" value="Test"/>
+        <details key="caption.en" value="Test"/>
+      </eAnnotations>
+    </eLiterals>
+    <eLiterals name="RISK_ANALYSIS" value="5" literal="RISK_ANALYSIS">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Risk analysis."/>
+        <details key="caption.de" value="Risikoanalyse"/>
+        <details key="caption.en" value="Risk Analysis"/>
+      </eAnnotations>
+    </eLiterals>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="CriticalityAssessment">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/Ecore">
+      <details key="constraints" value="OnlyGovernanceContent"/>
+    </eAnnotations>
+    <eAnnotations source="http://www.eclipse.org/emf/2002/Ecore/OCL">
+      <details key="OnlyGovernanceContent" value="self.ownedElement->forAll(e | e.oclIsKindOf(CriticalityRating) or e.oclIsKindOf(ChangeAssessment) or e.oclIsKindOf(RegimeProfile) or e.oclIsKindOf(SectorProfile) or e.oclIsKindOf(EquivalenceMapping) or e.oclIsKindOf(warehouseoperation::Measurement) or e.oclIsKindOf(warehouseoperation::ChangeRequest))"/>
+    </eAnnotations>
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="A versioned criticality assessment context for a domain, operator or service. Extends core::Package: its content lives in the inherited Namespace.ownedElement. Good owned objects (enforced by the OnlyGovernanceContent constraint): CriticalityRating, ChangeAssessment, RegimeProfile, SectorProfile, EquivalenceMapping - plus the warehouseoperation::Measurement and warehouseoperation::ChangeRequest instances the ratings reference (they get their home here, so cross-resource proxies resolve). Versioning via validFrom/validTo represents the transition from the BSI-KritisV to the KRITIS umbrella act."/>
+      <details key="caption.de" value="Kritikalitaetsbewertung"/>
+      <details key="caption.en" value="Criticality Assessment"/>
+    </eAnnotations>
+    <eAnnotations source="https://www.daanse.org/spec/org.eclipse.daanse.cwm.model.daanse.governance.criticality/constraints">
+      <details key="OnlyGovernanceContent.name" value="OnlyGovernanceContent"/>
+      <details key="OnlyGovernanceContent.description" value="A criticality assessment contains only ratings, change assessments and profiles."/>
+      <details key="OnlyGovernanceContent.level" value="error"/>
+    </eAnnotations>
+    <eSuperTypes href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//Package"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="validFrom" lowerBound="1">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Valid from."/>
+        <details key="caption.de" value="Gueltig ab"/>
+        <details key="caption.en" value="Valid From"/>
+      </eAnnotations>
+      <eType xsi:type="ecore:EDataType" href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//Time"/>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="validTo">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Valid to."/>
+        <details key="caption.de" value="Gueltig bis"/>
+        <details key="caption.en" value="Valid To"/>
+      </eAnnotations>
+      <eType xsi:type="ecore:EDataType" href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//Time"/>
+    </eStructuralFeatures>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="CriticalityRating">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="The central, generic rating. It attaches via element to one or more arbitrary CWM model objects - class, attribute, association, warehouse process, system - exactly like warehouseoperation::Measurement. overallLevel follows the BSI maximum principle over the dimension scores."/>
+      <details key="caption.de" value="Element-Kritikalitaetsbewertung"/>
+      <details key="caption.en" value="Element Criticality Rating"/>
+    </eAnnotations>
+    <eSuperTypes href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//ModelElement"/>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="element" ordered="false" lowerBound="1"
+        upperBound="-1">
+      <eAnnotations source="http://schema.omg.org/spec/MOF/2.0/emof.xml">
+        <details key="Property.oppositeRoleName" value="criticalityRating"/>
+      </eAnnotations>
+      <eAnnotations source="http://schema.omg.org/spec/MOF/2.0/emof.xml#Property.oppositeRoleName">
+        <details key="body" value="criticalityRating"/>
+      </eAnnotations>
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The rated model objects. No containment; the opposite end is not a feature because core::ModelElement belongs to the CWM core."/>
+        <details key="caption.de" value="Bewertetes Element"/>
+        <details key="caption.en" value="Rated Element"/>
+      </eAnnotations>
+      <eType xsi:type="ecore:EClass" href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//ModelElement"/>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="overallLevel" lowerBound="1" eType="//CriticalityLevel">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Overall criticality (the maximum over the dimensions)."/>
+        <details key="caption.de" value="Gesamtstufe"/>
+        <details key="caption.en" value="Overall Level"/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="classification" eType="//Classification">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Classification level (Verschlusssache), if applicable."/>
+        <details key="caption.de" value="VS-Einstufung"/>
+        <details key="caption.en" value="Classification"/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="rationale" lowerBound="1">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Rationale of the rating."/>
+        <details key="caption.de" value="Begruendung"/>
+        <details key="caption.en" value="Rationale"/>
+      </eAnnotations>
+      <eType xsi:type="ecore:EDataType" href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//String"/>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="dimensionScore" ordered="false" lowerBound="1"
+        upperBound="-1" eType="//DimensionScore" containment="true" resolveProxies="false">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The per-dimension scores."/>
+        <details key="caption.de" value="Dimensionsbewertungen"/>
+        <details key="caption.en" value="Dimension Scores"/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="measureAssignment" ordered="false" upperBound="-1"
+        eType="//MeasureAssignment" containment="true" resolveProxies="false">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Assigned measures with context."/>
+        <details key="caption.de" value="Massnahmenzuordnungen"/>
+        <details key="caption.en" value="Measure Assignments"/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="evidence" ordered="false" upperBound="-1"
+        eType="//Evidence" containment="true" resolveProxies="false">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Evidence for this rating."/>
+        <details key="caption.de" value="Nachweise"/>
+        <details key="caption.en" value="Evidence"/>
+      </eAnnotations>
+    </eStructuralFeatures>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="DimensionScore">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="A single score for exactly one criticality dimension. Extends core::Element (not a namespace member, just a value carrier)."/>
+      <details key="caption.de" value="Dimensionsbewertung"/>
+      <details key="caption.en" value="Dimension Score"/>
+    </eAnnotations>
+    <eSuperTypes href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//Element"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="dimension" lowerBound="1" eType="//CriticalityDimension">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The rated dimension."/>
+        <details key="caption.de" value="Dimension"/>
+        <details key="caption.en" value="Dimension"/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="level" lowerBound="1" eType="//CriticalityLevel">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The score of this dimension."/>
+        <details key="caption.de" value="Stufe"/>
+        <details key="caption.en" value="Level"/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="justification">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Justification of this dimension."/>
+        <details key="caption.de" value="Begruendung"/>
+        <details key="caption.en" value="Justification"/>
+      </eAnnotations>
+      <eType xsi:type="ecore:EDataType" href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//String"/>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="measurement">
+      <eAnnotations source="http://schema.omg.org/spec/MOF/2.0/emof.xml">
+        <details key="Property.oppositeRoleName" value="criticalityDimensionScore"/>
+      </eAnnotations>
+      <eAnnotations source="http://schema.omg.org/spec/MOF/2.0/emof.xml#Property.oppositeRoleName">
+        <details key="body" value="criticalityDimensionScore"/>
+      </eAnnotations>
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Optional link to a warehouseoperation::Measurement carrying the raw value, its type (measured/estimated/planned) and the creation/effective dates. The Measurement lives as an ownedElement in the CriticalityAssessment namespace; dimension and level here are the typed criticality view of it. No containment."/>
+        <details key="caption.de" value="Messung"/>
+        <details key="caption.en" value="Measurement"/>
+      </eAnnotations>
+      <eType xsi:type="ecore:EClass" href="http://www.omg.org/spec/CWM/1.1/management/warehouseoperation#//Measurement"/>
+    </eStructuralFeatures>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="MeasureAssignment">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="Context-specific assignment of a reusable TOM measure to a rating. The same measure can play different roles and have different effect in different contexts, so the context sits here and not on the measure itself."/>
+      <details key="caption.de" value="Massnahmenzuordnung"/>
+      <details key="caption.en" value="Measure Assignment"/>
+    </eAnnotations>
+    <eSuperTypes href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//ModelElement"/>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="measure" lowerBound="1">
+      <eAnnotations source="http://schema.omg.org/spec/MOF/2.0/emof.xml">
+        <details key="Property.oppositeRoleName" value="criticalityMeasureAssignment"/>
+      </eAnnotations>
+      <eAnnotations source="http://schema.omg.org/spec/MOF/2.0/emof.xml#Property.oppositeRoleName">
+        <details key="body" value="criticalityMeasureAssignment"/>
+      </eAnnotations>
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The assigned measure as a warehouseoperation::ChangeRequest - a tracked countermeasure with its own lifecycle (status/completed/dates) affecting model elements. Its implementation status therefore lives on the ChangeRequest itself, not here. No containment; the opposite end is not a feature."/>
+        <details key="caption.de" value="Massnahme"/>
+        <details key="caption.en" value="Measure"/>
+      </eAnnotations>
+      <eType xsi:type="ecore:EClass" href="http://www.omg.org/spec/CWM/1.1/management/warehouseoperation#//ChangeRequest"/>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="role" lowerBound="1" eType="//MeasureRole">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Functional role in context."/>
+        <details key="caption.de" value="Rolle"/>
+        <details key="caption.en" value="Role"/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="effectiveness" eType="//CriticalityLevel">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Residual criticality after the measure."/>
+        <details key="caption.de" value="Wirksamkeit"/>
+        <details key="caption.en" value="Effectiveness"/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="reviewDate">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Next review date."/>
+        <details key="caption.de" value="Ueberpruefung"/>
+        <details key="caption.en" value="Review Date"/>
+      </eAnnotations>
+      <eType xsi:type="ecore:EDataType" href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//Time"/>
+    </eStructuralFeatures>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="ChangeAssessment">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="Assessment of the criticality risk arising from a major change (DORA major change). changeElement points generically at the changed model objects - canonically a warehouseoperation::ChangeRequest, but deliberately core::ModelElement so this package does not inherit the warehouse hull."/>
+      <details key="caption.de" value="Aenderungsbewertung"/>
+      <details key="caption.en" value="Change Assessment"/>
+    </eAnnotations>
+    <eSuperTypes href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//ModelElement"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="majorChange" lowerBound="1">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Whether this is a major change in the sense of DORA."/>
+        <details key="caption.de" value="Wesentliche Aenderung"/>
+        <details key="caption.en" value="Major Change"/>
+      </eAnnotations>
+      <eType xsi:type="ecore:EDataType" href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//Boolean"/>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="changeRiskLevel" lowerBound="1" eType="//CriticalityLevel">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Criticality of the change."/>
+        <details key="caption.de" value="Aenderungsrisiko"/>
+        <details key="caption.en" value="Change Risk Level"/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="changeElement" ordered="false" lowerBound="1"
+        upperBound="-1">
+      <eAnnotations source="http://schema.omg.org/spec/MOF/2.0/emof.xml">
+        <details key="Property.oppositeRoleName" value="criticalityChangeAssessment"/>
+      </eAnnotations>
+      <eAnnotations source="http://schema.omg.org/spec/MOF/2.0/emof.xml#Property.oppositeRoleName">
+        <details key="body" value="criticalityChangeAssessment"/>
+      </eAnnotations>
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The changed model objects (canonically a warehouseoperation::ChangeRequest). No containment; the opposite end is not a feature."/>
+        <details key="caption.de" value="Geaendertes Element"/>
+        <details key="caption.en" value="Changed Element"/>
+      </eAnnotations>
+      <eType xsi:type="ecore:EClass" href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//ModelElement"/>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="affectedRating" ordered="false" upperBound="-1"
+        eType="//CriticalityRating">
+      <eAnnotations source="http://schema.omg.org/spec/MOF/2.0/emof.xml">
+        <details key="Property.oppositeRoleName" value="criticalityChangeAssessment"/>
+      </eAnnotations>
+      <eAnnotations source="http://schema.omg.org/spec/MOF/2.0/emof.xml#Property.oppositeRoleName">
+        <details key="body" value="criticalityChangeAssessment"/>
+      </eAnnotations>
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The ratings affected by the change. No containment."/>
+        <details key="caption.de" value="Betroffene Bewertungen"/>
+        <details key="caption.en" value="Affected Ratings"/>
+      </eAnnotations>
+    </eStructuralFeatures>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="RegimeProfile">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="View of a regulatory regime on the assessment. Several profiles allow looking at the same object under DORA, BSIG and NIS2 at once."/>
+      <details key="caption.de" value="Regime-Profil"/>
+      <details key="caption.en" value="Regime Profile"/>
+    </eAnnotations>
+    <eSuperTypes href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//ModelElement"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="regime" lowerBound="1" eType="//LegalRegime">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The regime."/>
+        <details key="caption.de" value="Regime"/>
+        <details key="caption.en" value="Regime"/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="legalReference">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Legal reference."/>
+        <details key="caption.de" value="Rechtsgrundlage"/>
+        <details key="caption.en" value="Legal Reference"/>
+      </eAnnotations>
+      <eType xsi:type="ecore:EDataType" href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//String"/>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="equivalentTo">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Free-text equivalence; formally via EquivalenceMapping."/>
+        <details key="caption.de" value="Gleichwertig zu"/>
+        <details key="caption.en" value="Equivalent To"/>
+      </eAnnotations>
+      <eType xsi:type="ecore:EDataType" href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//String"/>
+    </eStructuralFeatures>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="SectorProfile">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="Sector and operator classification of the assessment."/>
+      <details key="caption.de" value="Sektor-Profil"/>
+      <details key="caption.en" value="Sector Profile"/>
+    </eAnnotations>
+    <eSuperTypes href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//ModelElement"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="sector" lowerBound="1" eType="//Sector">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The KRITIS sector."/>
+        <details key="caption.de" value="Sektor"/>
+        <details key="caption.en" value="Sector"/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="subsector">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Subsector or installation category."/>
+        <details key="caption.de" value="Teilsektor"/>
+        <details key="caption.en" value="Subsector"/>
+      </eAnnotations>
+      <eType xsi:type="ecore:EDataType" href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//String"/>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="category" lowerBound="1" eType="//EntityCategory">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Regulatory category."/>
+        <details key="caption.de" value="Kategorie"/>
+        <details key="caption.en" value="Category"/>
+      </eAnnotations>
+    </eStructuralFeatures>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="EquivalenceMapping">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="Declares when one regime is satisfied by satisfying another (DORA/BSIG offsetting). Prevents duplicated obligations and contradictory dashboards for banks and certain digital operators."/>
+      <details key="caption.de" value="Gleichwertigkeitsabbildung"/>
+      <details key="caption.en" value="Equivalence Mapping"/>
+    </eAnnotations>
+    <eSuperTypes href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//ModelElement"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="fromRegime" lowerBound="1" eType="//LegalRegime">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Source regime."/>
+        <details key="caption.de" value="Von Regime"/>
+        <details key="caption.en" value="From Regime"/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="toRegime" lowerBound="1" eType="//LegalRegime">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Target regime."/>
+        <details key="caption.de" value="Zu Regime"/>
+        <details key="caption.en" value="To Regime"/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="condition" lowerBound="1">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Condition of the offsetting."/>
+        <details key="caption.de" value="Bedingung"/>
+        <details key="caption.en" value="Condition"/>
+      </eAnnotations>
+      <eType xsi:type="ecore:EDataType" href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//String"/>
+    </eStructuralFeatures>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="Evidence">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="A compliance evidence item: audit, certificate, assurance audit, resilience plan, test or risk analysis."/>
+      <details key="caption.de" value="Nachweis"/>
+      <details key="caption.en" value="Evidence"/>
+    </eAnnotations>
+    <eSuperTypes href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//ModelElement"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="kind" lowerBound="1" eType="//EvidenceKind">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Kind of evidence."/>
+        <details key="caption.de" value="Art"/>
+        <details key="caption.en" value="Kind"/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="reference" lowerBound="1">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Reference or file number."/>
+        <details key="caption.de" value="Fundstelle"/>
+        <details key="caption.en" value="Reference"/>
+      </eAnnotations>
+      <eType xsi:type="ecore:EDataType" href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//String"/>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="issuedDate">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Issue date."/>
+        <details key="caption.de" value="Ausstellungsdatum"/>
+        <details key="caption.en" value="Issued Date"/>
+      </eAnnotations>
+      <eType xsi:type="ecore:EDataType" href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//Time"/>
+    </eStructuralFeatures>
+  </eClassifiers>
+</ecore:EPackage>

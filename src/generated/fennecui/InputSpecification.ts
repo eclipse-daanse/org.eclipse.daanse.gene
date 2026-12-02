@@ -5,8 +5,8 @@
  * @generated
  */
 
-import type { EObject } from '@emfts/core';
-import type { OclFilter } from './OclFilter';
+import type { EObject, EList, BasicEObject, EClass, EStructuralFeature } from '@emfts/core';
+import type { OclFilter } from './OclFilter.js';
 
 /**
  * InputSpecification
@@ -16,6 +16,6 @@ export interface InputSpecification extends EObject {
   includeSelection?: boolean;
   includeSchema?: boolean;
   schemaScope?: string;
-  oclFilters: OclFilter[];
+  oclFilters: EList<OclFilter>;
 
 }

@@ -6,17 +6,17 @@
  */
 
 import type { EClass, EStructuralFeature } from '@emfts/core';
-import type { AbstractAction } from './AbstractAction';
-import type { AuthConfiguration } from './AuthConfiguration';
-import type { RetryConfiguration } from './RetryConfiguration';
-import type { AsyncConfiguration } from './AsyncConfiguration';
-import type { ResponseMapping } from './ResponseMapping';
-import { HttpMethod } from './HttpMethod';
-import { SerializationType } from './SerializationType';
-import { ExecutionMode } from './ExecutionMode';
-import { AbstractActionImpl } from './AbstractActionImpl';
-import type { RemoteAction } from './RemoteAction';
-import { FennecuiPackage } from './FennecuiPackage';
+import type { AbstractAction } from './AbstractAction.js';
+import type { AuthConfiguration } from './AuthConfiguration.js';
+import type { RetryConfiguration } from './RetryConfiguration.js';
+import type { AsyncConfiguration } from './AsyncConfiguration.js';
+import type { ResponseMapping } from './ResponseMapping.js';
+import { HttpMethod } from './HttpMethod.js';
+import { SerializationType } from './SerializationType.js';
+import { ExecutionMode } from './ExecutionMode.js';
+import { AbstractActionImpl } from './AbstractActionImpl.js';
+import type { RemoteAction } from './RemoteAction.js';
+import { FennecuiPackage } from './FennecuiPackage.js';
 
 /**
  * Implementation of RemoteAction

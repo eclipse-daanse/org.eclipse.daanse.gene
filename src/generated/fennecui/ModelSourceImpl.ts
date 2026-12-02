@@ -7,10 +7,10 @@
 
 import { BasicEObject } from '@emfts/core';
 import type { EClass, EStructuralFeature } from '@emfts/core';
-import type { ModelSourceKind } from './ModelSourceKind';
-import { ResolutionStrategy } from './ResolutionStrategy';
-import type { ModelSource } from './ModelSource';
-import { FennecuiPackage } from './FennecuiPackage';
+import { ModelSourceKind } from './ModelSourceKind.js';
+import { ResolutionStrategy } from './ResolutionStrategy.js';
+import type { ModelSource } from './ModelSource.js';
+import { FennecuiPackage } from './FennecuiPackage.js';
 
 /**
  * Implementation of ModelSource
@@ -29,7 +29,7 @@ export class ModelSourceImpl extends BasicEObject implements ModelSource {
   // Private fields
   private _id?: string;
   private _name?: string;
-  private _kind?: ModelSourceKind;
+  private _kind: ModelSourceKind = ModelSourceKind.ECORE;
   private _location?: string;
   private _resolution: ResolutionStrategy = ResolutionStrategy.RELATIVE_TO_CONFIG;
   private _registerPackages: boolean = true;
@@ -288,7 +288,7 @@ export class ModelSourceImpl extends BasicEObject implements ModelSource {
       case ModelSourceImpl.NAME:
         return this._name !== undefined;
       case ModelSourceImpl.KIND:
-        return this._kind !== undefined;
+        return this._kind !== ModelSourceKind.ECORE;
       case ModelSourceImpl.LOCATION:
         return this._location !== undefined;
       case ModelSourceImpl.RESOLUTION:
@@ -315,7 +315,7 @@ export class ModelSourceImpl extends BasicEObject implements ModelSource {
         this._name = undefined;
         return;
       case ModelSourceImpl.KIND:
-        this._kind = undefined;
+        this._kind = ModelSourceKind.ECORE;
         return;
       case ModelSourceImpl.LOCATION:
         this._location = undefined;

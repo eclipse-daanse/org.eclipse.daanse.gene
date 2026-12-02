@@ -9,21 +9,20 @@ function input(over: Partial<OverviewInput> = {}): OverviewInput {
   return {
     modelSources: [],
     instanceSources: [],
-    atlasConnections: [],
     resolvers: [],
     loadedModels: new Map(),
     openInstances: new Set(),
     constraintFiles: [],
     loadedConstraints: new Set(),
-    liveAtlas: [],
     fileExists: () => true,
     ...over,
   }
 }
 
 describe('workspace overview', () => {
-  it('models: loaded with their package, missing, disabled, from the Atlas', () => {
+  it('models: loaded with their package, missing, disabled, from a contributed source', () => {
     const overview = buildWorkspaceOverview(input({
+      describeLocation: (location) => (location.startsWith('atlas://') ? 'aus dem Atlas' : undefined),
       modelSources: [
         { name: 'university', location: 'uni/university.ecore', enabled: true },
         { name: 'gone', location: 'uni/gone.ecore', enabled: true },
@@ -73,16 +72,46 @@ describe('workspace overview', () => {
     expect(overview.constraints.map((e) => e.status)).toEqual(['loaded', 'not-loaded'])
   })
 
-  it('Atlas connections take their state from the browser', () => {
-    const declared = { name: 'jena', baseUrl: 'https://atlas', scopeName: 'jena', enabled: true }
-    const none = buildWorkspaceOverview(input({ atlasConnections: [declared] }))
-    expect(none.atlas[0]?.status).toBe('disconnected')
-
-    const failed = buildWorkspaceOverview(input({
-      atlasConnections: [declared],
-      liveAtlas: [{ baseUrl: 'https://atlas', scopeName: 'jena', status: 'error', error: '401' }],
+  it('without a source for it, an atlas:// model is simply not found - no Atlas wording', () => {
+    const overview = buildWorkspaceOverview(input({
+      modelSources: [{ name: 'university', location: 'atlas://university.ecore', enabled: true }],
+      fileExists: () => false,
     }))
-    expect(failed.atlas[0]).toMatchObject({ status: 'error', detail: '401' })
+    expect(overview.models[0]!.status).toBe('missing')
+    expect(overview.models[0]!.detail).toBeUndefined()
+  })
+
+  it('without contributed sections there are none', () => {
+    const overview = buildWorkspaceOverview(input({ config: { atlasConnections: [{ baseUrl: 'x', scopeName: 'y' }] } }))
+    expect(overview.sections).toEqual([])
+  })
+
+  it('contributed sections get the config, in their order; actions only for the open workspace', () => {
+    const seen: unknown[] = []
+    const section = (id: string, order: number) => ({
+      id, title: id, icon: 'pi pi-box', emptyText: '-', order,
+      entries: (config: unknown, live: boolean) => {
+        seen.push([id, config, live])
+        return [{ key: `${id}:1`, label: id, location: '', status: 'loaded' as const }]
+      },
+      actions: () => [{ id: 'go', title: 'Go', icon: 'pi pi-play', run: () => {} }],
+    })
+    const config = { name: 'ws' }
+    const open = buildWorkspaceOverview(input({ config, live: true, sections: [section('b', 2), section('a', 1)] }))
+    expect(open.sections.map((s) => s.id)).toEqual(['a', 'b'])
+    expect(seen).toEqual([['a', config, true], ['b', config, true]])
+    expect(open.sections[0]!.actions(open.sections[0]!.entries[0]!).map((a) => a.id)).toEqual(['go'])
+
+    const previewed = buildWorkspaceOverview(input({ config, sections: [section('a', 1)] }))
+    expect(previewed.sections[0]!.actions(previewed.sections[0]!.entries[0]!)).toEqual([])
+  })
+
+  it('resolvers of a kind nobody provides are left out', () => {
+    const overview = buildWorkspaceOverview(input({
+      resolvers: [{ name: 'Local', kind: 'LOCAL' }, { name: 'Atlas', kind: 'MODEL_ATLAS', scopeName: 'jena' }],
+      resolverKinds: new Set(['LOCAL']),
+    }))
+    expect(overview.resolvers.map((r) => r.label)).toEqual(['Local'])
   })
 
   it('resolvers: kind and scope as detail', () => {

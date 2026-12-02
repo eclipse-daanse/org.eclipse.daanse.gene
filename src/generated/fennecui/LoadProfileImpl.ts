@@ -6,10 +6,11 @@
  */
 
 import { BasicEObject } from '@emfts/core';
-import type { EClass, EStructuralFeature } from '@emfts/core';
-import type { KeyValue } from './KeyValue';
-import type { LoadProfile } from './LoadProfile';
-import { FennecuiPackage } from './FennecuiPackage';
+import { createContainmentEList } from '@emfts/core';
+import type { EClass, EStructuralFeature, EList, EReference } from '@emfts/core';
+import type { KeyValue } from './KeyValue.js';
+import type { LoadProfile } from './LoadProfile.js';
+import { FennecuiPackage } from './FennecuiPackage.js';
 
 /**
  * Implementation of LoadProfile
@@ -30,7 +31,7 @@ export class LoadProfileImpl extends BasicEObject implements LoadProfile {
   private _resolveProxies: boolean = true;
   private _demandLoad: boolean = true;
   private _encoding: string = "UTF-8";
-  private _options: KeyValue[] = [];
+  private _options!: EList<KeyValue>;
 
   /**
    * Returns the EClass of this object
@@ -160,28 +161,11 @@ export class LoadProfileImpl extends BasicEObject implements LoadProfile {
     }
   }
 
-  get options(): KeyValue[] {
-    return this._options;
-  }
-
-  set options(value: KeyValue[]) {
-    const oldValue = this._options;
-    this._options = value;
-    if (this.eDeliver()) {
-      this.eNotify({
-        getNotifier: () => this,
-        getEventType: () => 1, // SET
-        getFeature: () => this.eClass().getEStructuralFeature(LoadProfileImpl.OPTIONS),
-        getOldValue: () => oldValue,
-        getNewValue: () => value,
-        getPosition: () => -1,
-        wasSet: () => true,
-        isTouch: () => false,
-        isReset: () => false,
-        getFeatureID: () => LoadProfileImpl.OPTIONS,
-        merge: () => false
-      });
+  get options(): EList<KeyValue> {
+    if (!this._options) {
+      this._options = createContainmentEList<any>(this, this.eClass().getEStructuralFeature('options') as EReference);
     }
+    return this._options;
   }
 
   // Reflective API
@@ -236,7 +220,8 @@ export class LoadProfileImpl extends BasicEObject implements LoadProfile {
         super.eSet(feature, newValue);
         break;
       case LoadProfileImpl.OPTIONS:
-        this.options = newValue as KeyValue[];
+        this.options.clear();
+        this.options.addAll(newValue as any[]);
         super.eSet(feature, newValue);
         break;
       default:
@@ -261,7 +246,7 @@ export class LoadProfileImpl extends BasicEObject implements LoadProfile {
       case LoadProfileImpl.ENCODING:
         return this._encoding !== "UTF-8";
       case LoadProfileImpl.OPTIONS:
-        return this._options !== undefined && this._options.length > 0;
+        return this._options !== undefined && !this._options.isEmpty();
       default:
         return super.eIsSet(feature);
     }
@@ -289,7 +274,7 @@ export class LoadProfileImpl extends BasicEObject implements LoadProfile {
         this._encoding = "UTF-8";
         return;
       case LoadProfileImpl.OPTIONS:
-        this._options = [];
+        if (this._options) this._options.clear();
         return;
       default:
         super.eUnset(feature);

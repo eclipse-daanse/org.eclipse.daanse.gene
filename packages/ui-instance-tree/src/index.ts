@@ -12,6 +12,7 @@ import instanceCommandsEcore from '../model/instance-commands.ecore?raw'
 
 // Re-export types
 export * from './types'
+import { getObjectIconInfo } from './types'
 
 // Re-export editor context (for perspective switching)
 export {
@@ -41,7 +42,8 @@ export {
   instanzTabDokument,
   instanzTabIstGeladen,
   instanzTabGeschlossen,
-  offeneInstanzTabIds
+  offeneInstanzTabIds,
+  geteiltesModellUebernehmen
 } from './composables/tabDokumente'
 export { createMetamodelContext } from './context/metamodelContext'
 
@@ -174,6 +176,7 @@ import {
   instanzTabIstGeladen,
   instanzTabGeschlossen,
   offeneInstanzTabIds,
+  geteiltesModellUebernehmen,
   setDocumentResourceWatcher
 } from './composables/tabDokumente'
 import { createMetamodelContext } from './context/metamodelContext'
@@ -308,7 +311,8 @@ export async function activate(context: ModuleContext): Promise<void> {
    */
   const frontDocument = () => {
     const tabId: string | undefined = context.services.get<any>('gene.editor.front')?.frontTabId?.()
-    return tabId && tabId.startsWith('instance:') ? instanzTabDokument(tabId) : null
+    // Any tab that holds an instance document - the instance editor's or the CWM editor's
+    return tabId && offeneInstanzTabIds().includes(tabId) ? instanzTabDokument(tabId) : null
   }
   context.services.register('gene.instance.tree.state', {
     get instance() { return frontDocument()?.instance ?? sharedTree }
@@ -352,6 +356,8 @@ export async function activate(context: ModuleContext): Promise<void> {
 
   // Register composables as service
   context.services.register('ui.instance-tree.composables', {
+    // Icon of an object as the tree shows it (class icon, custom mappings)
+    getObjectIconInfo,
     useInstanceTree,
     useSharedInstanceTree,
     setSharedResource,
@@ -368,6 +374,7 @@ export async function activate(context: ModuleContext): Promise<void> {
     instanzTabIstGeladen,
     instanzTabGeschlossen,
     offeneInstanzTabIds,
+    geteiltesModellUebernehmen,
     createInstanceContext,
     getSharedResourceSet,
     getObjectSourcePath,

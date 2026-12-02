@@ -6,10 +6,10 @@
  */
 
 import type { EClass, EStructuralFeature } from '@emfts/core';
-import type { IconSpec } from './IconSpec';
-import { IconSpecImpl } from './IconSpecImpl';
-import type { Utf8Icon } from './Utf8Icon';
-import { FennecuiPackage } from './FennecuiPackage';
+import type { IconSpec } from './IconSpec.js';
+import { IconSpecImpl } from './IconSpecImpl.js';
+import type { Utf8Icon } from './Utf8Icon.js';
+import { FennecuiPackage } from './FennecuiPackage.js';
 
 /**
  * Implementation of Utf8Icon

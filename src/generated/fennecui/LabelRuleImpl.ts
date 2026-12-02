@@ -7,11 +7,11 @@
 
 import { BasicEObject } from '@emfts/core';
 import type { EClass, EStructuralFeature } from '@emfts/core';
-import type { LabelTemplate } from './LabelTemplate';
-import { MappingScope } from './MappingScope';
-import { LabelMode } from './LabelMode';
-import type { LabelRule } from './LabelRule';
-import { FennecuiPackage } from './FennecuiPackage';
+import type { LabelTemplate } from './LabelTemplate.js';
+import { MappingScope } from './MappingScope.js';
+import { LabelMode } from './LabelMode.js';
+import type { LabelRule } from './LabelRule.js';
+import { FennecuiPackage } from './FennecuiPackage.js';
 
 /**
  * Implementation of LabelRule

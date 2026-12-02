@@ -7,10 +7,10 @@
 
 import { BasicEObject } from '@emfts/core';
 import type { EClass, EStructuralFeature } from '@emfts/core';
-import type { IconSpec } from './IconSpec';
-import { FontWeight } from './FontWeight';
-import type { Style } from './Style';
-import { FennecuiPackage } from './FennecuiPackage';
+import type { IconSpec } from './IconSpec.js';
+import { FontWeight } from './FontWeight.js';
+import type { Style } from './Style.js';
+import { FennecuiPackage } from './FennecuiPackage.js';
 
 /**
  * Implementation of Style

@@ -7,9 +7,9 @@
 
 import { BasicEObject } from '@emfts/core';
 import type { EClass, EStructuralFeature } from '@emfts/core';
-import { AuthType } from './AuthType';
-import type { AuthConfiguration } from './AuthConfiguration';
-import { FennecuiPackage } from './FennecuiPackage';
+import { AuthType } from './AuthType.js';
+import type { AuthConfiguration } from './AuthConfiguration.js';
+import { FennecuiPackage } from './FennecuiPackage.js';
 
 /**
  * Implementation of AuthConfiguration

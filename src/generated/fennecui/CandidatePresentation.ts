@@ -5,8 +5,8 @@
  * @generated
  */
 
-import type { EObject } from '@emfts/core';
-import type { SortKey } from './SortKey';
+import type { EObject, EList, BasicEObject, EClass, EStructuralFeature } from '@emfts/core';
+import type { SortKey } from './SortKey.js';
 
 /**
  * CandidatePresentation
@@ -15,6 +15,6 @@ import type { SortKey } from './SortKey';
 export interface CandidatePresentation extends EObject {
   labelExpression?: string;
   language?: string;
-  sortKeys: SortKey[];
+  sortKeys: EList<SortKey>;
 
 }

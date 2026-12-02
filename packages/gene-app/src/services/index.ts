@@ -6,4 +6,5 @@
 
 export * from './modelLoader'
 export * from './instanceLoader'
-export * from './atlasResolution'
+export * from './metamodelConverter'
+export * from './usedModels'

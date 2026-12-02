@@ -46,7 +46,6 @@ interface PanelPositionData {
   location: 'primary' | 'secondary' | 'editor' | 'bottom'
   order: number
 }
-import { fixupEditorConfigPackage } from './editorConfigFixup'
 import { loadFromEditorConfig as loadIconsFromConfig, getSharedViews, iconProviderRegistry, CustomIconProvider, CUSTOM_ICONS_PROVIDER_ID, type CustomIconEntry } from 'ui-instance-tree'
 
 // Default workspace filename
@@ -65,12 +64,6 @@ export function useEditorConfig() {
     EPackageRegistry.INSTANCE.set(nsURI, FennecuiPackage.eINSTANCE)
   }
 
-  /*
-   * Was der Codegen derzeit schuldig bleibt: `editorBindings` am EditorConfig
-   * (emf.ts.codegen#47). Ohne das Feature verwirft der Loader die Zuordnungen
-   * aus der .wsp stillschweigend.
-   */
-  fixupEditorConfigPackage(FennecuiPackage.eINSTANCE as any)
 
   // State
   const resource = shallowRef<Resource | null>(null)
@@ -376,8 +369,10 @@ export function useEditorConfig() {
     if (!chain) return
 
     const rawChain = toRaw(chain) as any
-    if (Array.isArray(rawChain.resolvers) && index >= 0 && index < rawChain.resolvers.length) {
-      rawChain.resolvers.splice(index, 1)
+    // An EList since the generated code moved to EList - splice works on both
+    const resolvers = rawChain.resolvers
+    if (resolvers && typeof resolvers.splice === 'function' && index >= 0 && index < resolvers.length) {
+      resolvers.splice(index, 1)
       triggerRef(editorConfig)
       dirty.value = true
     }

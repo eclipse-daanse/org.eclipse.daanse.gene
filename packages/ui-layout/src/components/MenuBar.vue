@@ -18,6 +18,8 @@ interface ToolbarItem {
   label: string
   group?: string
   disabled?: boolean | (() => boolean)
+  /** Left out of the bar while true - for tools the tab in front has no use for */
+  hidden?: boolean | (() => boolean)
   active?: boolean | (() => boolean)
   loading?: boolean | (() => boolean)
   separator?: boolean
@@ -72,24 +74,69 @@ function loadMenu() {
 
   if (!menuRegistry) return
   items.value = menuRegistry.getMenu(perspId) || []
+  menuVersion.value++
 }
 
 const hasItems = computed(() => items.value.length > 0)
 
-function isDisabled(item: ToolbarItem): boolean {
-  if (typeof item.disabled === 'function') return item.disabled()
-  return !!item.disabled
+/*
+ * Bumped by every loadMenu. The registry hands back the same array for the
+ * same menu, so a tab switch within one editor changed nothing reactive -
+ * and the buttons kept the state of the tab before (disabled, since that
+ * one's tools were gone). Reading this while rendering re-asks them.
+ */
+const menuVersion = ref(0)
+
+/*
+ * An item's state callback that throws must not take the whole bar down:
+ * one failing render left every button as it was, with no way to recover
+ * short of a reload. Such an item counts as disabled, and the error is
+ * logged once per item and reason.
+ */
+const reported = new Set<string>()
+
+function stateOf(item: ToolbarItem, which: 'disabled' | 'hidden' | 'active' | 'loading', fallback: boolean): boolean {
+  const value = item[which]
+  if (typeof value !== 'function') return !!value
+  try {
+    return !!value()
+  } catch (e) {
+    const key = `${item.id}:${which}:${String(e)}`
+    if (!reported.has(key)) {
+      reported.add(key)
+      console.warn(`[MenuBar] ${which}() of "${item.id}" failed:`, e)
+    }
+    return fallback
+  }
 }
 
+function isDisabled(item: ToolbarItem): boolean {
+  void menuVersion.value
+  return stateOf(item, 'disabled', true)
+}
+
+function isHidden(item: ToolbarItem): boolean {
+  void menuVersion.value
+  return stateOf(item, 'hidden', false)
+}
+
+/*
+ * The items shown: hidden ones left out, and with them a separator that
+ * would stand at either end or next to another one.
+ */
+const shownItems = computed(() => {
+  const visible = items.value.filter(item => !isHidden(item))
+  return visible.filter((item, i) => !item.separator || (i > 0 && i < visible.length - 1 && !visible[i - 1]!.separator))
+})
+
 function isActive(item: ToolbarItem): boolean {
-  if (typeof item.active === 'function') return item.active()
-  return !!item.active
+  void menuVersion.value
+  return stateOf(item, 'active', false)
 }
 
 function isLoading(item: ToolbarItem): boolean {
   if (executingId.value === item.id) return true
-  if (typeof item.loading === 'function') return item.loading()
-  return !!item.loading
+  return stateOf(item, 'loading', false)
 }
 
 async function executeItem(item: ToolbarItem, event?: MouseEvent) {
@@ -147,7 +194,7 @@ onMounted(() => {
 
 <template>
   <div class="menu-toolbar">
-    <template v-for="(item, i) in items" :key="item.id || i">
+    <template v-for="(item, i) in shownItems" :key="item.id || i">
       <div v-if="item.separator" class="menu-divider"></div>
       <button
         v-else

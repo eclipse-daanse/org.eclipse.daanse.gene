@@ -82,6 +82,7 @@ export function createInstanceContext(baum?: ReturnType<typeof useSharedInstance
     selectedNode: instanceTree.selectedNode as any,
     selectedKeys: instanceTree.selectedKeys,
     expandedKeys: instanceTree.expandedKeys,
+    views: instanceTree.views,
 
     // Selection
     selectObject: (obj) => instanceTree.selectObject(obj),
