@@ -29,7 +29,9 @@
     "plugins:watch:indexeddb": "npm run watch:tsm --workspace=storage-indexeddb",
     "plugins:watch:git": "npm run watch:tsm --workspace=storage-git",
     "generate": "emfts-codegen generate -m learn/fennec-generic-ui.ecore -c learn/fennec-generic-ui.genconfig -o src/generated",
-    "generate:storage": "npm run generate --workspace=storage-model"
+    "generate:storage": "npm run generate --workspace=storage-model",
+    "cwm-models:sync": "node scripts/sync-cwm-models.js",
+    "cwm-models:check": "node scripts/sync-cwm-models.js --check"
   },
   "dependencies": {
     "@eclipse-daanse/org.eclipse.daanse.feel.langium": "^0.0.1-next.1",
