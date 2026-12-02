@@ -17,6 +17,7 @@ export class CwmModelView implements EditorArt {
   readonly icon = 'pi pi-sitemap'
   readonly extensions = ['.xmi', '.xml']
   readonly priority = -4
+  readonly workspaceKind = 'cwm' as const
   readonly replacesPerspective = 'cwm-model'
 
   open(file: OpenableFile, content: string): Promise<void> | void {

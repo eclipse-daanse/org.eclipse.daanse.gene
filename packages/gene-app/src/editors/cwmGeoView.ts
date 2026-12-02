@@ -19,6 +19,7 @@ export class CwmGeoView implements EditorArt {
   readonly icon = 'pi pi-globe'
   readonly extensions = ['.xmi', '.xml']
   readonly priority = -9
+  readonly workspaceKind = 'cwm' as const
   readonly replacesPerspective = 'cwm-editor'
 
   open(file: OpenableFile, content: string): Promise<void> | void {

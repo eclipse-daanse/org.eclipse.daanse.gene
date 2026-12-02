@@ -450,7 +450,7 @@ onBeforeUnmount(registerMapTools(props.tabId, { refresh: () => { refreshTick.val
       @close="assistant = false"
     />
   </div>
-  <div v-else class="missing-tab">CWM-Landkarte nicht verfügbar — Instanzbaum fehlt.</div>
+  <div v-else class="missing-tab">CWM-Editor nicht verfügbar — Instanzbaum fehlt.</div>
 </template>
 
 <style scoped>

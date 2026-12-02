@@ -10,10 +10,11 @@ import { getWorkspaceActions } from '../services/WorkspaceActionService'
 @component({ service: [EDITOR_ART] })
 export class CwmMapView implements EditorArt {
   readonly id = 'cwm-map'
-  readonly name = 'CWM-Landkarte'
+  readonly name = 'CWM-Editor'
   readonly icon = 'pi pi-map'
   readonly extensions = ['.xmi', '.xml']
-  readonly priority = -7
+  readonly priority = -3
+  readonly workspaceKind = 'cwm' as const
   readonly replacesPerspective = 'cwm-map'
 
   open(file: OpenableFile, content: string): Promise<void> | void {

@@ -16,6 +16,7 @@ export class CwmView implements EditorArt {
   readonly icon = 'pi pi-book'
   readonly extensions = ['.xmi', '.xml']
   readonly priority = -5
+  readonly workspaceKind = 'cwm' as const
   readonly replacesPerspective = 'cwm-editor'
 
   open(file: OpenableFile, content: string): Promise<void> | void {

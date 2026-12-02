@@ -18,6 +18,7 @@ export class CwmTransformationView implements EditorArt {
   readonly icon = 'pi pi-sync'
   readonly extensions = ['.xmi', '.xml']
   readonly priority = -9
+  readonly workspaceKind = 'cwm' as const
   readonly replacesPerspective = 'cwm-editor'
 
   open(file: OpenableFile, content: string): Promise<void> | void {

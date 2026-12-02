@@ -17,6 +17,7 @@ export class CwmModelingView implements EditorArt {
   readonly icon = 'pi pi-objects-column'
   readonly extensions = ['.xmi', '.xml']
   readonly priority = -6
+  readonly workspaceKind = 'cwm' as const
   readonly replacesPerspective = 'cwm-modeling'
 
   open(file: OpenableFile, content: string): Promise<void> | void {
