@@ -74,6 +74,15 @@ export interface WorkspaceActionService {
   showProblemsPanel(): void
   openSearchDialog(options?: ReferenceSearchOptions): void
   createInstance(classInfo: any): void
+  /** The templates for new instance files that apply to the open workspace (`gene.workspace.instanceTemplates`) */
+  instanceTemplates?(): ReadonlyArray<{ id: string; label: string; icon: string }>
+  /**
+   * A new instance file from a template, entered in the workspace and opened.
+   * `folder` defaults to the folder of the workspace file; `sourceId`, when
+   * given, must be the workspace's. Resolves with a message when it could not
+   * be created, else with null.
+   */
+  createInstanceFromTemplate?(templateId: string, name: string, folder?: string, sourceId?: string): Promise<string | null>
 
   // --- Workspace State (readonly) ---
   readonly isWorkspaceOpen: ComputedRef<boolean>

@@ -10,7 +10,8 @@ import { ref, watch, computed, inject } from 'tsm:vue'
 import { Button } from 'tsm:primevue'
 import { Card } from 'tsm:primevue'
 import { Message } from 'tsm:primevue'
-import type { FileEntry, FileSource } from '../types'
+import type { FileEntry, FileSource, WorkspaceKind } from '../types'
+import { WORKSPACE_EXTENSIONS, workspaceBaseName, workspaceKindOf } from '../types'
 import { useSharedFileSystem } from '../composables/useFileSystem'
 import { useFileViewerRegistry } from 'ui-xmi-viewer'
 import { useRecentWorkspaces, removeRecentWorkspace, addRecentWorkspace } from '../composables/useRecentWorkspaces'
@@ -56,8 +57,22 @@ const previewInfo = ref<{
 
 // Workspace file extensions - .wsp and .workspace are always workspaces
 // .xmi files need content check to distinguish from instance data
-const WORKSPACE_EXTENSIONS = ['.wsp', '.workspace']
 const XMI_LIKE_EXTENSIONS = ['.xmi', '.ecore', '.xml']
+
+/*
+ * The recent workspaces, filtered by kind: CWM (.cws) or EMF (.wsp). The kind
+ * shows at each one.
+ */
+const kindFilter = ref<WorkspaceKind | 'all'>('all')
+const KIND_FILTERS: Array<{ value: WorkspaceKind | 'all'; label: string }> = [
+  { value: 'all', label: 'Alle' },
+  { value: 'cwm', label: 'CWM' },
+  { value: 'emf', label: 'EMF' },
+]
+const shownRecentWorkspaces = computed(() =>
+  kindFilter.value === 'all'
+    ? recentWorkspaces.value
+    : recentWorkspaces.value.filter((ws: { filePath: string }) => workspaceKindOf(ws.filePath) === kindFilter.value))
 const COCL_EXTENSIONS = ['.c-ocl']
 
 // Check if selected file is a workspace file by extension
@@ -301,14 +316,26 @@ async function handleOpenRecentWorkspace(ws: { name: string; filePath: string; s
         <div class="recent-header">
           <i class="pi pi-history recent-header-icon"></i>
           <span class="recent-title">Letzte Workspaces</span>
+          <div v-if="recentWorkspaces.length > 0" class="recent-kinds" role="radiogroup" data-testid="gene.RecentWorkspaces.Kind">
+            <button
+              v-for="f in KIND_FILTERS"
+              :key="f.value"
+              type="button"
+              role="radio"
+              class="recent-kind"
+              :class="{ 'is-selected': kindFilter === f.value }"
+              :aria-checked="kindFilter === f.value"
+              @click="kindFilter = f.value"
+            >{{ f.label }}</button>
+          </div>
           <button v-if="recentWorkspaces.length > 0" class="recent-clear" @click="clearRecentWorkspaces" title="Liste leeren">
             <i class="pi pi-trash"></i>
           </button>
         </div>
 
-        <template v-if="recentWorkspaces.length > 0">
+        <template v-if="shownRecentWorkspaces.length > 0">
           <div
-            v-for="ws in recentWorkspaces"
+            v-for="ws in shownRecentWorkspaces"
             :key="ws.filePath + ws.sourceId"
             class="recent-item"
             @click="handleOpenRecentWorkspace(ws)"
@@ -317,7 +344,12 @@ async function handleOpenRecentWorkspace(ws: { name: string; filePath: string; s
               <i class="pi pi-cog"></i>
             </div>
             <div class="recent-item-info">
-              <span class="recent-item-name">{{ ws.name.replace(/\.wsp$/, '') }}</span>
+              <span class="recent-item-name">
+                {{ workspaceBaseName(ws.name) }}
+                <span class="recent-item-kind" :class="`recent-item-kind--${workspaceKindOf(ws.filePath)}`">
+                  {{ workspaceKindOf(ws.filePath) === 'cwm' ? 'CWM' : 'EMF' }}
+                </span>
+              </span>
               <span class="recent-item-path">
                 <i class="pi pi-folder"></i>
                 {{ ws.sourceName }}
@@ -333,7 +365,8 @@ async function handleOpenRecentWorkspace(ws: { name: string; filePath: string; s
           <div class="recent-empty-icon">
             <i class="pi pi-folder-open"></i>
           </div>
-          <p>Noch keine Workspaces geoeffnet</p>
+          <p v-if="recentWorkspaces.length > 0">Keine {{ kindFilter === 'cwm' ? 'CWM' : 'EMF' }}-Workspaces unter den letzten</p>
+          <p v-else>Noch keine Workspaces geoeffnet</p>
           <p class="hint">Oeffne einen Ordner und doppelklicke eine .wsp Datei</p>
         </div>
       </div>
@@ -646,6 +679,44 @@ async function handleOpenRecentWorkspace(ws: { name: string; filePath: string; s
   letter-spacing: 0.02em;
   color: var(--text-color);
   flex: 1;
+}
+
+.recent-kinds {
+  display: flex;
+  gap: 0.125rem;
+  margin-left: auto;
+}
+
+.recent-kind {
+  padding: 0.125rem 0.5rem;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-color-secondary);
+  font: inherit;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.recent-kind.is-selected {
+  border-color: var(--p-primary-color, #3b82f6);
+  color: var(--text-color);
+}
+
+.recent-item-kind {
+  margin-left: 0.375rem;
+  padding: 0.0625rem 0.375rem;
+  border-radius: 0.25rem;
+  font-size: 0.625rem;
+  font-weight: 600;
+  vertical-align: middle;
+  background: var(--primary-100);
+  color: var(--primary-700);
+}
+
+.recent-item-kind.recent-item-kind--cwm {
+  background: var(--teal-100, #ccfbf1);
+  color: var(--teal-700, #0f766e);
 }
 
 .recent-clear {

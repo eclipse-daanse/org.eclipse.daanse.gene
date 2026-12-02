@@ -18,7 +18,7 @@ import { addableFiles, buildWorkspaceOverview, readFeature, type OverviewEntry, 
 import { collectOpenEditors, restoreOpenEditors } from './services/openEditors'
 import { addModels } from './services/addModels'
 import WorkspaceEditor, { type AddableFile, type SectionKind } from './workspace/WorkspaceEditor.vue'
-import { mayLeaveWorkspace, unloadWorkspace, workspaceTabs, type LeaveChoice } from './services/workspaceSwitch'
+import { mayLeaveWorkspace, openDecision, unloadWorkspace, workspaceTabs, type LeaveChoice } from './services/workspaceSwitch'
 import { createEditorLoading } from './services/editorLoading'
 import { createMetamodelResolver, nsUrisDeclaredIn } from './services/metamodelResolver'
 import { ProblemsPanel, useSharedProblemsService } from 'ui-problems-panel'
@@ -32,8 +32,8 @@ import { registerWorkspaceActions } from './services/WorkspaceActionService'
 import { createEditorFront, type EditorFrontService } from './layout/editorFront'
 import { prepareMetamodelConverter } from './services/metamodelConverter'
 import { registerUsedModels } from './services/usedModels'
-import { metamodelSources, workspaceSections } from './services/contributions'
-import { RESOLVER_KINDS, type ContributionRegistry, type ResolverKind, type WorkspaceSectionAction } from 'gene-contracts'
+import { instanceTemplates, metamodelSources, workspaceSections } from './services/contributions'
+import { RESOLVER_KINDS, type ContributionRegistry, type InstanceTemplate, type ResolverKind, type WorkspaceSectionAction } from 'gene-contracts'
 import type { WorkspaceActionService, FileEntryLike } from './services/WorkspaceActionService'
 
 // EditorContext injection key (matches the one in editorContext.ts)
@@ -227,6 +227,8 @@ const workspaceActionsService: WorkspaceActionService = {
   openCwmModelEditor: (entry, content) => handleCwmModelOpen(entry, content),
   openCwmMapEditor: (entry, content) => handleCwmMapOpen(entry, content),
   openCwmAspectEditor: (aspect, entry, content) => handleCwmAspectOpen(aspect, entry, content),
+  instanceTemplates: () => (currentWorkspaceEntry.value ? templatesForWorkspace(currentWorkspaceEntry.value.path) : []),
+  createInstanceFromTemplate: (templateId, name, folder, sourceId) => createInstanceFromTemplate(templateId, name, folder, sourceId),
   publishToAtlas: (entry, content) => handleAtlasPublish(entry, content),
   selectObject: (obj) => handleObjectSelect(obj),
   selectFile: (file) => handleFileSelect(file),
@@ -310,6 +312,25 @@ function askLeaveWorkspace(name: string, unsavedFiles: string[]): Promise<LeaveC
   leaveWorkspaceFiles.value = unsavedFiles
   leaveWorkspaceVisible.value = true
   return new Promise((resolve) => { leaveWorkspaceResolve = resolve })
+}
+
+// Opening another workspace while one is open: close it first?
+const switchWorkspaceVisible = ref(false)
+const switchWorkspaceNext = ref('')
+let switchWorkspaceResolve: ((proceed: boolean) => void) | null = null
+
+function askSwitchWorkspace(nextName: string): Promise<boolean> {
+  switchWorkspaceResolve?.(false)
+  switchWorkspaceNext.value = nextName
+  switchWorkspaceVisible.value = true
+  return new Promise((resolve) => { switchWorkspaceResolve = resolve })
+}
+
+function resolveSwitchWorkspace(proceed: boolean) {
+  switchWorkspaceVisible.value = false
+  const resolve = switchWorkspaceResolve
+  switchWorkspaceResolve = null
+  resolve?.(proceed)
 }
 
 function resolveLeaveWorkspace(choice: LeaveChoice) {
@@ -644,15 +665,12 @@ function registerWorkspaceActionsFromConfig(editorConfig: any) {
   console.log(`[App] Registered ${actions.length + quickActions.length} workspace actions, ${config.eventMappings?.length || 0} event mappings`)
 }
 
-async function handleOpenWorkspace(entry: any, content: string) {
-  console.log('Opening workspace:', entry.name, 'content length:', content?.length)
-
-  if (!perspective.value) {
-    console.warn('Perspective service not available')
-    return
-  }
-
-  // The loaded workspace is replaced - its unsaved changes are asked about first
+/**
+ * Leaves the loaded workspace: asks about unsaved changes first, then unloads
+ * everything it brought - models, constraints, tabs, connections. False when
+ * the user cancelled. Used when another workspace opens and when it is closed.
+ */
+async function leaveWorkspace(): Promise<boolean> {
   const leaving = getGlobalEditorConfig()
   const layoutState = layoutStateService.value?.useLayoutState?.()
   const closingTabs = workspaceTabs(layoutState?.state.editorTabs ?? [], isWorkspaceFileTab)
@@ -669,7 +687,7 @@ async function handleOpenWorkspace(entry: any, content: string) {
       await leaving!.saveToFileSystem((file: any, text: string) => fileSystem.writeTextFile(file, text))
     },
   })
-  if (!mayLeave) return
+  if (!mayLeave) return false
 
   // Nothing of the old workspace may stay behind - models, constraints, tabs, connections
   if (currentWorkspaceEntry.value) {
@@ -688,6 +706,48 @@ async function handleOpenWorkspace(entry: any, content: string) {
       },
     })
   }
+  return true
+}
+
+/**
+ * Closes the workspace and goes back to the start view: the recent workspaces
+ * and the storage locations, the explorer showing only workspace files.
+ */
+async function closeWorkspace(): Promise<void> {
+  if (!currentWorkspaceEntry.value) return
+  if (!(await leaveWorkspace())) return
+  const editorConfig = getGlobalEditorConfig()
+  editorConfig?.setOpenEditorsSource?.(null)
+  editorConfig?.reset?.()
+  currentWorkspaceEntry.value = null
+  workspaceContent.value = null
+  createError.value = null
+  selectedFile.value = null
+  tsm.getService<any>('gene.action.registry')?.unregisterBySource?.('workspace')
+  tsm.getService<any>('gene.editor.context')?.setEditorZuordnungen?.([])
+  tsm.getService<any>('gene.editor.context')?.setWorkspaceKind?.(null)
+  perspective.value?.closeWorkspace?.()
+  perspectiveManager.value?.setWorkspace?.(null, null)
+}
+
+async function handleOpenWorkspace(entry: any, content: string) {
+  console.log('Opening workspace:', entry.name, 'content length:', content?.length)
+
+  if (!perspective.value) {
+    console.warn('Perspective service not available')
+    return
+  }
+
+  // Another workspace opens only once the open one is closed - the user is asked
+  const decision = openDecision(currentWorkspaceEntry.value?.path, entry.path)
+  if (decision === 'same') {
+    zeigeWorkspaceTab()
+    return
+  }
+  if (decision === 'ask' && !(await askSwitchWorkspace(entry.name))) return
+
+  // The loaded workspace is replaced - its unsaved changes are asked about first
+  if (!(await leaveWorkspace())) return
 
   loadingWorkspaceName.value = entry.name
   isLoadingWorkspace.value = true
@@ -713,6 +773,8 @@ async function handleOpenWorkspace(entry: any, content: string) {
          */
         const ctxSvc = tsm.getService<any>('gene.editor.context')
         ctxSvc?.setEditorZuordnungen?.(editorConfig.editorBindings?.value ?? [])
+        // Which views are offered, and which first: by the workspace's kind (.cws = CWM)
+        ctxSvc?.setWorkspaceKind?.(/\.cws$/i.test(entry.path) ? 'cwm' : 'emf')
 
         // Notify plugins that workspace has been loaded
         window.dispatchEvent(new CustomEvent('gene:workspace-loaded'))
@@ -2269,7 +2331,7 @@ function oeffneCwmMapTab(tabId: string, titel: string): void {
   holeEditorFront().bindTab(tabId, 'cwm-map', tabId.replace(/^cwm-map:/, ''))
   layout.openEditor({
     id: tabId,
-    title: `Landkarte · ${titel}`,
+    title: `CWM-Editor · ${titel}`,
     icon: 'pi pi-map',
     component: markRaw(CwmMapTab),
     props: { tabId }
@@ -2494,7 +2556,7 @@ function toArray(list: unknown): unknown[] {
 function workspaceDisplayName(): string {
   const config: any = getGlobalEditorConfig()?.editorConfig?.value
   const name = config ? readFeature(config, 'name') : undefined
-  return (name ? String(name) : '') || String(currentWorkspaceEntry.value?.name ?? 'Workspace').replace(/\.wsp$/, '')
+  return (name ? String(name) : '') || String(currentWorkspaceEntry.value?.name ?? 'Workspace').replace(/\.(wsp|cws|workspace)$/i, '')
 }
 
 /** All files of the source the workspace lives in, flattened */
@@ -2644,7 +2706,7 @@ async function reopenWorkspaceEditors(): Promise<void> {
 const previewedWorkspace = shallowRef<{ entry: any; name: string; overview: WorkspaceOverview } | null>(null)
 
 function isWorkspacePath(path: string): boolean {
-  return /\.(wsp|workspace)$/i.test(path)
+  return /\.(wsp|cws|workspace)$/i.test(path)
 }
 
 watch(selectedFile, async (file: any) => {
@@ -2669,7 +2731,7 @@ watch(selectedFile, async (file: any) => {
       fileExists: (location) => !!findWorkspaceFile(location, file),
     })
     const name = readFeature(config, 'name')
-    previewedWorkspace.value = { entry: file, name: (name ? String(name) : '') || file.name.replace(/\.(wsp|workspace)$/i, ''), overview }
+    previewedWorkspace.value = { entry: file, name: (name ? String(name) : '') || file.name.replace(/\.(wsp|cws|workspace)$/i, ''), overview }
   } catch (e) {
     console.warn('[Workspace] Preview of', file.path, 'failed:', e)
   }
@@ -2713,6 +2775,57 @@ function removeWorkspaceEntry(kind: SectionKind, entry: OverviewEntry): void {
     editorConfig.removeInstanceSource(entry.source as any)
     const itc: any = instanceTreeComposables.value
     layoutStateService.value?.useLayoutState?.()?.closeEditor(itc?.instanzTabIdFuer?.(entry.location) ?? `instance:${entry.location}`)
+  }
+}
+
+/** What went wrong creating a new instance file - shown in the workspace view */
+const createError = ref<string | null>(null)
+
+/** The templates for new instance files that apply to the open workspace's kind */
+function templatesForWorkspace(path: string): InstanceTemplate[] {
+  const kind = /\.cws$/i.test(path) ? 'cwm' : 'emf'
+  return instanceTemplates.items.value.filter((t) => !t.workspaceKinds || t.workspaceKinds.includes(kind))
+}
+
+/** A file name from what the user typed: lower case, no blanks or odd characters */
+function instanceFileName(name: string): string {
+  const base = name.trim().toLowerCase().replace(/[^a-z0-9äöüß_-]+/gi, '-').replace(/-+/g, '-').replace(/^-|-$/g, '')
+  return `${base || 'modell'}.xmi`
+}
+
+/**
+ * A new instance file from a template: written beside the workspace file,
+ * entered in the workspace and opened in the template's view. The template's
+ * plugin builds the content; nothing here knows its metamodel.
+ */
+async function createInstanceFromTemplate(templateId: string, name: string, inFolder?: string, sourceId?: string): Promise<string | null> {
+  createError.value = null
+  const template = instanceTemplates.items.value.find((t) => t.id === templateId)
+  const workspace = currentWorkspaceEntry.value
+  if (!template || !workspace) return 'Kein Workspace geöffnet.'
+  if (sourceId && sourceId !== workspace.sourceId) return 'Neue Dateien nur im Speicherort des geöffneten Workspaces.'
+  const fs = tsm.getService<any>('gene.filesystem')
+  const folder = inFolder ?? (workspace.path.includes('/') ? workspace.path.slice(0, workspace.path.lastIndexOf('/')) : '')
+  const fileName = instanceFileName(name)
+  const path = folder ? `${folder}/${fileName}` : fileName
+  if (workspaceSourceFiles().some((f) => f.path === path)) {
+    createError.value = `Die Datei ${path} gibt es schon.`
+    return createError.value
+  }
+  try {
+    const content = await template.create(name.trim(), path)
+    const entry = await fs.writeNewTextFile(workspace.sourceId, folder, fileName, content)
+    if (!entry) throw new Error(`${path} wurde nicht angelegt.`)
+    const views = tsm.getService<any>('gene.editor.context')
+    const view = (template.openWith && views?.alleEditorArten?.().find((a: any) => a.id === template.openWith))
+      || views?.editorFuer?.(entry.path, content)
+    if (view?.open) await view.open(entry, content)
+    else await handleInstanceAdd(entry, content)
+    return null
+  } catch (e: any) {
+    console.error('[Workspace] Creating from template failed:', templateId, e)
+    createError.value = e?.message ?? String(e)
+    return createError.value
   }
 }
 
@@ -2782,6 +2895,10 @@ function zeigeWorkspaceVorschau(layout: any): void {
             },
             onSettings: (section: string) =>
               tsm.getService<any>('gene.eventbus')?.emit?.('show-workspace-settings', { section }),
+            onClose: () => { void closeWorkspace() },
+            templates: templatesForWorkspace(workspace.path),
+            notice: createError.value,
+            onCreate: (templateId: string, name: string) => { void createInstanceFromTemplate(templateId, name) },
           })
         }
         const preview = h(WorkspacePreview, {
@@ -2834,6 +2951,7 @@ function registriereExplorerOben(layout: any): void {
       const isWorkspaceOpen = computed(() => !!currentWorkspaceEntry.value)
       return () => h(FileExplorer, {
         workspaceOpen: isWorkspaceOpen.value,
+        workspaceKind: currentWorkspaceEntry.value ? (/\.cws$/i.test(currentWorkspaceEntry.value.path) ? 'cwm' : 'emf') : null,
         onFileSelect: handleFileSelect,
         onModelAdd: handleModelAdd,
         onInstanceAdd: handleInstanceAdd,
@@ -3476,6 +3594,32 @@ onMounted(() => {
     :xmiContent="xmiImportProps.xmiContent"
     :name="xmiImportProps.name"
   />
+
+  <!-- Another workspace while one is open: it is closed first -->
+  <Dialog
+    v-model:visible="switchWorkspaceVisible"
+    header="Workspace wechseln"
+    :modal="true"
+    :closable="false"
+    :style="{ width: '460px' }"
+    data-testid="gene.SwitchWorkspaceDialog"
+  >
+    <div class="save-confirm-body">
+      <i class="pi pi-info-circle save-confirm-icon"></i>
+      <div class="save-confirm-text">
+        <p class="save-confirm-lead">
+          Der Workspace <strong>{{ workspaceDisplayName() }}</strong> ist geöffnet.
+        </p>
+        <p class="save-confirm-hint">
+          Er wird geschlossen, bevor <strong>{{ switchWorkspaceNext }}</strong> geöffnet wird.
+        </p>
+      </div>
+    </div>
+    <template #footer>
+      <Button label="Abbrechen" severity="secondary" text @click="resolveSwitchWorkspace(false)" />
+      <Button label="Schließen und öffnen" icon="pi pi-sign-out" data-testid="gene.SwitchWorkspaceDialog.Confirm" @click="resolveSwitchWorkspace(true)" />
+    </template>
+  </Dialog>
 
   <!-- Unsaved workspace changes before another workspace opens -->
   <Dialog

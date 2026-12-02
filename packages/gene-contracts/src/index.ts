@@ -22,4 +22,6 @@ export {
   type FileSourceEntry,
   type FileSourceProvider,
   FILE_SOURCE_PROVIDERS,
+  type InstanceTemplate,
+  INSTANCE_TEMPLATES,
 } from './contributions'

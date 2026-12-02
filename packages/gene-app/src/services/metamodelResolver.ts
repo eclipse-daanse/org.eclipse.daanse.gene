@@ -109,9 +109,20 @@ export function createMetamodelResolver(deps: MetamodelResolverDeps): MetamodelR
         continue
       }
       searched.push(...result.searched)
+      /*
+       * In the order the source gives: a source may bring the metamodels the
+       * wanted ones refer to, before them - those are loaded too, so the
+       * references between them resolve.
+       */
       for (const [nsURI, content] of result.found) {
-        if (!wanted.has(nsURI)) continue
-        await mb.loadEcoreFile(content, `${source.id}:${nsURI}`)
+        if (!registered(nsURI)) await mb.loadEcoreFile(content, `${source.id}:${nsURI}`)
+        if (wanted.has(nsURI) && registered(nsURI)) {
+          resolved.push(nsURI)
+          wanted.delete(nsURI)
+        }
+      }
+      // A wanted subpackage came with the package that holds it
+      for (const nsURI of [...wanted]) {
         if (registered(nsURI)) {
           resolved.push(nsURI)
           wanted.delete(nsURI)

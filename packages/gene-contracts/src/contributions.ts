@@ -152,3 +152,26 @@ export interface FileSourceProvider {
 }
 
 export const FILE_SOURCE_PROVIDERS = serviceId<ContributionRegistry<FileSourceProvider>>('gene.filesystem.providers')
+
+/* ── 5. Templates for new instance files ────────────────────────── */
+
+/**
+ * A kind of new instance file the workspace view offers at its instances -
+ * e.g. an empty CWM model. The plugin knowing the metamodel builds the
+ * content; the core writes the file, enters it in the workspace and opens it.
+ */
+export interface InstanceTemplate {
+  id: string
+  /** Shown at the "+" of the instances, e.g. "Neues CWM-Modell" */
+  label: string
+  /** PrimeIcons class */
+  icon: string
+  /** The workspace kinds it is offered in; omitted: all */
+  workspaceKinds?: ReadonlyArray<'cwm' | 'emf'>
+  /** The view (EditorArt id) the new file opens in; omitted: its default view */
+  openWith?: string
+  /** The XMI text of a new file of this name; throws with a message for the user when it cannot */
+  create(name: string, path: string): Promise<string> | string
+}
+
+export const INSTANCE_TEMPLATES = serviceId<ContributionRegistry<InstanceTemplate>>('gene.workspace.instanceTemplates')

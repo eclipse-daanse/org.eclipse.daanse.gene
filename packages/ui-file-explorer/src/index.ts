@@ -21,6 +21,7 @@ export { FileExplorer, WorkspacePreview } from './components'
 // Import for service registration
 import * as components from './components'
 import { useFileSystem, useSharedFileSystem } from './composables/useFileSystem'
+import { workspaceOpen as startViewWorkspaceOpen } from './startView'
 
 /**
  * TSM lifecycle: activate
@@ -89,7 +90,13 @@ export async function activate(context: ModuleContext): Promise<void> {
       defaultLocation: 'left',
       defaultOrder: 0,
       headerActions: [
-        { icon: 'pi pi-plus', tooltip: 'Add Source', onClick: (e: Event) => eventBus?.emit('explorer:add-source', e) },
+        {
+          icon: 'pi pi-plus',
+          tooltip: 'Add Source',
+          // Adding a storage location belongs to the start view, without a workspace
+          visible: () => !startViewWorkspaceOpen.value,
+          onClick: (e: Event) => eventBus?.emit('explorer:add-source', e),
+        },
         { icon: 'pi pi-refresh', tooltip: 'Refresh All', onClick: () => eventBus?.emit('explorer:refresh-all') }
       ]
     } as any)

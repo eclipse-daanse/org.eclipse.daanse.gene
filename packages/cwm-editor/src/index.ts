@@ -29,6 +29,13 @@ import { modelMenu } from './model/modelToolbar'
 import CwmMapTab from './map/CwmMapTab.vue'
 import CwmAspectTab from './aspects/CwmAspectTab.vue'
 import { mapMenu } from './map/mapToolbar'
+import { INSTANCE_TEMPLATES, METAMODEL_SOURCES, type ContributionRegistry, type InstanceTemplate, type MetamodelSource } from 'gene-contracts'
+import { EPackageRegistry } from '@emfts/core'
+import { createCwmModelTemplate } from './contributions/cwmModelTemplate'
+import { createBundledMetamodelSource } from './contributions/bundledMetamodels'
+
+/** Where the bundled CWM metamodels are served (public/cwm-models) */
+const BUNDLE_URL = `${(import.meta as any).env?.BASE_URL ?? '/'}cwm-models/`
 
 export { CwmEditorTab, CwmContextView, ContextObjectRow, ColumnsTable, ReferencesTable, DiagramArea, FieldRulesDialog } from './components'
 export { sectionFor, tableView, isDescription, isTable, slug, objectSlug, type DocSection as DocSectionModel, type TableView } from './composables/documentation'
@@ -40,6 +47,21 @@ export { addFieldDefaultsFromXmi, reloadWorkspaceFieldDefaults, fieldRule, FIELD
 const WORKSPACE_LOADED = 'gene:workspace-loaded'
 const onWorkspaceLoaded = () => { void reloadWorkspaceFieldDefaults() }
 let dropConstraintActions: Array<() => void> = []
+/** What this plugin added to the core's registries, to take back on deactivate */
+const contributed: Array<() => void> = []
+let deactivated = false
+
+/** Adds to one of the core's registries once it is there */
+function contribute<T>(context: ModuleContext, id: string, item: T): void {
+  void context.services.whenAvailable<ContributionRegistry<T>>(id).then((registry) => {
+    if (!deactivated) contributed.push(registry.register(item))
+  })
+}
+
+/** A package the registry can use - it may hold descriptors too */
+function registered(nsURI: string): boolean {
+  return typeof (EPackageRegistry.INSTANCE.get(nsURI) as any)?.getEClassifiers === 'function'
+}
 
 export async function activate(context: ModuleContext): Promise<void> {
   context.log.info('Activating CWM Editor plugin...')
@@ -88,10 +110,39 @@ export async function activate(context: ModuleContext): Promise<void> {
     () => context.services.get<any>('gene.editor.front')?.frontTabId?.(),
     (event, payload) => eventBus?.emit(event, payload)
   ))
+  deactivated = false
+  /*
+   * The bundled CWM metamodels: in a CWM workspace (.cws) the resolver takes
+   * what a file needs from here, the user loads nothing.
+   */
+  const bundled = createBundledMetamodelSource({
+    fetchText: async (file) => {
+      const response = await fetch(`${BUNDLE_URL}${file}`)
+      if (!response.ok) throw new Error(`${BUNDLE_URL}${file}: ${response.status}`)
+      return response.text()
+    },
+    active: () => /\.cws$/i.test(String(context.services.get<any>('gene.editor.config')?.workspaceFilePath?.value ?? '')),
+  })
+  contribute<MetamodelSource>(context, METAMODEL_SOURCES, bundled)
+  // "Neues CWM-Modell" at the instances of a CWM workspace
+  contribute<InstanceTemplate>(context, INSTANCE_TEMPLATES, createCwmModelTemplate({
+    resourceSet: () => context.services.get<any>('gene.resourceset'),
+    assignXmiId: o => context.services.get<any>('ui.instance-tree.composables')?.assignXmiId?.(o),
+    ensureMetamodels: async (nsURIs) => {
+      const missing = nsURIs.filter(ns => !registered(ns))
+      if (missing.length === 0) return
+      const browser = context.services.get<any>('ui.model-browser.composables')
+      for (const [ns, text] of await bundled.texts(missing)) {
+        if (!registered(ns)) await browser?.loadEcoreFile?.(text, `cwm:${ns}`)
+      }
+    },
+  }))
   context.log.info('CWM Editor plugin activated')
 }
 
 export async function deactivate(context: ModuleContext): Promise<void> {
+  deactivated = true
+  for (const undo of contributed.splice(0)) undo()
   setEditorConfigForFieldRules(null)
   context.services.unregister('ui.cwm-editor.components')
   context.services.unregister('ui.cwm-editor.diagrams')

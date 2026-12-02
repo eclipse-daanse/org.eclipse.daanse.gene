@@ -29,9 +29,9 @@ const base: WorkspaceOverview = {
   sections: [atlasSection],
 }
 
-function editor(readonly: boolean, overview: WorkspaceOverview = base) {
+function editor(readonly: boolean, overview: WorkspaceOverview = base, path = 'uni/uni.wsp') {
   return mount(WorkspaceEditor, {
-    props: { name: 'uni', path: 'uni/uni.wsp', dirty: false, overview, addableModels: [], addableInstances: [], readonly },
+    props: { name: 'uni', path, dirty: false, overview, addableModels: [], addableInstances: [], readonly },
   })
 }
 
@@ -43,6 +43,46 @@ describe('workspace editor', () => {
     expect(wrapper.findAll('.ws-icon-btn--danger')).toHaveLength(3)
     expect(wrapper.find('[title="Verbinden"]').exists()).toBe(true)
     expect(wrapper.text()).toContain('nicht geladen')
+  })
+
+  it('the open workspace can be closed; a previewed one cannot', async () => {
+    const wrapper = editor(false)
+    await wrapper.find('[data-testid="gene.WorkspaceEditor.Close"]').trigger('click')
+    expect(wrapper.emitted('close')).toHaveLength(1)
+    expect(editor(true).find('[data-testid="gene.WorkspaceEditor.Close"]').exists()).toBe(false)
+  })
+
+  it('an EMF workspace lists its models and resolvers, a CWM workspace does not', () => {
+    expect(editor(false).find('[data-testid="gene.WorkspaceEditor.model"]').exists()).toBe(true)
+    const cwm = editor(false, base, 'uni/uni.cws')
+    expect(cwm.find('[data-testid="gene.WorkspaceEditor.model"]').exists()).toBe(false)
+    expect(cwm.find('[data-testid="gene.WorkspaceEditor.instance"]').exists()).toBe(true)
+    // Resolvers find metamodels - a CWM workspace has them from the UI
+    expect(cwm.find('[data-testid="gene.WorkspaceEditor.resolvers"]').exists()).toBe(false)
+    expect(editor(false).find('[data-testid="gene.WorkspaceEditor.resolvers"]').exists()).toBe(true)
+  })
+
+  it('a template offers a new instance file at the instances: named, then created', async () => {
+    const wrapper = mount(WorkspaceEditor, {
+      props: {
+        name: 'uni', path: 'uni/uni.cws', dirty: false, overview: base, addableModels: [], addableInstances: [],
+        templates: [{ id: 'cwm-model', label: 'Neues CWM-Modell', icon: 'pi pi-map' }],
+      },
+    })
+    expect(wrapper.find('[data-testid="gene.WorkspaceEditor.instance.New.cwm-model"]').exists()).toBe(false)
+    await wrapper.find('[data-testid="gene.WorkspaceEditor.instance.Add"]').trigger('click')
+    await wrapper.find('[data-testid="gene.WorkspaceEditor.instance.New.cwm-model"]').trigger('click')
+    const input = wrapper.find('[data-testid="gene.WorkspaceEditor.instance.New.cwm-model.Name"]')
+    await input.setValue('Schulwesen')
+    await wrapper.find('form.ws-new-form').trigger('submit')
+    expect(wrapper.emitted('create')).toEqual([['cwm-model', 'Schulwesen']])
+  })
+
+  it('a notice for the user is shown', () => {
+    const wrapper = mount(WorkspaceEditor, {
+      props: { name: 'uni', path: 'uni/uni.cws', dirty: false, overview: base, addableModels: [], addableInstances: [], notice: 'Das CWM-Metamodell ist nicht geladen.' },
+    })
+    expect(wrapper.find('[data-testid="gene.WorkspaceEditor.Notice"]').text()).toContain('nicht geladen')
   })
 
   it('a contributed action goes out as an event', async () => {

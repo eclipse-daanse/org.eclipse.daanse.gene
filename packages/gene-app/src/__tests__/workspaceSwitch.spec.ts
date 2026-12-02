@@ -4,7 +4,7 @@
  */
 import { describe, it, expect, vi } from 'vitest'
 import {
-  mayLeaveWorkspace, unloadWorkspace, workspaceTabs, type LeaveChoice, type OpenTab
+  mayLeaveWorkspace, openDecision, unloadWorkspace, workspaceTabs, type LeaveChoice, type OpenTab
 } from '../services/workspaceSwitch'
 
 function leaving(over: Partial<{
@@ -118,5 +118,13 @@ describe('unloading the workspace', () => {
     error.mockRestore()
     expect(p.resetOcl).toHaveBeenCalledOnce()
     expect(p.disconnectAtlas).toHaveBeenCalledOnce()
+  })
+})
+
+describe('opening a workspace while one is open', () => {
+  it('without one it opens; the same one only comes forward; another one is asked about', () => {
+    expect(openDecision(null, 'uni/uni.wsp')).toBe('open')
+    expect(openDecision('uni/uni.wsp', 'uni/uni.wsp')).toBe('same')
+    expect(openDecision('uni/uni.wsp', 'lib/lib.wsp')).toBe('ask')
   })
 })

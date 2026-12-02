@@ -15,7 +15,7 @@
  * which files are missing, and a button to open it. Nothing else applies -
  * what is loaded or connected belongs to the open workspace.
  */
-import { ref } from 'tsm:vue'
+import { computed, ref } from 'tsm:vue'
 import type { WorkspaceSectionAction } from 'gene-contracts'
 import type { EntryStatus, OverviewEntry, WorkspaceOverview } from '../services/workspaceOverview'
 
@@ -35,6 +35,10 @@ const props = defineProps<{
   addableInstances: AddableFile[]
   /** Another workspace than the open one - shown, not edited */
   readonly?: boolean
+  /** New instance files to create, contributed by plugins (e.g. "Neues CWM-Modell") */
+  templates?: ReadonlyArray<{ id: string; label: string; icon: string }>
+  /** A message for the user, e.g. why a new file could not be created */
+  notice?: string | null
 }>()
 
 const emit = defineEmits<{
@@ -46,6 +50,10 @@ const emit = defineEmits<{
   action: [action: WorkspaceSectionAction]
   settings: [section: string]
   openWorkspace: []
+  /** Back to the start view without a workspace */
+  close: []
+  /** A new instance file from a template, with the name typed */
+  create: [templateId: string, name: string]
 }>()
 
 const STATUS_LABEL: Record<EntryStatus, string> = {
@@ -59,11 +67,42 @@ const STATUS_LABEL: Record<EntryStatus, string> = {
   error: 'Fehler',
 }
 
+/*
+ * Models and instances, declared in the workspace file. A CWM workspace (.cws)
+ * brings its metamodels with the UI, so declaring models makes no sense there:
+ * only an EMF workspace lists them.
+ */
+const isCwm = computed(() => /\.cws$/i.test(props.path))
+const fileSections = computed(() => [
+  ...(isCwm.value
+    ? []
+    : [{ kind: 'model' as const, title: 'Modelle', icon: 'pi pi-sitemap', entries: props.overview.models, empty: 'Keine Modelle eingetragen.' }]),
+  { kind: 'instance' as const, title: 'Instanzen', icon: 'pi pi-file', entries: props.overview.instances, empty: 'Keine Instanzdateien eingetragen.' },
+])
+
 /** Which section's "add" list is unfolded */
 const adding = ref<'model' | 'instance' | null>(null)
 
 function toggleAdding(kind: 'model' | 'instance') {
   adding.value = adding.value === kind ? null : kind
+  creating.value = null
+}
+
+/* A new instance file from a template: chosen, named, created */
+const creating = ref<string | null>(null)
+const newName = ref('')
+
+function startCreating(templateId: string) {
+  creating.value = templateId
+  newName.value = ''
+}
+
+function create() {
+  const name = newName.value.trim()
+  if (!creating.value || !name) return
+  emit('create', creating.value, name)
+  creating.value = null
+  adding.value = null
 }
 
 function add(kind: 'model' | 'instance', file: AddableFile) {
@@ -128,15 +167,27 @@ function tone(status: EntryStatus): string {
         <i class="pi pi-cog"></i>
         <span>Einstellungen</span>
       </button>
+      <button
+        v-if="!readonly"
+        class="ws-btn"
+        title="Workspace schließen und zur Startansicht zurückkehren"
+        data-testid="gene.WorkspaceEditor.Close"
+        @click="emit('close')"
+      >
+        <i class="pi pi-sign-out"></i>
+        <span>Workspace schließen</span>
+      </button>
     </header>
 
+    <p v-if="notice" class="ws-notice" role="alert" data-testid="gene.WorkspaceEditor.Notice">
+      <i class="pi pi-exclamation-triangle"></i>
+      <span>{{ notice }}</span>
+    </p>
+
     <div class="ws-sections">
-      <!-- Models and instances: declared in the .wsp, can be added and removed -->
+      <!-- Models (EMF only) and instances: declared in the workspace file, can be added and removed -->
       <section
-        v-for="section in ([
-          { kind: 'model', title: 'Modelle', icon: 'pi pi-sitemap', entries: overview.models, empty: 'Keine Modelle eingetragen.' },
-          { kind: 'instance', title: 'Instanzen', icon: 'pi pi-file', entries: overview.instances, empty: 'Keine Instanzdateien eingetragen.' },
-        ] as const)"
+        v-for="section in fileSections"
         :key="section.kind"
         class="ws-section"
         :data-testid="`gene.WorkspaceEditor.${section.kind}`"
@@ -157,6 +208,32 @@ function tone(status: EntryStatus): string {
         </div>
 
         <div v-if="adding === section.kind" class="ws-adding">
+          <template v-if="section.kind === 'instance'">
+            <template v-for="template in templates ?? []" :key="template.id">
+              <button
+                v-if="creating !== template.id"
+                class="ws-adding-item ws-adding-new"
+                :data-testid="`gene.WorkspaceEditor.instance.New.${template.id}`"
+                @click="startCreating(template.id)"
+              >
+                <i :class="template.icon"></i>
+                <span>{{ template.label }} …</span>
+              </button>
+              <form v-else class="ws-new-form" @submit.prevent="create">
+                <i :class="template.icon"></i>
+                <input
+                  v-model="newName"
+                  class="ws-new-input"
+                  :placeholder="`Name für ${template.label}`"
+                  :data-testid="`gene.WorkspaceEditor.instance.New.${template.id}.Name`"
+                  autofocus
+                  @keydown.esc="creating = null"
+                />
+                <button type="submit" class="ws-btn ws-btn--primary" :disabled="!newName.trim()">Anlegen</button>
+              </form>
+            </template>
+            <hr v-if="templates?.length" class="ws-adding-sep" />
+          </template>
           <button
             v-for="file in addable(section.kind)"
             :key="file.path"
@@ -262,7 +339,8 @@ function tone(status: EntryStatus): string {
       </section>
 
       <!-- Resolvers: edited in the settings dialog -->
-      <section class="ws-section" data-testid="gene.WorkspaceEditor.resolvers">
+      <!-- Package resolvers find metamodels: a CWM workspace has its metamodels from the UI -->
+      <section v-if="!isCwm" class="ws-section" data-testid="gene.WorkspaceEditor.resolvers">
         <div class="ws-section-head">
           <i class="pi pi-link"></i>
           <span class="ws-section-title">Package-Resolver</span>
@@ -523,6 +601,56 @@ function tone(status: EntryStatus): string {
 
 .ws-adding-item .pi {
   color: var(--primary-color);
+}
+
+.ws-adding-new {
+  font-weight: 600;
+}
+
+.ws-new-form {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0.4rem;
+}
+
+.ws-new-form .pi {
+  color: var(--primary-color);
+}
+
+.ws-new-input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.25rem 0.4rem;
+  border: 1px solid var(--surface-border);
+  border-radius: 4px;
+  background: var(--surface-card);
+  color: var(--text-color);
+  font: inherit;
+  font-size: 0.8rem;
+}
+
+.ws-adding-sep {
+  width: 100%;
+  margin: 0.2rem 0;
+  border: none;
+  border-top: 1px solid var(--surface-border);
+}
+
+.ws-notice {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--p-orange-500, #f59e0b) 14%, transparent);
+  color: var(--text-color);
+  font-size: 0.85rem;
+}
+
+.ws-notice .pi {
+  color: var(--p-orange-500, #f59e0b);
 }
 
 .ws-empty {

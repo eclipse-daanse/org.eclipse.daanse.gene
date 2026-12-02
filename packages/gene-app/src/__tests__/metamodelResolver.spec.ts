@@ -136,5 +136,45 @@ describe('Metamodell-Aufloesung des Hosts', () => {
       const result = await resolver.resolve([NS])
       expect(result.resolved).toEqual([NS])
     })
+
+    it('what a source brings along - the metamodels the wanted one needs - is loaded too, first', async () => {
+      const CORE = 'http://test/resolver/core'
+      const coreEcore = `<ecore:EPackage xmlns:ecore="http://www.eclipse.org/emf/2002/Ecore" name="core" nsURI="${CORE}" nsPrefix="core"/>`
+      EPackageRegistry.INSTANCE.delete?.(CORE)
+      const resolver = createMetamodelResolver({
+        fileSystem: () => fakeWorkspace([]),
+        workspaceSourceId: () => 'ws',
+        modelBrowser: () => modelBrowser,
+        sources: () => [{ id: 'cwm', async fetch() { return { found: new Map([[CORE, coreEcore], [NS, ECORE]]), searched: ['bundle'] } } }]
+      })
+      const result = await resolver.resolve([NS])
+      expect(loaded).toEqual([`cwm:${CORE}`, `cwm:${NS}`])
+      expect(result.resolved).toEqual([NS])
+      expect(result.missing).toEqual([])
+      EPackageRegistry.INSTANCE.delete?.(CORE)
+    })
+
+    it('a wanted subpackage counts as found once the package holding it is loaded', async () => {
+      const SUB = `${NS}/catalog`
+      EPackageRegistry.INSTANCE.delete?.(SUB)
+      const browser = {
+        async loadEcoreFile(content: string, sourceFile: string) {
+          await modelBrowser.loadEcoreFile(content, sourceFile)
+          const sub = new BasicEPackage()
+          sub.setName('catalog'); sub.setNsURI(SUB)
+          EPackageRegistry.INSTANCE.set(SUB, sub)
+        }
+      }
+      const resolver = createMetamodelResolver({
+        fileSystem: () => fakeWorkspace([]),
+        workspaceSourceId: () => 'ws',
+        modelBrowser: () => browser,
+        sources: () => [{ id: 'cwm', async fetch() { return { found: new Map([[NS, ECORE]]), searched: ['bundle'] } } }]
+      })
+      const result = await resolver.resolve([SUB])
+      expect(result.resolved).toEqual([SUB])
+      expect(result.missing).toEqual([])
+      EPackageRegistry.INSTANCE.delete?.(SUB)
+    })
   })
 })
