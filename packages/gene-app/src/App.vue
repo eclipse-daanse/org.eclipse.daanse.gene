@@ -3504,15 +3504,6 @@ onMounted(() => {
       baueArbeitsflaeche(layout)
       zeigeWorkspaceVorschau(layout)
       waehleNavigator(layout, 'explorer')
-
-
-      // Register status bar items
-      layout.registerStatusBarItem({
-        id: 'perspective',
-        content: currentPerspective.value === 'explorer' ? 'Explorer' : currentPerspective.value === 'model-editor' ? 'Model Editor' : 'Metamodeler',
-        alignment: 'left',
-        priority: 100
-      })
     }
 
     // Stop polling when ALL services are ready (including model editor components)

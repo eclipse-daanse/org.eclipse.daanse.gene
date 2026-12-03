@@ -52,6 +52,33 @@ describe('bundled CWM metamodels', () => {
     expect(result.searched).toEqual(['Mitgelieferte CWM-Metamodelle'])
   })
 
+  it('names the bundle and, once read, the commit it was taken from', async () => {
+    const files: Record<string, string> = {
+      'index.json': JSON.stringify({ ...INDEX, sources: [{ repository: 'cwm', commit: 'f56936410395fd89' }] }),
+      'core.ecore': '<core/>',
+    }
+    const s = createBundledMetamodelSource({ fetchText: async (file) => files[file]!, active: () => true })
+    expect(s.describeLocation!('cwm:core')).toBe('mitgeliefert')
+    await s.texts(['core'])
+    expect(s.describeLocation!('cwm:core')).toBe('mitgeliefert · cwm f569364')
+    expect(s.describeLocation!('models/a.ecore')).toBeUndefined()
+  })
+
+  it('the catalog: everything in the bundle, with the commit - only in a CWM workspace', async () => {
+    const files: Record<string, string> = {
+      'index.json': JSON.stringify({ ...INDEX, sources: [{ repository: 'cwm', commit: 'f56936410395fd89' }] }),
+    }
+    const make = (active: boolean) => createBundledMetamodelSource({ fetchText: async (file) => files[file]!, active: () => active })
+    const catalog = await make(true).catalog!()
+    expect(catalog?.label).toBe('Mitgelieferte CWM-Metamodelle')
+    expect(catalog?.version).toBe('cwm f569364')
+    expect(catalog?.models.map((m) => m.nsURI)).toEqual(['core', 'types', 'relational', 'olap'])
+    expect(await make(false).catalog!()).toBeNull()
+    files['olap.ecore'] = '<olap/>'
+    expect(await catalog!.read!('olap')).toBe('<olap/>')
+    await expect(catalog!.read!('unknown')).rejects.toThrow('Nicht im Bundle')
+  })
+
   it('outside a CWM workspace it delivers nothing and reads nothing', async () => {
     const { s, read } = source(false)
     const result = await s.fetch(['relational'], null)

@@ -1,18 +1,16 @@
 /**
  * How each file stands to the shared ResourceSet (concept 4.1, 4.1a): open in
  * a tab, only loaded along, left without a tab - and how many of its
- * references were not found. Read by the explorer marks and the status bar.
+ * references were not found. Read by the status bar and its dialog.
  *
  * Metamodels (.ecore, and resources kept under a nsURI or another scheme) are
  * not counted - among them the bundled CWM models.
  */
 import { computed, ref, toRaw } from 'tsm:vue'
-import type { Resource } from '@emfts/core'
-import type { FileMarker } from 'gene-contracts'
+import { EResourceSetImpl, URI, XMIResource, type EPackage, type Resource } from '@emfts/core'
+import type { MetamodelCatalog } from 'gene-contracts'
 import { alleInstanzDokumente } from './tabDokumente'
 import { getSharedResourceSet } from './useInstanceTree'
-import { alleEditorArten } from '../context/editorRegistry'
-import { originTooltip } from './resourceOrigin'
 
 export type FileState = 'open' | 'along' | 'orphan'
 
@@ -109,32 +107,6 @@ export const fileStates = computed(() => {
   return currentStates()
 })
 
-function editorName(id: string): string {
-  return alleEditorArten().find((a) => a.id === id)?.name ?? id
-}
-
-/** The explorer mark of a status - null for a file the set does not hold */
-export function markerOf(status: FileStatus | undefined): FileMarker | null {
-  if (!status) return null
-  const tooltip =
-    status.state === 'open' ? `Offen in: ${status.openIn.map(editorName).join(', ')}`
-      : status.state === 'along' ? originTooltip(status.referrer ?? '')
-        : 'Liegt noch im ResourceSet, ohne Tab'
-  const extra = status.unresolved > 0
-    ? `\n${status.unresolved === 1 ? '1 Verweis' : `${status.unresolved} Verweise`} nicht aufgelöst, siehe Problems`
-    : ''
-  return { state: status.state, tooltip: tooltip + extra, unresolved: status.unresolved }
-}
-
-/** Instance files the explorer marks even when not loaded - grey */
-const INSTANCE_FILE = /\.xmi$/i
-
-export function fileMarkerFor(path: string): FileMarker | null {
-  const marker = markerOf(fileStates.value.get(path))
-  if (marker) return marker
-  return INSTANCE_FILE.test(path) ? { state: 'unloaded', tooltip: 'Nicht geladen', unresolved: 0 } : null
-}
-
 /** Takes a file no tab holds out of the ResourceSet */
 export function removeFromResourceSet(path: string): void {
   if (currentStates().get(path)?.state !== 'orphan') return
@@ -160,4 +132,111 @@ export function summaryOf(states: ReadonlyMap<string, FileStatus>): { text: stri
   if (along) parts.push(`${along} mitgeladen`)
   if (orphan) parts.push(`${orphan} ohne Tab`)
   return { text: `ResourceSet: ${parts.join(' · ')}`, notFound }
+}
+
+/* ── metamodels in the set (concept 4.4) ─────────────────────────── */
+
+export interface MetamodelRow {
+  name: string
+  nsURI: string
+  /** Where it came from, e.g. „mitgeliefert · cwm f569364“ or its file */
+  origin: string
+  /** The package itself - for its class diagram */
+  pkg: EPackage
+}
+
+/** Opens the problems panel - set by the plugin, which knows the layout */
+let problemsOpener: () => void = () => {}
+
+export function setProblemsOpener(open: (() => void) | null): void {
+  problemsOpener = open ?? (() => {})
+}
+
+export function showProblems(): void {
+  problemsOpener()
+}
+
+/** Tells where the metamodel of a nsURI came from; '' when unknown */
+let metamodelOrigin: (nsURI: string) => string = () => ''
+
+export function setMetamodelOriginLookup(lookup: ((nsURI: string) => string) | null): void {
+  metamodelOrigin = lookup ?? (() => '')
+}
+
+/** The metamodels in the set: every resource not a workspace file whose root is a package */
+export function metamodelRows(inSet: readonly Resource[], originOf: (nsURI: string) => string = metamodelOrigin): MetamodelRow[] {
+  const rows: MetamodelRow[] = []
+  const seen = new Set<string>()
+  for (const resource of inSet) {
+    if (isModelFile(uriOf(resource))) continue
+    let root: any
+    try { root = (toRaw(resource) as any).getContents()?.get?.(0) ?? [...(toRaw(resource) as any).getContents()][0] } catch { continue }
+    const nsURI = root?.getNsURI?.()
+    if (!nsURI || seen.has(nsURI)) continue
+    seen.add(nsURI)
+    rows.push({ name: root.getName?.() ?? '', nsURI, origin: originOf(nsURI), pkg: root as EPackage })
+  }
+  return rows.sort((a, b) => a.name.localeCompare(b.name))
+}
+
+/** The metamodels in the shared set now */
+export function currentMetamodelRows(): MetamodelRow[] {
+  return metamodelRows([...((getSharedResourceSet().getResources() as any) ?? [])] as Resource[])
+}
+
+/* ── what the metamodel sources bring along (concept 4.4) ────────── */
+
+/** Reads the catalogs of the metamodel sources - set by the plugin */
+let catalogReader: () => Promise<MetamodelCatalog[]> = async () => []
+
+export function setMetamodelCatalogReader(read: (() => Promise<MetamodelCatalog[]>) | null): void {
+  catalogReader = read ?? (async () => [])
+}
+
+export function readMetamodelCatalogs(): Promise<MetamodelCatalog[]> {
+  return catalogReader()
+}
+
+/* ── class diagrams of the metamodels ───────────────────────────── */
+
+export interface PackageChoice {
+  pkg: EPackage
+  /** e.g. 'core' or 'core / relational' for a subpackage */
+  label: string
+  /** How many classes, enums and data types it holds itself */
+  classifiers: number
+}
+
+/**
+ * A package and its subpackages, at any depth - a class diagram shows one
+ * package's own classes, and many CWM models keep theirs in subpackages.
+ */
+export function packageChoices(root: EPackage): PackageChoice[] {
+  const out: PackageChoice[] = []
+  const visit = (pkg: any, path: string) => {
+    const label = path ? `${path} / ${pkg.getName?.() ?? ''}` : (pkg.getName?.() ?? '')
+    out.push({ pkg, label, classifiers: [...(pkg.getEClassifiers?.() ?? [])].length })
+    for (const sub of pkg.getESubpackages?.() ?? []) visit(sub, label)
+  }
+  visit(toRaw(root), '')
+  return out
+}
+
+/** The first package worth drawing: the first one with classes of its own */
+export function firstDrawable(choices: readonly PackageChoice[]): PackageChoice | null {
+  return choices.find((c) => c.classifiers > 0) ?? choices[0] ?? null
+}
+
+/**
+ * Reads a metamodel only to look at it: parsed into a set of its own, so it
+ * does not land in the shared ResourceSet and is not registered.
+ */
+export async function packageToLookAt(text: string, nsURI: string): Promise<EPackage | null> {
+  const rs = new EResourceSetImpl()
+  const resource = new XMIResource(URI.createURI(nsURI))
+  resource.setResourceSet(rs)
+  rs.getResources().push(resource)
+  await resource.loadFromString(text)
+  const root: any = resource.getContents()?.[0] ?? (resource.getContents() as any)?.get?.(0)
+  return root?.getNsURI ? (root as EPackage) : null
 }

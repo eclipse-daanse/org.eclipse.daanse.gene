@@ -5,7 +5,7 @@
 import { describe, it, expect, afterEach } from 'vitest'
 import { XMIResource, URI, type Resource } from '@emfts/core'
 import {
-  computeFileStates, summaryOf, markerOf, isModelFile, fileMarkerFor, removeFromResourceSet, type DocumentView
+  computeFileStates, summaryOf, isModelFile, fileStates, removeFromResourceSet, metamodelRows, packageChoices, firstDrawable, packageToLookAt, type DocumentView
 } from '../composables/resourceSetState'
 import { instanzTabDokument, instanzTabGeschlossen, offeneInstanzTabIds } from '../composables/tabDokumente'
 import { getSharedResourceSet } from '../composables/useInstanceTree'
@@ -48,7 +48,7 @@ describe('ResourceSet state', () => {
     expect(states.size).toBe(0)
   })
 
-  it('summary and marks', () => {
+  it('summary', () => {
     const states = computeFileStates(
       [res('a.xmi'), res('b.xmi'), res('c.xmi')],
       [],
@@ -57,24 +57,55 @@ describe('ResourceSet state', () => {
     expect(summaryOf(states).text).toBe('ResourceSet: 0 offen · 3 ohne Tab')
     const open = { state: 'open' as const, openIn: ['x'], unresolved: 2 }
     expect(summaryOf(new Map([['a.xmi', open]]))).toEqual({ text: 'ResourceSet: 1 offen', notFound: 2 })
-    expect(markerOf(open)?.tooltip).toBe('Offen in: x\n2 Verweise nicht aufgelöst, siehe Problems')
-    expect(markerOf({ state: 'along', openIn: [], referrer: 'ws/sales.xmi', unresolved: 0 })?.tooltip)
-      .toBe('Mitgeladen, weil sales.xmi darauf verweist')
-    expect(markerOf({ state: 'orphan', openIn: [], unresolved: 0 })?.tooltip).toBe('Liegt noch im ResourceSet, ohne Tab')
   })
 
-  it('live: a tab marks its file open; an instance file not loaded is grey; a file left over can be taken out', () => {
+  it('live: a tab makes its file open; a file left over can be taken out', () => {
     const tab = instanzTabDokument('instance:ws/live.xmi')
     tab.instance.addResource(res('ws/live.xmi'))
-    expect(fileMarkerFor('ws/live.xmi')?.state).toBe('open')
-    expect(fileMarkerFor('ws/other.xmi')).toEqual({ state: 'unloaded', tooltip: 'Nicht geladen', unresolved: 0 })
-    expect(fileMarkerFor('ws/readme.md')).toBeNull()
+    expect(fileStates.value.get('ws/live.xmi')?.state).toBe('open')
 
     const left = res('ws/left-over.xmi')
     ;(getSharedResourceSet().getResources() as any).add(left)
     removeFromResourceSet('ws/live.xmi') // open - stays
-    expect(fileMarkerFor('ws/live.xmi')?.state).toBe('open')
+    expect(fileStates.value.get('ws/live.xmi')?.state).toBe('open')
     removeFromResourceSet('ws/left-over.xmi')
     expect([...(getSharedResourceSet().getResources() as any)]).not.toContain(left)
+  })
+
+  it('metamodels: name, nsURI and where they came from; workspace files are not among them', () => {
+    const pkg = (name: string, nsURI: string) => ({
+      getURI: () => URI.createURI(nsURI),
+      getContents: () => [{ getName: () => name, getNsURI: () => nsURI }],
+    }) as unknown as Resource
+    const rows = metamodelRows(
+      [pkg('relational', 'http://cwm/relational'), pkg('core', 'http://cwm/core'), res('ws/a.xmi'), pkg('core', 'http://cwm/core')],
+      (ns) => (ns.includes('cwm') ? 'mitgeliefert · cwm f569364' : ''),
+    )
+    expect(rows.map(({ name, nsURI, origin }) => ({ name, nsURI, origin }))).toEqual([
+      { name: 'core', nsURI: 'http://cwm/core', origin: 'mitgeliefert · cwm f569364' },
+      { name: 'relational', nsURI: 'http://cwm/relational', origin: 'mitgeliefert · cwm f569364' },
+    ])
+    expect((rows[0]!.pkg as any).getName()).toBe('core')
+  })
+
+  it('class diagrams: a model not loaded is read on its own; its subpackages can be chosen', async () => {
+    const ECORE = `<?xml version="1.0" encoding="UTF-8"?>
+<ecore:EPackage xmlns:xmi="http://www.omg.org/XMI" xmi:version="2.0"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xmlns:ecore="http://www.eclipse.org/emf/2002/Ecore"
+    name="outer" nsURI="look-at-spec" nsPrefix="o">
+  <eSubpackages name="inner" nsURI="look-at-spec/inner" nsPrefix="i">
+    <eClassifiers xsi:type="ecore:EClass" name="Table"/>
+    <eClassifiers xsi:type="ecore:EClass" name="Column"/>
+  </eSubpackages>
+</ecore:EPackage>`
+    const pkg = await packageToLookAt(ECORE, 'look-at-spec')
+    expect(pkg?.getName()).toBe('outer')
+    // Only looked at: not in the shared set
+    expect([...(getSharedResourceSet().getResources() as any)].some((r: any) => String(r.getURI()) === 'look-at-spec')).toBe(false)
+
+    const choices = packageChoices(pkg!)
+    expect(choices.map((c) => [c.label, c.classifiers])).toEqual([['outer', 0], ['outer / inner', 2]])
+    expect(firstDrawable(choices)?.label).toBe('outer / inner')
   })
 })

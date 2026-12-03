@@ -8,7 +8,7 @@
  */
 
 import type { ModuleContext } from '@eclipse-daanse/tsm'
-import { markRaw } from 'tsm:vue'
+import { defineComponent, h, markRaw } from 'tsm:vue'
 import { CwmEditorTab, CwmContextView, CwmViewFilter } from './components'
 import { diagramRegistry } from './composables/diagrams'
 import { actionRegistry } from './composables/actions'
@@ -33,6 +33,7 @@ import { INSTANCE_TEMPLATES, METAMODEL_SOURCES, type ContributionRegistry, type 
 import { EPackageRegistry } from '@emfts/core'
 import { createCwmModelTemplate } from './contributions/cwmModelTemplate'
 import { createBundledMetamodelSource } from './contributions/bundledMetamodels'
+import CwmHelpMenu from './status/CwmHelpMenu.vue'
 
 /** Where the bundled CWM metamodels are served (public/cwm-models) */
 const BUNDLE_URL = `${(import.meta as any).env?.BASE_URL ?? '/'}cwm-models/`
@@ -115,13 +116,28 @@ export async function activate(context: ModuleContext): Promise<void> {
    * The bundled CWM metamodels: in a CWM workspace (.cws) the resolver takes
    * what a file needs from here, the user loads nothing.
    */
+  const inCwmWorkspace = () =>
+    /\.cws$/i.test(String(context.services.get<any>('gene.editor.config')?.workspaceFilePath?.value ?? ''))
+
+  // Help in the status bar, beside "Search" - the CWM 1.1 specification; only in a CWM workspace
+  void context.services.whenAvailable<any>('gene.layout.state').then((layoutState) => {
+    if (deactivated) return
+    layoutState?.registerStatusBarItem?.({
+      id: 'cwm-help',
+      content: markRaw(defineComponent({ setup: () => () => h(CwmHelpMenu, { visible: inCwmWorkspace }) })),
+      alignment: 'right',
+      priority: 60,
+      tooltip: 'Hilfe zu CWM',
+    })
+  })
+
   const bundled = createBundledMetamodelSource({
     fetchText: async (file) => {
       const response = await fetch(`${BUNDLE_URL}${file}`)
       if (!response.ok) throw new Error(`${BUNDLE_URL}${file}: ${response.status}`)
       return response.text()
     },
-    active: () => /\.cws$/i.test(String(context.services.get<any>('gene.editor.config')?.workspaceFilePath?.value ?? '')),
+    active: inCwmWorkspace,
   })
   contribute<MetamodelSource>(context, METAMODEL_SOURCES, bundled)
   // "Neues CWM-Modell" at the instances of a CWM workspace
@@ -142,6 +158,7 @@ export async function activate(context: ModuleContext): Promise<void> {
 
 export async function deactivate(context: ModuleContext): Promise<void> {
   deactivated = true
+  context.services.get<any>('gene.layout.state')?.unregisterStatusBarItem?.('cwm-help')
   for (const undo of contributed.splice(0)) undo()
   setEditorConfigForFieldRules(null)
   context.services.unregister('ui.cwm-editor.components')

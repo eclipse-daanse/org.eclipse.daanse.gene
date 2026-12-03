@@ -5,7 +5,7 @@
  * does not load them - whatever a file needs is taken from here, together
  * with the metamodels that one needs in turn.
  */
-import type { MetamodelSource } from 'gene-contracts'
+import type { MetamodelCatalog, MetamodelSource } from 'gene-contracts'
 
 export interface BundledMetamodel {
   name: string
@@ -58,8 +58,14 @@ export function createBundledMetamodelSource(deps: BundledSourceDeps): Metamodel
   texts(nsURIs: readonly string[]): Promise<Map<string, string>>
 } {
   let index: Promise<BundledIndex> | null = null
+  /** The commit of the CWM repository the bundle was taken from - known once the index is read */
+  let commit: string | null = null
   const loadIndex = () => {
-    index ??= deps.fetchText('index.json').then((text) => JSON.parse(text) as BundledIndex).catch((e) => {
+    index ??= deps.fetchText('index.json').then((text) => {
+      const parsed = JSON.parse(text) as BundledIndex
+      commit = parsed.sources?.[0]?.commit ?? null
+      return parsed
+    }).catch((e) => {
       index = null
       throw e
     })
@@ -78,8 +84,23 @@ export function createBundledMetamodelSource(deps: BundledSourceDeps): Metamodel
       if (!deps.active()) return { found: new Map(), searched: [] }
       return { found: await texts(nsURIs), searched: [BUNDLED_SOURCE_LABEL] }
     },
+    async catalog(): Promise<MetamodelCatalog | null> {
+      if (!deps.active()) return null
+      const { models } = await loadIndex()
+      return {
+        label: BUNDLED_SOURCE_LABEL,
+        ...(commit ? { version: `cwm ${commit.slice(0, 7)}` } : {}),
+        models: models.map(({ name, nsURI, subNsURIs, file }) => ({ name, nsURI, ...(subNsURIs ? { subNsURIs } : {}), file })),
+        read: async (nsURI) => {
+          const model = models.find((m) => m.nsURI === nsURI)
+          if (!model) throw new Error(`Nicht im Bundle: ${nsURI}`)
+          return deps.fetchText(model.file)
+        },
+      }
+    },
     describeLocation(location) {
-      return location.startsWith('cwm:') ? 'mitgeliefert' : undefined
+      if (!location.startsWith('cwm:')) return undefined
+      return commit ? `mitgeliefert · cwm ${commit.slice(0, 7)}` : 'mitgeliefert'
     },
     texts,
   }

@@ -40,6 +40,23 @@ export interface MetamodelSource {
   converterFor?(entry: unknown): Promise<{ converter: unknown; searched: string[] } | null>
   /** A note on a model location of this source, e.g. 'aus dem Atlas'; undefined when it is not one */
   describeLocation?(location: string): string | undefined
+  /**
+   * Everything this source brings along - loaded or not - for showing it,
+   * e.g. the bundled CWM models; null when it has no fixed set or does not
+   * apply now.
+   */
+  catalog?(): Promise<MetamodelCatalog | null>
+}
+
+/** What a metamodel source brings along */
+export interface MetamodelCatalog {
+  /** e.g. 'Mitgelieferte CWM-Metamodelle' */
+  label: string
+  /** The state it was taken from, e.g. a commit */
+  version?: string
+  models: Array<{ name: string; nsURI: string; subNsURIs?: string[]; file?: string }>
+  /** The Ecore text of one of its models - for looking at it without loading it */
+  read?(nsURI: string): Promise<string>
 }
 
 export const METAMODEL_SOURCES = serviceId<ContributionRegistry<MetamodelSource>>('gene.metamodel.sources')
