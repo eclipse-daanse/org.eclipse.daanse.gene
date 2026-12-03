@@ -9,6 +9,9 @@
  *
  * A component of its own: typing re-renders the dialog only, not the tree
  * that opened it.
+ *
+ * "New Instance" uses it too: one option without a field (`ref` null), the
+ * classes of the project's metamodels, grouped the same way.
  */
 import { computed, ref, watch } from 'tsm:vue'
 import { Dialog, InputText } from 'tsm:primevue'
@@ -18,15 +21,19 @@ import type { ChildOption, ClassInfo } from '../composables/childHints'
 const props = defineProps<{
   visible: boolean
   options: ChildOption[]
-  /** The field shown first */
+  /** The field shown first; the first option when null */
   start: EReference | null
   /** "Model: Schulwesen" */
   target: string
+  /** Default "Element hinzufügen" */
+  header?: string
+  /** The word before the target - default "unter" */
+  targetPrefix?: string
 }>()
 
 const emit = defineEmits<{
   'update:visible': [value: boolean]
-  choose: [eClass: EClass, ref: EReference]
+  choose: [eClass: EClass, ref: EReference | null]
 }>()
 
 interface ClassGroup { model: string; title: string; classes: ClassInfo[]; preferred: boolean; intended: boolean }
@@ -51,10 +58,11 @@ watch(() => [props.visible, props.options] as const, ([visible]) => {
   if (!visible) return
   query.value = ''
   search.value = ''
-  if (props.start) chooseField(props.start)
+  const first = props.start ?? props.options[0]?.ref
+  if (first !== undefined) chooseField(first)
 }, { immediate: true })
 
-function chooseField(r: EReference): void {
+function chooseField(r: EReference | null): void {
   field.value = r
   const option = props.options.find(o => o.ref === r)
   // What the model intends stays open on its own; without it the view's models open
@@ -107,7 +115,7 @@ function isOpen(model: string): boolean {
 }
 
 function choose(info: ClassInfo): void {
-  if (field.value) emit('choose', info.eClass, field.value)
+  if (props.options.some(o => o.ref === field.value)) emit('choose', info.eClass, field.value)
 }
 </script>
 
@@ -115,12 +123,12 @@ function choose(info: ClassInfo): void {
   <Dialog
     :visible="visible"
     modal
-    header="Element hinzufügen"
+    :header="header ?? 'Element hinzufügen'"
     :style="{ width: '48rem', maxWidth: '95vw' }"
     @update:visible="emit('update:visible', $event)"
   >
     <div class="klassenauswahl" data-testid="InstanceTree.AddChild">
-      <div class="klassenauswahl__ziel">unter <b>{{ target }}</b></div>
+      <div class="klassenauswahl__ziel">{{ targetPrefix ?? 'unter' }} <b>{{ target }}</b></div>
       <InputText v-model="query" placeholder="Klasse suchen…" class="klassenauswahl__suche" autofocus />
       <div class="klassenauswahl__rumpf">
         <nav v-if="options.length > 1" class="klassenauswahl__felder" aria-label="Feld">
@@ -163,7 +171,8 @@ function choose(info: ClassInfo): void {
                 :data-testid="`InstanceTree.AddChild.Class@${info.name}`"
                 @click="choose(info)"
               >
-                <i class="pi pi-file"></i>
+                <img v-if="info.icon?.iconDataUrl" :src="info.icon.iconDataUrl" class="klassenauswahl__icon klassenauswahl__icon--img" alt="" />
+                <i v-else :class="info.icon?.iconClass || 'pi pi-file'" class="klassenauswahl__icon"></i>
                 <span class="klassenauswahl__name">{{ info.title }}</span>
                 <span v-if="info.caption" class="klassenauswahl__klasse">{{ info.name }}</span>
                 <span class="klassenauswahl__paket">{{ info.path }}</span>
@@ -306,6 +315,25 @@ function choose(info: ClassInfo): void {
 .klassenauswahl__feld:hover,
 .klassenauswahl__gruppe:hover {
   background: var(--surface-hover, rgba(0, 0, 0, 0.04));
+}
+
+/* The class's icon as in the tree; centered on the line, the name beside it */
+.klassenauswahl__icon {
+  flex-shrink: 0;
+  align-self: center;
+  width: 1rem;
+  height: 1rem;
+  font-size: 0.875rem;
+  color: var(--text-color-secondary, #6c757d);
+}
+
+.klassenauswahl__icon--img {
+  object-fit: contain;
+}
+
+:root.p-dark .klassenauswahl__icon--img,
+.dark-theme .klassenauswahl__icon--img {
+  filter: invert(0.85);
 }
 
 .klassenauswahl__name { font-weight: 400; }

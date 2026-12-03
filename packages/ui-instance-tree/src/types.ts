@@ -117,6 +117,13 @@ export function getObjectIconInfo(obj: EObject): { icon: string; iconClass?: str
   return { icon: '', iconClass: cssClass }
 }
 
+/** Icon info for a class - as its objects show in the tree, for choosing one to create */
+export function getClassIconInfo(eClass: EClass): { iconClass?: string; iconDataUrl?: string } {
+  const cssClass = getIconForClass(eClass)
+  const dataUrl = resolveCustomIconDataUrl(cssClass)
+  return dataUrl ? { iconDataUrl: dataUrl } : { iconClass: cssClass }
+}
+
 /**
  * Get the class name from an EClass, handling both native and DynamicEObject
  */

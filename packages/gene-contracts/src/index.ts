@@ -26,3 +26,4 @@ export {
   type InstanceTemplate,
   INSTANCE_TEMPLATES,
 } from './contributions'
+export { type ProjectMetamodels, PROJECT_METAMODELS } from './projectMetamodels'

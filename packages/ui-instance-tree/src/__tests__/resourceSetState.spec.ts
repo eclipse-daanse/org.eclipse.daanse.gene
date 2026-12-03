@@ -109,3 +109,15 @@ describe('ResourceSet state', () => {
     expect(firstDrawable(choices)?.label).toBe('outer / inner')
   })
 })
+
+
+describe('the project\'s packages for "New Instance"', () => {
+  it('a package belongs by its own nsURI or that of the package it sits in', async () => {
+    const { inProject } = await import('../composables/projectMetamodels')
+    const outer = { getNsURI: () => 'core', getESuperPackage: () => null }
+    const inner = { getNsURI: () => 'core/sub', getESuperPackage: () => outer }
+    const ui = { getNsURI: () => 'https://eclipse.org/fennec/ts/generic/ui', getESuperPackage: () => null }
+    expect(inProject(inner, new Set(['core']))).toBe(true)
+    expect(inProject(ui, new Set(['core']))).toBe(false)
+  })
+})

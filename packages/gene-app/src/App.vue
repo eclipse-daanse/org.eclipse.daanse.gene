@@ -21,6 +21,7 @@ import WorkspaceEditor, { type AddableFile, type SectionKind } from './workspace
 import { mayLeaveWorkspace, openDecision, unloadWorkspace, workspaceTabs, type LeaveChoice } from './services/workspaceSwitch'
 import { createEditorLoading } from './services/editorLoading'
 import { createMetamodelResolver, nsUrisDeclaredIn } from './services/metamodelResolver'
+import { createProjectMetamodels } from './services/projectMetamodels'
 import { ProblemsPanel, useSharedProblemsService } from 'ui-problems-panel'
 import { SearchDialog, setViewsService } from 'ui-search'
 import type { CommandRegistryImpl } from 'ui-actions'
@@ -33,7 +34,7 @@ import { createEditorFront, type EditorFrontService } from './layout/editorFront
 import { prepareMetamodelConverter } from './services/metamodelConverter'
 import { registerUsedModels } from './services/usedModels'
 import { instanceTemplates, metamodelSources, workspaceSections } from './services/contributions'
-import { RESOLVER_KINDS, type ContributionRegistry, type InstanceTemplate, type ResolverKind, type WorkspaceSectionAction } from 'gene-contracts'
+import { PROJECT_METAMODELS, RESOLVER_KINDS, type ContributionRegistry, type InstanceTemplate, type ResolverKind, type WorkspaceSectionAction } from 'gene-contracts'
 import type { WorkspaceActionService, FileEntryLike } from './services/WorkspaceActionService'
 
 // EditorContext injection key (matches the one in editorContext.ts)
@@ -128,12 +129,31 @@ function openAtlasUploadDialog(
 tsm.registerService('gene.atlas.openUpload', openAtlasUploadDialog)
 
 // Metamodelle per nsURI - die eine Kette (Registry, Workspace, beigetragene Quellen) fuer alle Plugins
-tsm.registerService('gene.metamodel.resolver', createMetamodelResolver({
+const metamodelResolver = createMetamodelResolver({
   fileSystem: () => tsm.getService('gene.filesystem'),
   workspaceSourceId: () => currentWorkspaceEntry.value?.sourceId,
   modelBrowser: () => (modelBrowserComposables.value as any) ?? tsm.getService('ui.model-browser.composables'),
   sources: () => metamodelSources.items.value
-}))
+})
+tsm.registerService('gene.metamodel.resolver', metamodelResolver)
+
+// Which metamodels belong to the open project - what editors offer to create instances of
+const projectMetamodels = createProjectMetamodels({
+  workspaceKind: () => {
+    const path = currentWorkspaceEntry.value?.path
+    return path ? (/\.cws$/i.test(path) ? 'cwm' : 'emf') : null
+  },
+  sources: () => metamodelSources.items.value,
+  modelLocations: () => toArray(getGlobalEditorConfig()?.modelSources?.value)
+    .filter((source) => readFeature(source, 'enabled') !== false)
+    .map((source) => String(readFeature(source, 'location') ?? ''))
+    .filter(Boolean),
+  workspacePath: () => currentWorkspaceEntry.value?.path ?? null,
+  registryPackages: () => ((modelBrowserComposables.value as any) ?? tsm.getService<any>('ui.model-browser.composables'))
+    ?.useSharedModelRegistry?.()?.allPackages?.value ?? [],
+  resolve: (nsURIs) => metamodelResolver.resolve(nsURIs)
+})
+tsm.registerService(PROJECT_METAMODELS, projectMetamodels)
 
 // XMI Load result type
 interface XMILoadResult {
@@ -901,6 +921,14 @@ async function handleOpenWorkspace(entry: any, content: string) {
 
     // Load models from EditorConfig (after perspective is set up)
     await loadModelsFromEditorConfig(entry)
+
+    // A CWM workspace comes with all its metamodels - the bundled CWM ones,
+    // a workspace file standing in where it has one - before the instances
+    try {
+      await projectMetamodels.ensureLoaded()
+    } catch (e) {
+      console.warn('[App] Loading the project metamodels failed:', e)
+    }
 
     // The constraint files beside the workspace - before the instances, so
     // their first validation already has the reference filters

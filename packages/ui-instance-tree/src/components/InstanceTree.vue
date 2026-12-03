@@ -22,12 +22,14 @@ import { EDITOR_CONTEXT_KEY, type EditorContext } from '../context/editorContext
 import { createInstanceContext } from '../context/instanceContext'
 import { useSharedViews, getTypeUri, getElementUri } from '../composables/useViews'
 import type { InstanceTreeNode } from '../types'
+import { getClassIconInfo } from '../types'
 import { captionOf, documentationOf, intendedChildClassNames, isOfNamedKind } from '../composables/childHints'
 import AddChildDialog from './AddChildDialog.vue'
 import type { ChildOption, ClassInfo } from '../composables/childHints'
 import type { EObject, EClass, EReference } from '@emfts/core'
 import ViewsEditorDialog from './ViewsEditorDialog.vue'
 import { originTooltip } from '../composables/resourceOrigin'
+import { inProject, projectMetamodelsOf } from '../composables/projectMetamodels'
 
 // Props - context can be provided by parent (for different perspectives)
 const props = defineProps<{
@@ -97,6 +99,7 @@ const eventBus = tsm?.getService('gene.eventbus') as any
  */
 // "Create Instance": with a class name it is created right away, else the dialog asks
 function onNewInstanceRequest(payload?: { className?: string }) {
+  loadProjectMetamodels()
   const wanted = payload?.className
   if (wanted) {
     const match = availableClasses.value.find((cls: any) => cls.qualifiedName === wanted)
@@ -106,10 +109,11 @@ function onNewInstanceRequest(payload?: { className?: string }) {
       return
     }
   }
-  showNewInstanceDialog.value = true
+  openNewInstance()
 }
 // The header "+" opens a menu: New Instance / New Resource
 function onAddMenuRequest(e: any) {
+  loadProjectMetamodels()
   addMenu.value?.show?.(e)
 }
 eventBus?.on?.('show-new-instance-dialog', onNewInstanceRequest)
@@ -255,6 +259,7 @@ const contextMenu = ref<InstanceType<typeof ContextMenu> | null>(null)
 const ctxMenuNode = ref<any>(null)
 
 function onNodeContextMenu(node: any, event: MouseEvent) {
+  loadProjectMetamodels()
   ctxMenuNode.value = node
   ctx.selectNode(node)
   handleContextMenu(event)
@@ -618,49 +623,6 @@ function renameResourcePrompt(res: any) {
 // Drag state
 const isDragOver = ref(false)
 
-// New root instance dialog
-const showNewInstanceDialog = ref(false)
-const selectedClass = ref<any>(null)
-const classDropdown = ref<any>(null)
-const classDropdownOpen = ref(false)
-
-/**
- * Opens the class list right away, so typing starts filtering without a click
- * first. On the dropdown itself the keys would go to PrimeVue's typeahead,
- * which keeps only the last character (#161).
- */
-async function openClassDropdown(): Promise<void> {
-  await nextTick()
-  classDropdown.value?.show?.()
-}
-
-/**
- * Puts the caret into the filter field.
- *
- * `autoFilterFocus` does that on its own, but the dialog focuses its close
- * button while opening and takes it back - hence once more here, after the
- * overlay is up.
- */
-function focusClassFilter(): void {
-  classDropdownOpen.value = true
-  requestAnimationFrame(() => {
-    classDropdown.value?.$refs?.filterInput?.$el?.focus?.()
-  })
-}
-
-/**
- * Enter creates once a class is chosen, so the dialog needs no mouse at all.
- *
- * Caught while capturing: the dropdown answers Enter by opening its list again,
- * and by the time the event bubbled up here the list would count as open.
- */
-function createOnEnter(event: KeyboardEvent): void {
-  if (classDropdownOpen.value || !selectedClass.value) return
-  event.preventDefault()
-  event.stopPropagation()
-  handleCreateRootInstance()
-}
-
 // Views editor dialog
 const showViewsEditor = ref(false)
 
@@ -696,7 +658,7 @@ function toggleViewFilterMenu(event: Event) {
 const addMenu = ref<any>(null)
 const addMenuItems = computed(() => {
   const items: any[] = [
-    { label: 'New Instance', icon: 'pi pi-plus', command: () => { showNewInstanceDialog.value = true } }
+    { label: 'New Instance', icon: 'pi pi-plus', command: () => openNewInstance() }
   ]
   if (canManageResources.value) {
     items.push({ label: 'New Resource…', icon: 'pi pi-box', command: () => createResourcePrompt() })
@@ -707,18 +669,46 @@ const addMenuItems = computed(() => {
 // Available classes for creating instances (filtered by active view)
 // The view filter of this tree's editor; the instance editor's when the context has none
 const views = ctx.views ?? useSharedViews()
+/**
+ * The packages whose classes can be created: in an instance editor the
+ * project's metamodels (in a CWM project the CWM ones). Only the topmost of
+ * them - the registry lists a subpackage with an nsURI of its own beside its
+ * parent, and the classes are collected down through the subpackages, so
+ * listing both would offer each of its classes twice.
+ */
+const offeredPackages = computed(() => {
+  const projectNsURIs = ctx.mode === 'instance' ? projectMetamodelsOf(tsm)?.nsURIs() ?? null : null
+  const chosen = ctxAllPackages.value.filter((pkg) => {
+    if (projectNsURIs) return inProject(pkg.ePackage as any, projectNsURIs)
+    // No project to ask: at least not Ecore, XMLType or gene's own built-in packages
+    return !(ctx.mode === 'instance' && pkg.isBuiltIn)
+  })
+  const listed = new Set(chosen.map((pkg) => toRaw(pkg.ePackage)))
+  const below = (ePackage: any): boolean => {
+    for (let p = ePackage?.getESuperPackage?.(); p; p = p.getESuperPackage?.()) if (listed.has(toRaw(p))) return true
+    return false
+  }
+  return chosen.filter((pkg) => !below(toRaw(pkg.ePackage)))
+})
+
+/** Whether the active view leaves a class to create */
+function classOffered(eClass: any): boolean {
+  return !views.activeView.value || !views.isTypeHidden(eClass)
+}
+
 const availableClasses = computed(() => {
   const classes: any[] = []
-  for (const pkg of ctxAllPackages.value) {
-    const concreteClasses = ctx.getConcreteClasses(pkg)
-    classes.push(...concreteClasses)
-  }
-  // Apply view filter if active
-  if (views.activeView.value) {
-    return classes.filter(cls => !views.isTypeHidden(cls.eClass))
-  }
-  return classes
+  for (const pkg of offeredPackages.value) classes.push(...ctx.getConcreteClasses(pkg))
+  return views.activeView.value ? classes.filter(cls => classOffered(cls.eClass)) : classes
 })
+
+
+// The project's metamodels come along (in a CWM project the bundled ones), so their classes are there to create
+function loadProjectMetamodels(): void {
+  if (ctx.mode !== 'instance') return
+  void projectMetamodelsOf(tsm)?.ensureLoaded().catch((e) => console.warn('[InstanceTree] Loading the project metamodels failed:', e))
+}
+loadProjectMetamodels()
 
 // Check if we have any models loaded
 const hasModels = computed(() => ctxAllPackages.value.length > 0)
@@ -899,7 +889,8 @@ function classInfo(eClass: EClass): ClassInfo {
     path,
     model: modelOf(eClass),
     haystack: `${name} ${caption ?? ''} ${path}`.toLowerCase(),
-    preferred: !!props.preferredClass?.(eClass)
+    preferred: !!props.preferredClass?.(eClass),
+    icon: getClassIconInfo(eClass)
   }
 }
 
@@ -931,10 +922,32 @@ function oeffneKlassenauswahl(only?: EReference): void {
   zeigeKlassenauswahl.value = true
 }
 
-function waehleKlasse(eClass: EClass, ref: EReference): void {
+function waehleKlasse(eClass: EClass, ref: EReference | null): void {
   zeigeKlassenauswahl.value = false
-  handleAddChild(eClass, ref)
+  if (ref) handleAddChild(eClass, ref)
   klassenauswahlOptionen.value = []
+}
+
+/*
+ * "New Instance": a new root element, chosen in the same dialog - one option
+ * without a field, the classes of the project's metamodels grouped by model.
+ */
+const showNewInstance = ref(false)
+const newInstanceOptions = shallowRef<ChildOption[]>([])
+const newInstanceTarget = ref('')
+
+function openNewInstance(): void {
+  loadProjectMetamodels()
+  newInstanceOptions.value = [{ ref: null, name: '', classes: availableClasses.value.map((c: any) => classInfo(c.eClass)), intended: new Set() }]
+  const res: any = toRaw(ctxSelectedNode.value?.kind === 'resource' ? ctxSelectedNode.value?.data : null)
+  newInstanceTarget.value = String(res?.getURI?.()?.toString?.()?.split('/').pop() ?? ctxSelectedNode.value?.label ?? 'die Ressource')
+  showNewInstance.value = true
+}
+
+function chooseRootClass(eClass: EClass): void {
+  showNewInstance.value = false
+  createRootOf({ eClass })
+  newInstanceOptions.value = []
 }
 
 function getValidClassesForRef(ref: EReference): EClass[] {
@@ -1359,15 +1372,6 @@ function createRootOf(classInfo: any): void {
   emit('object-create', newObj)
 }
 
-/**
- * Create a new root instance from selected class
- */
-function handleCreateRootInstance() {
-  if (!selectedClass.value) return
-  createRootOf(selectedClass.value)
-  showNewInstanceDialog.value = false
-  selectedClass.value = null
-}
 
 /*
  * "New Instance" on a resource row. With few classes to choose from - a view
@@ -1393,7 +1397,7 @@ function newInstanceItem(): any {
     label: 'New Instance…',
     icon: 'pi pi-plus',
     disabled: classes.length === 0,
-    command: () => { showNewInstanceDialog.value = true }
+    command: () => openNewInstance()
   }
 }
 
@@ -1428,7 +1432,7 @@ watch(ctxSelectedObject, (obj) => {
         label="New Instance"
         icon="pi pi-plus"
         size="small"
-        @click="showNewInstanceDialog = true"
+        @click="openNewInstance()"
       />
       <Button
         v-if="canManageResources"
@@ -1570,51 +1574,16 @@ watch(ctxSelectedObject, (obj) => {
     <!-- "+" add menu (New Instance / New Resource) -->
     <Menu ref="addMenu" :model="addMenuItems" :popup="true" />
 
-    <!-- New Instance Dialog -->
-    <Dialog
-      v-model:visible="showNewInstanceDialog"
-      header="Create New Instance"
-      :modal="true"
-      :style="{ width: '400px' }"
-      @show="openClassDropdown"
-    >
-      <div class="dialog-content" @keydown.enter.capture="createOnEnter">
-        <div class="field">
-          <label>Select Class</label>
-          <Dropdown
-            ref="classDropdown"
-            v-model="selectedClass"
-            :options="availableClasses"
-            optionLabel="name"
-            placeholder="Select a class"
-            filter
-            autoFilterFocus
-            :filterFields="['name', 'qualifiedName', 'packageInfo.name', 'packageInfo.nsURI']"
-            class="w-full"
-            @show="focusClassFilter"
-            @hide="classDropdownOpen = false"
-          >
-            <template #option="{ option }">
-              <div class="class-option">
-                <span class="class-name">{{ option.name }}</span>
-                <span class="class-uri">{{ option.packageInfo?.nsURI }}</span>
-              </div>
-            </template>
-            <template #value="{ value }">
-              <div v-if="value" class="class-option">
-                <span class="class-name">{{ value.name }}</span>
-                <span class="class-uri">{{ value.packageInfo?.nsURI }}</span>
-              </div>
-              <span v-else>Select a class</span>
-            </template>
-          </Dropdown>
-        </div>
-      </div>
-      <template #footer>
-        <Button label="Cancel" severity="secondary" @click="showNewInstanceDialog = false" />
-        <Button label="Create" @click="handleCreateRootInstance" :disabled="!selectedClass" />
-      </template>
-    </Dialog>
+    <!-- New Instance: the same dialog as "Element hinzufügen", without fields -->
+    <AddChildDialog
+      v-model:visible="showNewInstance"
+      :options="newInstanceOptions"
+      :start="null"
+      :target="newInstanceTarget"
+      header="New Instance"
+      target-prefix="in"
+      @choose="chooseRootClass"
+    />
 
     <!-- Insert-into dialog: target has several matching containment references -->
     <Dialog
@@ -2181,6 +2150,7 @@ watch(ctxSelectedObject, (obj) => {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
 
 .header-actions {
   display: flex;

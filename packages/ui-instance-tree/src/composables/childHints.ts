@@ -81,11 +81,14 @@ export interface ClassInfo {
   haystack: string
   /** A main element of the hosting view */
   preferred: boolean
+  /** The icon its objects have in the tree */
+  icon?: { iconClass?: string; iconDataUrl?: string }
 }
 
 /** A field that takes children, with the classes it takes */
 export interface ChildOption {
-  ref: EReference
+  /** null for new root elements of a resource - no field takes them */
+  ref: EReference | null
   name: string
   classes: ClassInfo[]
   /** The classes the container's constraints mean for this field (OCL forAll … oclIsKindOf), if any */
