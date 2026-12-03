@@ -10,6 +10,7 @@ export { EDITOR_ART, type EditorArt, type OpenableFile } from './editorArt'
 export {
   type ContributionRegistry,
   type MetamodelSource,
+  type MetamodelCatalog,
   METAMODEL_SOURCES,
   type WorkspaceEntryStatus,
   type WorkspaceSectionEntry,
@@ -25,9 +26,3 @@ export {
   type InstanceTemplate,
   INSTANCE_TEMPLATES,
 } from './contributions'
-export {
-  type FileMarkerState,
-  type FileMarker,
-  type FileMarkerProvider,
-  FILE_MARKERS,
-} from './fileMarkers'

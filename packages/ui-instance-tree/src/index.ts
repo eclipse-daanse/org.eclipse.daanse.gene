@@ -6,8 +6,8 @@
 
 import type { ModuleContext } from '@eclipse-daanse/tsm'
 import { markRaw } from 'tsm:vue'
-import { FILE_MARKERS, type FileMarkerProvider } from 'gene-contracts'
-import { fileMarkerFor, removeFromResourceSet } from './composables/resourceSetState'
+import { METAMODEL_SOURCES, type ContributionRegistry, type MetamodelCatalog, type MetamodelSource } from 'gene-contracts'
+import { setMetamodelCatalogReader, setMetamodelOriginLookup, setProblemsOpener } from './composables/resourceSetState'
 import ResourceSetStatus from './components/ResourceSetStatus.vue'
 import type { PanelRegistry, ActivityRegistry, PerspectiveManager } from 'ui-perspectives'
 import { setPerspectiveManager, setEditorConfigForViews } from './composables/useViews'
@@ -404,20 +404,40 @@ export async function activate(context: ModuleContext): Promise<void> {
    */
   context.services.register('gene.resourceset', getSharedResourceSet())
 
-  // How each file stands to the ResourceSet: marks in the explorer, summary in the status bar
-  const fileMarkers: FileMarkerProvider = { markerFor: fileMarkerFor, removeFromResourceSet }
-  context.services.register(FILE_MARKERS, fileMarkers)
+  // What the ResourceSet holds: summary in the status bar, a click shows it
+  /*
+   * Where a metamodel came from: the model browser knows its source file, the
+   * metamodel source that delivered it names that (e.g. „mitgeliefert“).
+   */
+  setMetamodelOriginLookup((nsURI) => {
+    const registry = context.services.get<any>('ui.model-browser.composables')?.useSharedModelRegistry?.()
+    const info = ((registry?.userPackages?.value ?? []) as any[]).find((p) => p.nsURI === nsURI)
+    const location: string = info?.sourceFile ?? ''
+    if (!location) return info?.isBuiltIn ? 'eingebaut' : ''
+    const sources = context.services.get<ContributionRegistry<MetamodelSource>>(METAMODEL_SOURCES)?.items.value ?? []
+    for (const source of sources) {
+      const described = source.describeLocation?.(location)
+      if (described) return described
+    }
+    return location
+  })
+  // What the metamodel sources bring along, loaded or not - e.g. the bundled CWM models
+  setMetamodelCatalogReader(async () => {
+    const sources = context.services.get<ContributionRegistry<MetamodelSource>>(METAMODEL_SOURCES)?.items.value ?? []
+    const catalogs = await Promise.all(sources.map((s) => s.catalog?.().catch(() => null) ?? Promise.resolve(null)))
+    return catalogs.filter((c): c is MetamodelCatalog => !!c)
+  })
   void context.services.whenAvailable<any>('gene.layout.state').then((layoutState) => {
+    setProblemsOpener(() => {
+      if (!layoutState.state?.visibility?.panelArea) layoutState.togglePanelArea?.()
+      layoutState.selectPanelTab?.('ocl-problems')
+    })
     layoutState?.registerStatusBarItem?.({
       id: 'resourceset-summary',
       content: markRaw(ResourceSetStatus),
       alignment: 'left',
       priority: 50,
-      tooltip: 'Dateien im ResourceSet – Klick öffnet Problems',
-      onClick: () => {
-        if (!layoutState.state?.visibility?.panelArea) layoutState.togglePanelArea?.()
-        layoutState.selectPanelTab?.('ocl-problems')
-      },
+      tooltip: 'Was im ResourceSet liegt – Klick zeigt die Ressourcen',
     })
   })
 
@@ -774,7 +794,9 @@ export async function deactivate(context: ModuleContext): Promise<void> {
   // Clear PerspectiveManager reference
   setPerspectiveManager(null)
 
-  context.services.unregister(FILE_MARKERS)
+  setMetamodelOriginLookup(null)
+  setMetamodelCatalogReader(null)
+  setProblemsOpener(null)
   context.services.get<any>('gene.layout.state')?.unregisterStatusBarItem?.('resourceset-summary')
   context.services.unregister('gene.editor.context')
   context.services.unregister('gene.views')
