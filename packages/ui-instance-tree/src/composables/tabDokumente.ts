@@ -166,6 +166,7 @@ export function geteiltesModellUebernehmen(tabId: string): boolean {
     if (id === tabId || !sharesModel(id) || pathOf(id) !== path || !other.resources.value.length) continue
     const dokument = instanzTabDokument(tabId)
     dokument.instance.setResources(other.resources.value.map(r => toRaw(r)))
+    dokument.instance.setOrigins(other.instance.origins.value)
     const active = other.activeResource.value
     if (active) dokument.instance.setActiveResource(toRaw(active))
     dokument.instance.triggerUpdate()

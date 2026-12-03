@@ -228,6 +228,23 @@ export function useInstanceTree(
 ) {
   const views = useSharedViews(viewScope)
 
+  /*
+   * K3: the resources loaded along because another file refers to them - URI
+   * of the loaded one -> URI of the file referring to it. Replaced as a whole,
+   * so the tree notices.
+   */
+  const origins = ref<Map<string, string>>(new Map())
+
+  function setOrigin(uri: string, referrer: string): void {
+    const next = new Map(origins.value)
+    next.set(uri, referrer)
+    origins.value = next
+  }
+
+  function setOrigins(all: ReadonlyMap<string, string>): void {
+    origins.value = new Map(all)
+  }
+
   // Selection state - PrimeVue Tree expects selectionKeys as { 'key': true } object
   const selectedKeys = ref<Record<string, boolean>>({})
   const selectedObject = ref<EObject | null>(null)
@@ -331,6 +348,7 @@ export function useInstanceTree(
         resource: rawResource as Resource,
         uri,
         dirty: !!rawResource.isModified?.(),
+        ...(origins.value.has(uri) ? { loadedBecauseOf: origins.value.get(uri) } : {}),
         children,
         leaf: children.length === 0
       })
@@ -908,6 +926,7 @@ export function useInstanceTree(
 
   /** Replace the whole managed set (used by compat shims) */
   function setResources(list: Resource[]): void {
+    origins.value = new Map()
     const rs = getResourceSet()
     const rsResources: any = rs.getResources()
     for (const r of resources.value) rsRemove(rsResources, toRaw(r))
@@ -1545,6 +1564,9 @@ export function useInstanceTree(
     renameResource,
     setResources,
     clearResources,
+    origins,
+    setOrigin,
+    setOrigins,
     moveToResource,
     moveObjectBeside,
     canMoveBeside,
@@ -1767,8 +1789,10 @@ export function setInstanceFileReader(
  * managed resources. Skips metamodel/package URIs (resolved via the package
  * registry) and URIs that are already loaded members.
  */
-function collectUnresolvedResourceUris(state: SharedState): string[] {
-  const found = new Set<string>()
+function collectUnresolvedResourceUris(state: SharedState): Map<string, string> {
+  /* unresolved base URI -> the first file referring to it */
+  const found = new Map<string, string>()
+  let referrer = ''
   const loadedUris = new Set<string>()
   for (const r of state.resources.value) {
     const u = (toRaw(r) as any).getURI?.()?.toString?.() || ''
@@ -1794,7 +1818,7 @@ function collectUnresolvedResourceUris(state: SharedState): string[] {
           const base = puri.split('#')[0]
           if (base && !loadedUris.has(base) &&
               !(registry && typeof registry.has === 'function' && registry.has(base))) {
-            found.add(base)
+            if (!found.has(base)) found.set(base, referrer)
           }
         }
       }
@@ -1806,9 +1830,10 @@ function collectUnresolvedResourceUris(state: SharedState): string[] {
   }
 
   for (const r of state.resources.value) {
+    referrer = (toRaw(r) as any).getURI?.()?.toString?.() || ''
     for (const root of (toRaw(r) as any).getContents()) visit(root)
   }
-  return Array.from(found)
+  return found
 }
 
 /**
@@ -1837,15 +1862,16 @@ export async function loadResourceStandalone(
   if (_instanceFileReader) {
     const attempted = new Set<string>()
     for (let iter = 0; iter < 25; iter++) {
-      const uris = collectUnresolvedResourceUris(state).filter(u => !attempted.has(u))
+      const uris = [...collectUnresolvedResourceUris(state)].filter(([u]) => !attempted.has(u))
       if (uris.length === 0) break
       let progressed = false
-      for (const uri of uris) {
+      for (const [uri, referrer] of uris) {
         attempted.add(uri)
         try {
           const content = await _instanceFileReader(uri)
           if (content != null) {
             await loadInstancesFromXMI(content, uri, state)
+            state.instance.setOrigin(uri, referrer)
             referencedLoaded++
             progressed = true
           }

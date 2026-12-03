@@ -60,6 +60,8 @@ export interface ResourceTreeNode {
   uri: string
   /** Whether the resource has unsaved changes */
   dirty: boolean
+  /** Loaded along because this file refers to it (K3); absent for files opened themselves */
+  loadedBecauseOf?: string
   /** Child object nodes (the resource's roots) */
   children?: InstanceTreeNode[]
   /** Whether this is a leaf node */

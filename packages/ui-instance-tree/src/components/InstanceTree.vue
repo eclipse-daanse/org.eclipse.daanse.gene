@@ -27,6 +27,7 @@ import AddChildDialog from './AddChildDialog.vue'
 import type { ChildOption, ClassInfo } from '../composables/childHints'
 import type { EObject, EClass, EReference } from '@emfts/core'
 import ViewsEditorDialog from './ViewsEditorDialog.vue'
+import { originTooltip } from '../composables/resourceOrigin'
 
 // Props - context can be provided by parent (for different perspectives)
 const props = defineProps<{
@@ -1494,8 +1495,16 @@ watch(ctxSelectedObject, (obj) => {
             @contextmenu.prevent="onNodeContextMenu(node, $event)"
           >
             <template v-if="node.kind === 'resource'">
-              <i class="node-icon node-icon--resource pi pi-box"></i>
-              <span class="node-label node-label--resource" :title="node.uri">{{ node.label }}</span>
+              <i
+                class="node-icon node-icon--resource pi"
+                :class="node.loadedBecauseOf ? 'pi-link' : 'pi-box'"
+                :data-testid="node.loadedBecauseOf ? 'gene.InstanceTree.resource.LoadedAlong' : undefined"
+              ></i>
+              <span
+                class="node-label node-label--resource"
+                :class="{ 'node-label--loaded-along': !!node.loadedBecauseOf }"
+                :title="node.loadedBecauseOf ? `${originTooltip(node.loadedBecauseOf)}\n${node.uri}` : node.uri"
+              >{{ node.label }}</span>
               <span v-if="node.dirty" class="resource-dirty" title="Ungespeicherte Änderungen">●</span>
             </template>
             <template v-else>
@@ -1861,6 +1870,10 @@ watch(ctxSelectedObject, (obj) => {
 
 .node-icon--resource {
   color: var(--primary-color, #6366f1);
+}
+
+.node-label--loaded-along {
+  opacity: 0.6;
 }
 
 .resource-dirty {
