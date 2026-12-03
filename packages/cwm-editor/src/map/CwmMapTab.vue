@@ -11,7 +11,6 @@
  */
 import { computed, inject, onBeforeUnmount, provide, ref, shallowRef, toRaw, watch } from 'tsm:vue'
 import { assess, OVERVIEW_EDITOR, TAG_STATIONS, type Gap, type StationResult } from './stations'
-import StartAssistant from './StartAssistant.vue'
 import { registerMapTools } from './mapToolbar'
 import { className, many } from '../composables/documentation'
 import { displayName } from '../composables/contextView'
@@ -31,10 +30,13 @@ const ctx = tabDocument && contexts?.createInstanceContext ? contexts.createInst
 if (ctx && contexts?.EDITOR_CONTEXT_KEY) provide(contexts.EDITOR_CONTEXT_KEY, ctx)
 
 
+/** The file the tab shows: its path from the tab id (`cwm-map:<path>`) */
+const filePath = props.tabId.replace(/^cwm-map:/, '')
+
 const resource = shallowRef<any>(null)
 watch(() => tabDocument?.resources?.value, list => { resource.value = list?.[0] ?? null }, { immediate: true })
 
-// New objects (the assistant's) get their xmi:id and the backend defaults like everywhere else
+// New objects (e.g. the stations' tag) get their xmi:id and the backend defaults like everywhere else
 setCreatedHook(o => {
   trees?.assignXmiId?.(o)
   applyBackendDefaults(o, backendDefaults(o))
@@ -55,30 +57,38 @@ const map = computed(() => {
   return resource.value ? assess(resource.value) : null
 })
 
-/** The model's head: its name, purpose (first description about it) and parties */
+/**
+ * The file's head. Nothing is assumed about what it holds: the heading is the
+ * file, its root elements are listed as they are - none, a `Model`, a
+ * `Description`, several side by side (then an XMI element groups them).
+ * The purpose is the first description about one of the roots.
+ */
 const head = computed(() => {
   void version.value
-  const root = many(toRaw(resource.value)?.getContents?.())[0] ?? null
-  if (!root) return null
+  if (!resource.value) return null
+  const roots = many(toRaw(resource.value)?.getContents?.())
   const all: any[] = []
   const walk = (o: any) => { all.push(o); for (const c of many(toRaw(o).eContents?.())) walk(c) }
-  walk(root)
+  roots.forEach(walk)
+  const rootSet = new Set(roots.map(r => toRaw(r)))
   const parties = all.filter(o => className(o) === 'ResponsibleParty').map(displayName).filter(Boolean)
-  const purpose = all.find(o => className(o) === 'Description' && many(o.eGet(o.eClass().getEStructuralFeature('modelElement'))).some((t: any) => toRaw(t) === toRaw(root)))
-  return { name: displayName(root), kind: className(root), purpose: purpose ? String(purpose.eGet(purpose.eClass().getEStructuralFeature('body')) ?? '').slice(0, 160) : '', parties, root }
+  const purpose = all.find(o => className(o) === 'Description' && many(o.eGet(o.eClass().getEStructuralFeature('modelElement'))).some((t: any) => rootSet.has(toRaw(t))))
+  return {
+    name: filePath.split('/').pop() ?? filePath,
+    kind: roots.length === 1 ? className(roots[0]) : 'XMI',
+    roots: roots.map(r => ({ kind: className(r), name: displayName(r) })),
+    purpose: purpose ? String(purpose.eGet(purpose.eClass().getEStructuralFeature('body')) ?? '').slice(0, 160) : '',
+    parties,
+    /** Where the project's aspects are stored and an editor opens by default: the first root */
+    root: roots[0] ?? null
+  }
 })
 
-/** A model that holds nothing yet: the assistant and the import are offered */
-const empty = computed(() => {
-  void version.value
-  const root = head.value?.root
-  return !!root && many(toRaw(root).eContents?.()).length === 0
-})
+/** A file that holds nothing yet */
+const empty = computed(() => (head.value?.roots.length ?? 0) === 0)
 
 /* ── leaving the map: into an editor, at an object ─────────────── */
 
-/** The file the tab shows: its path from the tab id (`cwm-map:<path>`) */
-const filePath = props.tabId.replace(/^cwm-map:/, '')
 const EDITOR_NAMES: Record<string, string> = { 'cwm': 'CWM-Dokumentation', 'cwm-model': 'CWM-Modell', 'cwm-parties': 'CWM-Verantwortliche', 'cwm-taxonomy': 'CWM-Taxonomie', 'cwm-classes': 'CWM-Klassen', 'cwm-data': 'CWM-Datenbanken', 'cwm-orm': 'CWM-Relationales-Mapping', 'cwm-architecture': 'CWM-Architektur', 'cwm-changes': 'CWM-Change-Requests', 'cwm-measures': 'CWM-Measures', 'cwm-handbook': 'CWM-Handbuch', 'cwm-files': 'CWM-Files', 'cwm-rolap': 'CWM-ROLAP-Mapping', 'cwm-governance': 'CWM-Governance', 'cwm-units': 'CWM-Units', 'cwm-geo': 'CWM-Geodaten', 'cwm-sensinact': 'CWM-sensiNact', 'cwm-transformation': 'CWM-Transformation' }
 
 /**
@@ -219,9 +229,8 @@ function conditionShare(s: StationResult): number {
 
 const stationTitle = (id: string) => map.value?.stations.find(s => s.id === id)?.title ?? ''
 
-/* ── the project's stations: chosen in the assistant, changed with the gear ── */
+/* ── the project's stations: changed with the gear ── */
 
-const assistant = ref(false)
 const settings = ref(false)
 
 function setIncluded(id: string, on: boolean): void {
@@ -245,14 +254,6 @@ function toggleConditions(id: string): void {
 const showAllGaps = ref(false)
 const GAPS_SHOWN = 20
 const gapsShown = computed(() => (map.value ? (showAllGaps.value ? map.value.gaps : map.value.gaps.slice(0, GAPS_SHOWN)) : []))
-
-/* The assistant writes through `apply`; this wraps it as one change of the document */
-const assistantRef = ref<{ apply: () => void } | null>(null)
-function assistantDone(): void {
-  change(() => assistantRef.value?.apply())
-  assistant.value = false
-  refreshTick.value++
-}
 
 onBeforeUnmount(registerMapTools(props.tabId, { refresh: () => { refreshTick.value++ } }))
 </script>
@@ -278,13 +279,17 @@ onBeforeUnmount(registerMapTools(props.tabId, { refresh: () => { refreshTick.val
           <div class="hero-text">
             <div class="hero-kicker"><i class="pi pi-map"></i> Landkarte · {{ head.kind }}</div>
             <h2>{{ head.name }}</h2>
+            <div class="roots" data-testid="cwm.Map.Roots">
+              <span v-if="!head.roots.length" class="muted">Noch keine Elemente</span>
+              <span v-for="(r, ri) in head.roots" :key="ri" class="root-chip">{{ r.kind }}<template v-if="r.name"> · {{ r.name }}</template></span>
+            </div>
             <p v-if="head.purpose" class="purpose">{{ head.purpose }}</p>
             <p v-else class="purpose muted">Zweck noch nicht beschrieben</p>
             <div class="parties"><i class="pi pi-users"></i> {{ head.parties.length ? head.parties.slice(0, 4).join(', ') : 'Keine Verantwortlichen' }}</div>
           </div>
           <div class="hero-actions">
             <button type="button" class="btn" title="Das ganze Modell in der CWM-Dokumentation" data-testid="cwm.Map.Overview" @click="openOverview"><i class="pi pi-book"></i> Gesamtansicht</button>
-            <button type="button" class="btn icon" :class="{ active: settings }" title="Aspekte dieses Projekts" data-testid="cwm.Map.Settings" @click="settings = !settings"><i class="pi pi-cog"></i></button>
+            <button type="button" class="btn icon" :class="{ active: settings }" :disabled="!head.root" :title="head.root ? 'Aspekte dieses Projekts' : 'Aspekte werden am ersten Element gespeichert - die Datei hat noch keins'" data-testid="cwm.Map.Settings" @click="settings = !settings"><i class="pi pi-cog"></i></button>
           </div>
         </header>
 
@@ -296,17 +301,13 @@ onBeforeUnmount(registerMapTools(props.tabId, { refresh: () => { refreshTick.val
         </div>
 
         <div v-if="empty" class="entries">
-          <button type="button" class="entry" data-testid="cwm.Map.Start" @click="assistant = true">
-            <i class="pi pi-sparkles"></i>
-            <span><b>Grüne Wiese</b><small>Startassistent</small></span>
-          </button>
           <button type="button" class="entry" disabled title="Import einer Datenbank: kommt noch">
             <i class="pi pi-download"></i>
             <span><b>Bestand</b><small>Datenbank importieren</small></span>
           </button>
         </div>
 
-        <div v-if="settings" class="settings" data-testid="cwm.Map.Settings.Panel">
+        <div v-if="settings && head.root" class="settings" data-testid="cwm.Map.Settings.Panel">
           <div class="settings-head">Aspekte dieses Projekts <span class="muted">(am Modell gespeichert)</span></div>
           <div class="settings-grid">
             <label v-for="s in map.stations" :key="s.id" class="choice">
@@ -442,13 +443,6 @@ onBeforeUnmount(registerMapTools(props.tabId, { refresh: () => { refreshTick.val
       </template>
       <div v-else class="empty-state">Keine Datei geladen.</div>
     </div>
-    <StartAssistant
-      v-if="assistant && head"
-      ref="assistantRef"
-      :model="head.root"
-      @finish="assistantDone"
-      @close="assistant = false"
-    />
   </div>
   <div v-else class="missing-tab">CWM-Editor nicht verfügbar — Instanzbaum fehlt.</div>
 </template>
@@ -456,6 +450,21 @@ onBeforeUnmount(registerMapTools(props.tabId, { refresh: () => { refreshTick.val
 <style scoped>
 .cwm-map-tab {
   height: 100%;
+}
+
+.roots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin: 0.15rem 0 0.35rem;
+}
+
+.root-chip {
+  font-size: 0.75rem;
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  border: 1px solid var(--surface-border);
+  color: var(--text-color-secondary);
 }
 
 .map {

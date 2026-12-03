@@ -140,10 +140,8 @@ export async function activate(context: ModuleContext): Promise<void> {
     active: inCwmWorkspace,
   })
   contribute<MetamodelSource>(context, METAMODEL_SOURCES, bundled)
-  // "Neues CWM-Modell" at the instances of a CWM workspace
+  // "Neue CWM-Datei" at the instances of a CWM workspace
   contribute<InstanceTemplate>(context, INSTANCE_TEMPLATES, createCwmModelTemplate({
-    resourceSet: () => context.services.get<any>('gene.resourceset'),
-    assignXmiId: o => context.services.get<any>('ui.instance-tree.composables')?.assignXmiId?.(o),
     ensureMetamodels: async (nsURIs) => {
       const missing = nsURIs.filter(ns => !registered(ns))
       if (missing.length === 0) return
