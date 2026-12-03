@@ -31,7 +31,8 @@
     "generate": "emfts-codegen generate -m learn/fennec-generic-ui.ecore -c learn/fennec-generic-ui.genconfig -o src/generated",
     "generate:storage": "npm run generate --workspace=storage-model",
     "cwm-models:sync": "node scripts/sync-cwm-models.js",
-    "cwm-models:check": "node scripts/sync-cwm-models.js --check"
+    "cwm-models:check": "node scripts/sync-cwm-models.js --check",
+    "cwm-models:fetch": "node scripts/fetch-cwm-models.js"
   },
   "dependencies": {
     "@eclipse-daanse/org.eclipse.daanse.feel.langium": "^0.0.1-next.1",
