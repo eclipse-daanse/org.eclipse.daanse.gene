@@ -2,7 +2,7 @@
   "sources": [
     {
       "repository": "https://github.com/eclipse-daanse/org.eclipse.daanse.cwm",
-      "commit": "6344838d90b8f75985d6c651851c46aa4bd09151"
+      "commit": "f56936410395fd89b12c25efa7215967d298912b"
     },
     {
       "repository": "https://github.com/eclipse-daanse/org.eclipse.daanse.rolap.mapping",
