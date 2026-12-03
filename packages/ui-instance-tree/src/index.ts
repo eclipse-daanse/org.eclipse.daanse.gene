@@ -42,6 +42,7 @@ export {
   instanzTabDokument,
   instanzTabIstGeladen,
   instanzTabGeschlossen,
+  instanzTabUngesichertReferenziert,
   offeneInstanzTabIds,
   geteiltesModellUebernehmen
 } from './composables/tabDokumente'
@@ -175,6 +176,7 @@ import {
   instanzTabDokument,
   instanzTabIstGeladen,
   instanzTabGeschlossen,
+  instanzTabUngesichertReferenziert,
   offeneInstanzTabIds,
   geteiltesModellUebernehmen,
   setDocumentResourceWatcher
@@ -373,6 +375,7 @@ export async function activate(context: ModuleContext): Promise<void> {
     instanzTabDokument,
     instanzTabIstGeladen,
     instanzTabGeschlossen,
+    instanzTabUngesichertReferenziert,
     offeneInstanzTabIds,
     geteiltesModellUebernehmen,
     createInstanceContext,

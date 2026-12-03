@@ -401,12 +401,36 @@ export function useLayoutState() {
     return () => beimSchliessen.delete(handler)
   }
 
-  function closeEditor(tabId: string) {
+  /*
+   * Who may hold a tab open - e.g. to ask about unsaved changes first. A guard
+   * answering false (or a promise of false) keeps the tab.
+   */
+  const vorDemSchliessen = new Set<(tabId: string) => boolean | Promise<boolean>>()
+
+  function onBeforeEditorClose(guard: (tabId: string) => boolean | Promise<boolean>): () => void {
+    vorDemSchliessen.add(guard)
+    return () => vorDemSchliessen.delete(guard)
+  }
+
+  /**
+   * Closes a tab once every guard agrees. `force` skips the guards - for
+   * callers that asked already, e.g. leaving the workspace.
+   */
+  function closeEditor(tabId: string, options: { force?: boolean } = {}): void | Promise<void> {
+    const tab = state.editorTabs.find(t => t.id === tabId)
+    if (!tab || tab.closable === false) return
+    if (options.force || vorDemSchliessen.size === 0) return removeEditorTab(tabId)
+    const answers = [...vorDemSchliessen].map(guard => guard(tabId))
+    if (answers.every(a => a === true)) return removeEditorTab(tabId)
+    if (answers.some(a => a === false)) return
+    return Promise.all(answers).then(all => {
+      if (all.every(Boolean)) removeEditorTab(tabId)
+    })
+  }
+
+  function removeEditorTab(tabId: string): void {
     const index = state.editorTabs.findIndex(t => t.id === tabId)
     if (index >= 0) {
-      const tab = state.editorTabs[index]!
-      if (tab.closable === false) return
-
       state.editorTabs.splice(index, 1)
 
       if (state.activeEditorTabId === tabId) {
@@ -1098,6 +1122,7 @@ export function useLayoutState() {
     // Editor methods
     openEditor,
     closeEditor,
+    onBeforeEditorClose,
     selectEditor,
     moveEditorTab,
     setEditorDirty,

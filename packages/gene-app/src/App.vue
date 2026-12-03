@@ -326,6 +326,58 @@ function askSwitchWorkspace(nextName: string): Promise<boolean> {
   return new Promise((resolve) => { switchWorkspaceResolve = resolve })
 }
 
+/*
+ * Closing an instance tab whose unsaved changes another open file still
+ * refers to (K5): save, discard or keep the tab open.
+ */
+type CloseChoice = 'save' | 'discard' | 'cancel'
+const closeTabVisible = ref(false)
+const closeTabFiles = ref<string[]>([])
+let closeTabResolve: ((choice: CloseChoice) => void) | null = null
+
+function askCloseTab(files: string[]): Promise<CloseChoice> {
+  closeTabResolve?.('cancel')
+  closeTabFiles.value = files
+  closeTabVisible.value = true
+  return new Promise((resolve) => { closeTabResolve = resolve })
+}
+
+function resolveCloseTab(choice: CloseChoice) {
+  closeTabVisible.value = false
+  const resolve = closeTabResolve
+  closeTabResolve = null
+  resolve?.(choice)
+}
+
+/** Writes a resource to its file in the workspace's source */
+async function saveResourceToFile(resource: any): Promise<void> {
+  const fileSystem = tsm.getService<any>('gene.filesystem')
+  const sourceId = currentWorkspaceEntry.value?.sourceId
+  const path = String(resource.getURI?.() ?? '')
+  const entry = sourceId ? fileSystem?.getFileByPath?.(sourceId, path) : undefined
+  if (!entry) throw new Error(`Datei nicht gefunden: ${path}`)
+  await fileSystem.writeTextFile(entry, resource.saveToString())
+  resource.setModified?.(false)
+}
+
+/** K5: may the tab close? Asks when it would lose changes others refer to */
+async function mayCloseTab(tabId: string): Promise<boolean> {
+  const itc: any = instanceTreeComposables.value
+  const lost: any[] = itc?.instanzTabUngesichertReferenziert?.(tabId) ?? []
+  if (lost.length === 0) return true
+  const choice = await askCloseTab(lost.map((r) => String(r.getURI?.() ?? '')))
+  if (choice === 'cancel') return false
+  if (choice === 'save') {
+    try {
+      for (const resource of lost) await saveResourceToFile(resource)
+    } catch (e) {
+      console.warn('[App] Saving before close failed:', e)
+      return false
+    }
+  }
+  return true
+}
+
 function resolveSwitchWorkspace(proceed: boolean) {
   switchWorkspaceVisible.value = false
   const resolve = switchWorkspaceResolve
@@ -693,7 +745,8 @@ async function leaveWorkspace(): Promise<boolean> {
   if (currentWorkspaceEntry.value) {
     unloadWorkspace({
       tabIds: closingTabs.map((tab) => tab.id),
-      closeTab: (tabId) => layoutState?.closeEditor(tabId),
+      // Asked already - the tabs close without asking again
+      closeTab: (tabId) => { layoutState?.closeEditor(tabId, { force: true }) },
       clearInstances: () => instanceTreeComposables.value?.setSharedResource?.(null),
       unloadModels: () => tsm.getService<any>('ui.model-browser.composables')?.unloadUserModels?.(),
       resetOcl: () => {
@@ -1711,6 +1764,12 @@ function findeResourceZurDatei(filePath: string): any | null {
 function verdrahteTabSchliessen(layout: any): void {
   if (schliessenVerdrahtet || !layout.onEditorClosed) return
   schliessenVerdrahtet = true
+  layout.onBeforeEditorClose?.((tabId: string) => {
+    const itc: any = instanceTreeComposables.value
+    // Synchronous for every tab that loses nothing - no dialog, no delay
+    if (!(itc?.instanzTabUngesichertReferenziert?.(tabId)?.length > 0)) return true
+    return mayCloseTab(tabId)
+  })
   layout.onEditorClosed((tabId: string) => {
     metamodelerComposables.value?.tabGeschlossen?.(tabId)
     ;(instanceTreeComposables.value as any)?.instanzTabGeschlossen?.(tabId)
@@ -3618,6 +3677,32 @@ onMounted(() => {
     <template #footer>
       <Button label="Abbrechen" severity="secondary" text @click="resolveSwitchWorkspace(false)" />
       <Button label="Schließen und öffnen" icon="pi pi-sign-out" data-testid="gene.SwitchWorkspaceDialog.Confirm" @click="resolveSwitchWorkspace(true)" />
+    </template>
+  </Dialog>
+
+  <!-- K5: a tab with unsaved changes another open file refers to -->
+  <Dialog
+    v-model:visible="closeTabVisible"
+    header="Ungespeicherte Änderungen"
+    :modal="true"
+    :closable="false"
+    :style="{ width: '480px' }"
+    data-testid="gene.CloseTabDialog"
+  >
+    <div class="save-confirm-body">
+      <i class="pi pi-exclamation-triangle save-confirm-icon"></i>
+      <div class="save-confirm-text">
+        <p class="save-confirm-lead">Andere offene Dateien verweisen auf ungespeicherte Änderungen:</p>
+        <ul class="save-confirm-files">
+          <li v-for="file in closeTabFiles" :key="file">{{ file }}</li>
+        </ul>
+        <p class="save-confirm-hint">Ohne Speichern gehen die Änderungen verloren.</p>
+      </div>
+    </div>
+    <template #footer>
+      <Button label="Abbrechen" severity="secondary" text data-testid="gene.CloseTabDialog.Cancel" @click="resolveCloseTab('cancel')" />
+      <Button label="Verwerfen" severity="danger" text data-testid="gene.CloseTabDialog.Discard" @click="resolveCloseTab('discard')" />
+      <Button label="Speichern" icon="pi pi-save" data-testid="gene.CloseTabDialog.Save" @click="resolveCloseTab('save')" />
     </template>
   </Dialog>
 

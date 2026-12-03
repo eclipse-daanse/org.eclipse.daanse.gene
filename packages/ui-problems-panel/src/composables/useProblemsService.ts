@@ -19,6 +19,7 @@ import type {
   IssueSource
 } from '../types'
 import { isOclAnnotationSource } from './oclUtils'
+import { classifyProxy, fileOf, resolveAgainst, type ProxyKind } from './proxyReferences'
 
 // Lazy-loaded OCL modules (ocl-engine + ocl-langium)
 let oclEngine: any = null  // OclEngine instance
@@ -1508,6 +1509,26 @@ export function useProblemsService(options: OclServiceOptions = {}) {
     }
   }
 
+  /** The URI of the resource holding the object */
+  function ownerFileOf(owner: EObject): string | null {
+    const uri = (owner as any).eResource?.()?.getURI?.()
+    return uri ? String(uri) : null
+  }
+
+  /** What kind of unresolved reference: into a loaded resource, a missing file or else */
+  function proxyKind(proxyURI: string, owner: EObject): ProxyKind {
+    const resource = (owner as any).eResource?.()
+    const set = resource?.getResourceSet?.()
+    const loaded: string[] = []
+    try {
+      for (const r of set?.getResources?.() ?? []) {
+        const uri = r?.getURI?.()
+        if (uri) loaded.push(String(uri))
+      }
+    } catch { /* no resource set */ }
+    return classifyProxy(proxyURI, ownerFileOf(owner), loaded)
+  }
+
   /**
    * Check if an object is an unresolved external proxy
    * Returns false for:
@@ -1526,12 +1547,12 @@ export function useProblemsService(options: OclServiceOptions = {}) {
 
       const proxyURIStr = String(proxyURI)
 
-      // Skip internal references (same resource, fragment-only URIs)
-      // These look like: "temp-instance.xmi#/0" or "#/0"
-      if (proxyURIStr.startsWith('#') || proxyURIStr.includes('.xmi#/')) {
-        // This is likely an internal reference that will resolve
-        return false
-      }
+      /*
+       * Internal: a fragment only, or into the own resource or one in the
+       * resource set - it resolves. Into a model file that is not loaded is
+       * reported: the file was not found.
+       */
+      if (proxyKind(proxyURIStr, owner) === 'internal') return false
 
       // Check if it's a type reference (to metamodel) - these might be valid
       if (proxyURIStr.includes('#//')) {
@@ -1558,10 +1579,16 @@ export function useProblemsService(options: OclServiceOptions = {}) {
   ): Omit<OclValidationIssue, 'id' | 'timestamp'> {
     const proxyURI = (proxy as any).eProxyURI?.() || 'unknown'
     const indexSuffix = index !== undefined ? `[${index}]` : ''
+    const ownerFile = ownerFileOf(owner)
+    const missing = proxyKind(String(proxyURI), owner) === 'missing-file'
+      ? resolveAgainst(fileOf(String(proxyURI)), ownerFile)
+      : null
 
     return {
       severity: 'error',
-      message: `Unresolved reference in '${featureName}${indexSuffix}': ${proxyURI}`,
+      message: missing
+        ? `Datei nicht gefunden: ${missing} (verwiesen von ${ownerFile ?? 'unbekannt'}, '${featureName}${indexSuffix}')`
+        : `Unresolved reference in '${featureName}${indexSuffix}': ${proxyURI}`,
       object: owner,
       objectLabel: getObjectLabel(owner),
       eClassName: owner.eClass().getName() || 'Unknown',

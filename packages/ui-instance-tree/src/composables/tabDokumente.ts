@@ -187,10 +187,56 @@ export function instanzTabIstGeladen(tabId: string): boolean {
   return (dokumente.get(tabId)?.resources.value.length ?? 0) > 0
 }
 
-/** Gibt das Dokument frei, wenn der Tab schließt. */
+/**
+ * Gibt das Dokument frei, wenn der Tab schließt: its resources leave the
+ * ResourceSet - except those another view still shows.
+ */
 export function instanzTabGeschlossen(tabId: string): void {
   unfollow(tabId)
+  dokumente.get(tabId)?.instance.clearResources()
   dokumente.delete(tabId)
+}
+
+/**
+ * Whether some object of `from` refers to an object of `to` - a cross
+ * reference, resolved or still a proxy pointing at the file of `to`.
+ */
+export function refersTo(from: Resource, to: Resource): boolean {
+  const target: any = toRaw(to)
+  const targetUri = String(target.getURI?.() ?? '')
+  const targetFile = targetUri.split('/').pop() ?? ''
+  for (const root of toRaw(from).getContents() as any) {
+    for (const obj of [root, ...(root.eAllContents?.() ?? [])]) {
+      for (const ref of obj.eCrossReferences?.() ?? []) {
+        const raw: any = toRaw(ref)
+        if (raw.eIsProxy?.()) {
+          const file = String(raw.eProxyURI?.() ?? '').split('#')[0]!
+          if (file && (file === targetUri || file.split('/').pop() === targetFile)) return true
+        } else if (raw.eResource?.() === target) return true
+      }
+    }
+  }
+  return false
+}
+
+/**
+ * What closing the tab would lose (K5): its resources with unsaved changes
+ * that another open file still refers to. Resources another view of the same
+ * file still holds stay, and so are not lost.
+ */
+export function instanzTabUngesichertReferenziert(tabId: string): Resource[] {
+  const dokument = dokumente.get(tabId)
+  if (!dokument) return []
+  const others: Resource[] = []
+  for (const [id, d] of dokumente) {
+    if (id === tabId) continue
+    for (const r of d.resources.value) others.push(toRaw(r))
+  }
+  return dokument.resources.value
+    .map(r => toRaw(r))
+    .filter(r => !!(r as any).isModified?.())
+    .filter(r => !others.includes(r))
+    .filter(r => others.some(o => refersTo(o, r)))
 }
 
 /** Welche Tabs offen sind — für das Wiederherstellen nach einem Ansichtswechsel. */
