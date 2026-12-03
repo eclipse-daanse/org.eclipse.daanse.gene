@@ -6,6 +6,9 @@
 
 import type { ModuleContext } from '@eclipse-daanse/tsm'
 import { markRaw } from 'tsm:vue'
+import { FILE_MARKERS, type FileMarkerProvider } from 'gene-contracts'
+import { fileMarkerFor, removeFromResourceSet } from './composables/resourceSetState'
+import ResourceSetStatus from './components/ResourceSetStatus.vue'
 import type { PanelRegistry, ActivityRegistry, PerspectiveManager } from 'ui-perspectives'
 import { setPerspectiveManager, setEditorConfigForViews } from './composables/useViews'
 import instanceCommandsEcore from '../model/instance-commands.ecore?raw'
@@ -401,6 +404,23 @@ export async function activate(context: ModuleContext): Promise<void> {
    */
   context.services.register('gene.resourceset', getSharedResourceSet())
 
+  // How each file stands to the ResourceSet: marks in the explorer, summary in the status bar
+  const fileMarkers: FileMarkerProvider = { markerFor: fileMarkerFor, removeFromResourceSet }
+  context.services.register(FILE_MARKERS, fileMarkers)
+  void context.services.whenAvailable<any>('gene.layout.state').then((layoutState) => {
+    layoutState?.registerStatusBarItem?.({
+      id: 'resourceset-summary',
+      content: markRaw(ResourceSetStatus),
+      alignment: 'left',
+      priority: 50,
+      tooltip: 'Dateien im ResourceSet – Klick öffnet Problems',
+      onClick: () => {
+        if (!layoutState.state?.visibility?.panelArea) layoutState.togglePanelArea?.()
+        layoutState.selectPanelTab?.('ocl-problems')
+      },
+    })
+  })
+
   // Register icon registries as TSM services
   context.services.register('gene.icons.classRegistry', getIconRegistryService())
   context.services.register('ui.instance-tree.iconRegistry', iconRegistry)
@@ -754,6 +774,8 @@ export async function deactivate(context: ModuleContext): Promise<void> {
   // Clear PerspectiveManager reference
   setPerspectiveManager(null)
 
+  context.services.unregister(FILE_MARKERS)
+  context.services.get<any>('gene.layout.state')?.unregisterStatusBarItem?.('resourceset-summary')
   context.services.unregister('gene.editor.context')
   context.services.unregister('gene.views')
   context.services.unregister('ui.instance-tree.components')

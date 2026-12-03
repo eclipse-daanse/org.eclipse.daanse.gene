@@ -25,3 +25,9 @@ export {
   type InstanceTemplate,
   INSTANCE_TEMPLATES,
 } from './contributions'
+export {
+  type FileMarkerState,
+  type FileMarker,
+  type FileMarkerProvider,
+  FILE_MARKERS,
+} from './fileMarkers'

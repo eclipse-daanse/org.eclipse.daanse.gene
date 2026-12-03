@@ -27,6 +27,7 @@ import type { FileEntry, FileTreeNode, FileSource } from '../types'
 import { isWorkspaceFile, WORKSPACE_KINDS, workspaceBaseName, workspaceFileName, workspaceKindOf } from '../types'
 import type { WorkspaceKind } from '../types'
 import { withInstanceIcon, workspaceOpen as startViewWorkspaceOpen, workspacesOnly } from '../startView'
+import { FILE_MARKERS, type FileMarker, type FileMarkerProvider } from 'gene-contracts'
 
 const fileSystem = useSharedFileSystem()
 
@@ -57,6 +58,17 @@ function cwmInstanceIcon(): string {
 
 // TSM for service access
 const tsm = inject<any>('tsm')
+
+/*
+ * How a model file stands to the ResourceSet - provided by the instance tree
+ * (FILE_MARKERS), so the explorer does not depend on it. Without the service
+ * no file is marked.
+ */
+function fileMarker(node: FileTreeNode): FileMarker | null {
+  if (node.type !== 'file') return null
+  const provider = tsm?.getService?.(FILE_MARKERS) as FileMarkerProvider | undefined
+  return provider?.markerFor((node.data as FileEntry).path) ?? null
+}
 
 // WorkspaceActionService for direct App-level actions (replaces props/emits)
 function getActions() {
@@ -277,6 +289,14 @@ const contextMenuItems = computed(() => {
         icon: 'pi pi-check-square',
         disabled: !workspaceOpen,
         command: () => handleAddCoclToWorkspace()
+      })
+    }
+    // A file left in the ResourceSet without a tab can be taken out
+    if (fileMarker(contextMenuNode.value)?.state === 'orphan') {
+      items.push({
+        label: 'Aus ResourceSet entfernen',
+        icon: 'pi pi-eject',
+        command: () => (tsm?.getService?.(FILE_MARKERS) as FileMarkerProvider | undefined)?.removeFromResourceSet(entry.path)
       })
     }
     if (items.length > 0 && !items[items.length - 1].separator) items.push({ separator: true })
@@ -1031,10 +1051,23 @@ onUnmounted(() => {
               'is-source': node.type === 'source',
               'is-workspace': node.type === 'workspace',
               'is-directory': node.type === 'directory',
-              'is-loading': node.loading
+              'is-loading': node.loading,
+              'is-unloaded': fileMarker(node)?.state === 'unloaded'
             }"
+            :title="fileMarker(node)?.tooltip"
           >
             <span class="node-label">{{ node.label }}</span>
+            <span
+              v-if="fileMarker(node) && fileMarker(node)!.state !== 'unloaded'"
+              class="rs-marker"
+              :class="`rs-marker--${fileMarker(node)!.state}`"
+              :data-testid="`gene.Explorer.Marker.${fileMarker(node)!.state}`"
+            ><i v-if="fileMarker(node)!.state === 'along'" class="pi pi-link"></i></span>
+            <i
+              v-if="(fileMarker(node)?.unresolved ?? 0) > 0"
+              class="pi pi-exclamation-triangle rs-marker-warn"
+              data-testid="gene.Explorer.Marker.Unresolved"
+            ></i>
             <i v-if="node.loading" class="pi pi-spin pi-spinner loading-spinner"></i>
             <span
               v-if="node.type === 'workspace'"
@@ -1456,6 +1489,43 @@ onUnmounted(() => {
 .workspace-kind-hint {
   font-size: 0.75rem;
   opacity: 0.7;
+}
+
+/* How a model file stands to the ResourceSet (see fileMarker) */
+.tree-node.is-unloaded .node-label {
+  opacity: 0.55;
+}
+
+.rs-marker {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  font-size: 0.7rem;
+}
+
+.rs-marker--open,
+.rs-marker--orphan {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.rs-marker--open {
+  background: var(--p-green-500, #22c55e);
+}
+
+.rs-marker--orphan {
+  background: var(--p-orange-500, #f97316);
+}
+
+.rs-marker--along {
+  color: var(--p-text-muted-color, #888);
+}
+
+.rs-marker-warn {
+  margin-left: 4px;
+  font-size: 0.7rem;
+  color: var(--p-yellow-500, #eab308);
 }
 
 .workspace-badge.workspace-badge--cwm {

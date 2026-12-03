@@ -27,6 +27,14 @@ import { DEFAULT_VIEW_SCOPE } from './useViews'
  * this bundle as a parameter; nothing is switched to "the front" any more.
  */
 const dokumente = new Map<string, SharedState>()
+/** Counts opening and closing of documents - for whoever reads them all reactively */
+const dokumenteVersion = ref(0)
+
+/** All open documents by tab id; reading it inside a computed follows tabs coming and going */
+export function alleInstanzDokumente(): ReadonlyMap<string, SharedState> {
+  void dokumenteVersion.value
+  return dokumente
+}
 
 /**
  * Who is told about the resources of the open documents - the problems
@@ -134,6 +142,7 @@ export function instanzTabDokument(tabId: string): SharedState {
       loadingName: ref('')
     }
     dokumente.set(tabId, dokument)
+    dokumenteVersion.value++
     follow(tabId, dokument)
   }
   return dokument
@@ -195,7 +204,7 @@ export function instanzTabIstGeladen(tabId: string): boolean {
 export function instanzTabGeschlossen(tabId: string): void {
   unfollow(tabId)
   dokumente.get(tabId)?.instance.clearResources()
-  dokumente.delete(tabId)
+  if (dokumente.delete(tabId)) dokumenteVersion.value++
 }
 
 /**
