@@ -778,8 +778,21 @@ async function leaveWorkspace(): Promise<boolean> {
         for (const connection of [...(atlas?.connections?.value ?? [])]) atlas.disconnect(connection.id)
       },
     })
+    releaseDocumentsWithoutTab(layoutState)
   }
   return true
+}
+
+/**
+ * Lets go of instance documents whose tab is gone - their files leave the
+ * ResourceSet. Nothing of a left workspace may stay counted as open.
+ */
+function releaseDocumentsWithoutTab(layoutState: any): void {
+  const itc: any = instanceTreeComposables.value
+  const open = new Set((layoutState?.state.editorTabs ?? []).map((t: any) => t.id))
+  for (const tabId of [...(itc?.offeneInstanzTabIds?.() ?? [])]) {
+    if (!open.has(tabId)) itc.instanzTabGeschlossen?.(tabId)
+  }
 }
 
 /**
@@ -796,6 +809,9 @@ async function closeWorkspace(): Promise<void> {
   workspaceContent.value = null
   createError.value = null
   selectedFile.value = null
+  // The explorer's selection is shared: the start view must not preview a file of the closed workspace
+  const fileSystem = tsm.getService<any>('gene.filesystem')
+  if (fileSystem?.selectedFile) fileSystem.selectedFile.value = null
   tsm.getService<any>('gene.action.registry')?.unregisterBySource?.('workspace')
   tsm.getService<any>('gene.editor.context')?.setEditorZuordnungen?.([])
   tsm.getService<any>('gene.editor.context')?.setWorkspaceKind?.(null)
@@ -2989,7 +3005,8 @@ function zeigeWorkspaceVorschau(layout: any): void {
           })
         }
         const preview = h(WorkspacePreview, {
-          selectedFile: file,
+          // Without a workspace the tab is the start view: it previews workspace files only
+          selectedFile: workspace || !file || file.isDirectory || isWorkspacePath(file.path ?? file.name ?? '') ? file : null,
           onOpenWorkspace: handleOpenWorkspace,
           onCoclAdd: handleCoclAdd
         })

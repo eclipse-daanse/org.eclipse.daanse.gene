@@ -35,8 +35,8 @@ const props = defineProps<{
   selectedFile?: FileEntry | null
 }>()
 
-// Resolved selectedFile: prop takes priority, otherwise shared state
-const selectedFile = computed(() => props.selectedFile ?? fileSystem.selectedFile.value)
+// Resolved selectedFile: a given prop decides (null included), otherwise shared state
+const selectedFile = computed(() => props.selectedFile !== undefined ? props.selectedFile : fileSystem.selectedFile.value)
 
 // Re-resolve XmiViewer on file selection (service may register after us)
 watch(selectedFile, () => {
