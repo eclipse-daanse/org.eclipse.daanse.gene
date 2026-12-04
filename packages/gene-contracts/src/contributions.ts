@@ -192,3 +192,73 @@ export interface InstanceTemplate {
 }
 
 export const INSTANCE_TEMPLATES = serviceId<ContributionRegistry<InstanceTemplate>>('gene.workspace.instanceTemplates')
+
+/* ── 6. Workspace panels ────────────────────────────────────────── */
+
+/**
+ * A view of its own in the workspace tab, beside the sections - e.g. the CWM
+ * overview of all the workspace's resources. The component gets
+ * `WorkspacePanelProps`.
+ */
+export interface WorkspacePanel {
+  id: string
+  /** Sort order among panels (ascending, default 100) */
+  order?: number
+  /** The workspace kinds it is shown in; omitted: all */
+  workspaceKinds?: ReadonlyArray<'cwm' | 'emf'>
+  /** A Vue component */
+  component: unknown
+}
+
+export interface WorkspacePanelProps {
+  /** The name of the open workspace */
+  workspaceName: string
+  /** The path of its workspace file */
+  workspacePath: string
+}
+
+export const WORKSPACE_PANELS = serviceId<ContributionRegistry<WorkspacePanel>>('gene.workspace.panels')
+
+/* ── 7. Tags at the workspace's files ───────────────────────────── */
+
+export interface WorkspaceFileTag {
+  label: string
+  /** PrimeIcons class */
+  icon?: string
+  /** Tooltip */
+  title?: string
+  /** What a click does - e.g. open the aspect, filtered to the file; absent: not clickable */
+  open?(): void
+}
+
+/**
+ * Tags a plugin puts at a file of the workspace view - e.g. the CWM aspects
+ * occurring in a resource. Called while rendering: reactive state read here
+ * updates the tags.
+ */
+export interface WorkspaceFileTagger {
+  id: string
+  /** The workspace kinds it applies to; omitted: all */
+  workspaceKinds?: ReadonlyArray<'cwm' | 'emf'>
+  /** The tags of a file: its location as declared, and its path in the source (null when not found) */
+  tags(file: { location: string; path: string | null }): WorkspaceFileTag[]
+}
+
+export const WORKSPACE_FILE_TAGS = serviceId<ContributionRegistry<WorkspaceFileTagger>>('gene.workspace.fileTags')
+
+/* ── 8. New resources of the open workspace ─────────────────────── */
+
+/**
+ * Creates a new file of the open workspace from one of its instance
+ * templates: written beside the workspace file, entered in the workspace and
+ * loaded - no view opens. For whoever wants to go on in it at once, e.g. the
+ * CWM overview's question "in which resource?".
+ */
+export interface WorkspaceResourceCreator {
+  /** The templates offered in the open workspace */
+  templates(): ReadonlyArray<Pick<InstanceTemplate, 'id' | 'label' | 'icon'>>
+  /** The new file's path in the source, or a message for the user why it was not created */
+  create(templateId: string, name: string): Promise<{ path: string } | { error: string }>
+}
+
+export const WORKSPACE_NEW_RESOURCE = serviceId<WorkspaceResourceCreator>('gene.workspace.newResource')

@@ -592,7 +592,7 @@ export function useFileSystem() {
     if (!source) throw new Error('Source not found')
 
     // Generate XMI content for empty workspace
-    const xmiContent = generateWorkspaceXMI(workspaceName)
+    const xmiContent = generateWorkspaceXMI(workspaceName, fileName)
 
     switch (source.type) {
       case 'local': {
@@ -615,18 +615,20 @@ export function useFileSystem() {
   }
 
   /**
-   * Generate XMI content for a new workspace (EditorConfig format)
+   * Generate XMI content for a new workspace (EditorConfig format) - a CWM
+   * workspace (.cws) has a configuration class of its own
    */
-  function generateWorkspaceXMI(name: string): string {
+  function generateWorkspaceXMI(name: string, fileName = ''): string {
+    const root = /\.cws$/i.test(fileName) ? 'fennecui:CwmWorkspaceConfig' : 'fennecui:EditorConfig'
     return `<?xml version="1.0" encoding="UTF-8"?>
-<fennecui:EditorConfig
+<${root}
     xmlns:xmi="http://www.omg.org/XMI"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xmlns:fennecui="https://eclipse.org/fennec/ts/generic/ui"
     xmi:version="2.0"
     name="${escapeXml(name)}"
     enabled="true">
-</fennecui:EditorConfig>
+</${root}>
 `
   }
 

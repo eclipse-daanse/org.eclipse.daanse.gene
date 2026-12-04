@@ -27,9 +27,10 @@ import { modelingMenu } from './modeling/modelingToolbar'
 import CwmModelTab from './model/CwmModelTab.vue'
 import { modelMenu } from './model/modelToolbar'
 import CwmMapTab from './map/CwmMapTab.vue'
+import { setResourceFilter } from './composables/resourceFilter'
+import { createAspectTagger } from './map/aspectTags'
 import CwmAspectTab from './aspects/CwmAspectTab.vue'
-import { mapMenu } from './map/mapToolbar'
-import { INSTANCE_TEMPLATES, METAMODEL_SOURCES, type ContributionRegistry, type InstanceTemplate, type MetamodelSource } from 'gene-contracts'
+import { INSTANCE_TEMPLATES, METAMODEL_SOURCES, WORKSPACE_FILE_TAGS, WORKSPACE_PANELS, type ContributionRegistry, type InstanceTemplate, type MetamodelSource, type WorkspaceFileTagger, type WorkspacePanel } from 'gene-contracts'
 import { EPackageRegistry } from '@emfts/core'
 import { createCwmModelTemplate } from './contributions/cwmModelTemplate'
 import { createBundledMetamodelSource } from './contributions/bundledMetamodels'
@@ -66,6 +67,8 @@ function registered(nsURI: string): boolean {
 
 export async function activate(context: ModuleContext): Promise<void> {
   context.log.info('Activating CWM Editor plugin...')
+  // The resource filter of the views over the whole workspace - set by whoever opens one
+  context.services.register('ui.cwm-editor.resourceFilter', { set: setResourceFilter })
   context.services.register('ui.cwm-editor.components', { CwmEditorTab, CwmContextView, CwmModelingTab, CwmModelTab, CwmMapTab, CwmAspectTab })
   // Which EClasses get a diagram area (PH-10); plugins add or remove classes
   context.services.register('ui.cwm-editor.diagrams', diagramRegistry)
@@ -103,11 +106,6 @@ export async function activate(context: ModuleContext): Promise<void> {
   ))
   // The model editor's toolbar (menu "cwm-model")
   context.services.get<any>('gene.menu.registry')?.registerMenu('cwm-model', modelMenu(
-    () => context.services.get<any>('gene.editor.front')?.frontTabId?.(),
-    (event, payload) => eventBus?.emit(event, payload)
-  ))
-  // The map's toolbar (menu "cwm-map")
-  context.services.get<any>('gene.menu.registry')?.registerMenu('cwm-map', mapMenu(
     () => context.services.get<any>('gene.editor.front')?.frontTabId?.(),
     (event, payload) => eventBus?.emit(event, payload)
   ))
@@ -151,6 +149,10 @@ export async function activate(context: ModuleContext): Promise<void> {
       }
     },
   }))
+  // The overview of all the workspace's resources, in the workspace tab
+  contribute<WorkspacePanel>(context, WORKSPACE_PANELS, { id: 'cwm-overview', order: 10, workspaceKinds: ['cwm'], component: CwmMapTab })
+  // The aspects occurring in each resource, as tags at its row - a click opens the aspect filtered to it
+  contribute<WorkspaceFileTagger>(context, WORKSPACE_FILE_TAGS, createAspectTagger({ getService: (id: string) => context.services.get<any>(id) }))
   context.log.info('CWM Editor plugin activated')
 }
 
@@ -169,6 +171,5 @@ export async function deactivate(context: ModuleContext): Promise<void> {
   context.services.get<any>('gene.menu.registry')?.unregisterMenu?.('cwm-editor')
   context.services.get<any>('gene.menu.registry')?.unregisterMenu?.('cwm-modeling')
   context.services.get<any>('gene.menu.registry')?.unregisterMenu?.('cwm-model')
-  context.services.get<any>('gene.menu.registry')?.unregisterMenu?.('cwm-map')
   context.log.info('CWM Editor plugin deactivated')
 }

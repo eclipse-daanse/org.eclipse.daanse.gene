@@ -498,10 +498,17 @@ export const STATIONS: Station[] = [
   }
 ]
 
-function buildIndex(resource: any): Index {
+/** One resource or several - the map of a file or of a whole workspace */
+export type Resources = any | readonly any[]
+
+function asList(resources: Resources): any[] {
+  return Array.isArray(resources) ? [...resources] : resources ? [resources] : []
+}
+
+function buildIndex(resources: Resources): Index {
   const all: any[] = []
   const walk = (o: any) => { all.push(o); for (const c of many(toRaw(o).eContents?.())) walk(c) }
-  for (const r of many(toRaw(resource)?.getContents?.())) walk(r)
+  for (const resource of asList(resources)) for (const r of many(toRaw(resource)?.getContents?.())) walk(r)
   const byClass = new Map<string, any[]>()
   for (const o of all) {
     const n = className(o)
@@ -529,19 +536,56 @@ function buildIndex(resource: any): Index {
   return { all, byClass, described, owned, mappedClasses, mappedTables }
 }
 
-/** The stations the model names as its project, or all when it names none */
-export function includedStations(resource: any): Set<string> {
-  const root = many(toRaw(resource)?.getContents?.())[0]
-  const tag = root ? many(attr(root, 'taggedValue')).find((t: any) => String(attr(t, 'tag') ?? '') === TAG_STATIONS) : null
-  const text = tag ? String(attr(tag, 'value') ?? '') : ''
-  const ids = text.split(',').map(x => x.trim()).filter(Boolean)
-  return new Set(ids.length ? ids : STATIONS.filter(s => !s.optional).map(s => s.id))
+/**
+ * The stations the files name as their project - all named by any of them -,
+ * or all that are not optional when none names any
+ */
+export function includedStations(resources: Resources): Set<string> {
+  const ids = new Set<string>()
+  for (const resource of asList(resources)) {
+    const root = many(toRaw(resource)?.getContents?.())[0]
+    const tag = root ? many(attr(root, 'taggedValue')).find((t: any) => String(attr(t, 'tag') ?? '') === TAG_STATIONS) : null
+    const text = tag ? String(attr(tag, 'value') ?? '') : ''
+    for (const id of text.split(',').map(x => x.trim()).filter(Boolean)) ids.add(id)
+  }
+  return ids.size ? ids : new Set(STATIONS.filter(s => !s.optional).map(s => s.id))
 }
 
-/** Runs the stations over the file */
-export function assess(resource: any): MapResult {
+/** How many of a station's subjects a resource holds - 0 for a file that has none yet */
+export function subjectsIn(stationId: string, resource: any): number {
+  const station = STATIONS.find(s => s.id === stationId)
+  return station ? of(buildIndex(resource), ...station.subjects).length : 0
+}
+
+/**
+ * The stations a resource has something of - the aspects occurring in it:
+ * objects of the classes they are about or count (an attribute is something
+ * of the classes, though no class is there yet), with how many
+ */
+export function stationsIn(resource: any): Array<{ id: string; title: string; icon: string; about: string; editor: string; count: number }> {
   const ix = buildIndex(resource)
-  const included = includedStations(resource)
+  return STATIONS
+    .map(s => {
+      const objects = new Set([...of(ix, ...s.subjects), ...s.counts.flatMap(c => of(ix, ...c.classes))].map(o => toRaw(o)))
+      return { id: s.id, title: s.title, icon: s.icon, about: s.about, editor: s.editor, count: objects.size }
+    })
+    .filter(s => s.count > 0)
+}
+
+/** The station's main object in a resource, or null */
+export function entryIn(stationId: string, resource: any): any | null {
+  const station = STATIONS.find(s => s.id === stationId)
+  return station ? station.entry(buildIndex(resource)) : null
+}
+
+/** Runs the stations over a file, or over all files of a workspace */
+/**
+ * The map of the resources. `aspects`: the project's aspects as its workspace
+ * names them - none named, those the files name (or the default ones).
+ */
+export function assess(resources: Resources, aspects?: readonly string[] | null): MapResult {
+  const ix = buildIndex(resources)
+  const included = aspects?.length ? new Set(aspects) : includedStations(resources)
   const stations: StationResult[] = STATIONS.map(s => {
     const subjects = of(ix, ...s.subjects).length
     const gaps: Gap[] = []

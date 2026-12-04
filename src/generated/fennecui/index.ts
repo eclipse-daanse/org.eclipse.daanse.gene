@@ -11,6 +11,7 @@ export { FennecuiFactory } from './FennecuiFactory.js';
 
 // Interfaces
 export type { EditorConfig } from './EditorConfig.js';
+export type { CwmWorkspaceConfig } from './CwmWorkspaceConfig.js';
 export type { FieldRule } from './FieldRule.js';
 export type { ModelSource } from './ModelSource.js';
 export type { InstanceSource } from './InstanceSource.js';
@@ -69,6 +70,7 @@ export type { CustomIconDefinition } from './CustomIconDefinition.js';
 
 // Implementations (including abstract classes, as they're extended by subclasses)
 export { EditorConfigImpl } from './EditorConfigImpl.js';
+export { CwmWorkspaceConfigImpl } from './CwmWorkspaceConfigImpl.js';
 export { FieldRuleImpl } from './FieldRuleImpl.js';
 export { ModelSourceImpl } from './ModelSourceImpl.js';
 export { InstanceSourceImpl } from './InstanceSourceImpl.js';

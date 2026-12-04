@@ -39,6 +39,17 @@ export function createIn(container: any, featureName: string, eClass: any, index
   return object
 }
 
+/** Creates an object of `eClass` at the top level of a resource - beside its other roots - and returns it, or null */
+export function createAtRoot(resource: any, eClass: any): any | null {
+  const contents = toRaw(resource)?.getContents?.()
+  const object = newObject(eClass)
+  if (!contents || !object) return null
+  if (typeof contents.add === 'function') contents.add(object)
+  else contents.push(object)
+  onCreated(object)
+  return object
+}
+
 /** Sets a feature by name, if the class has it */
 export function setByName(object: any, featureName: string, value: unknown): void {
   const o = toRaw(object)

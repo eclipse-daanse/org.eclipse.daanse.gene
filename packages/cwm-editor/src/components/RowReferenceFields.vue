@@ -14,6 +14,9 @@
  * container among the targets is marked, not hidden. With `omit` the field
  * is left out (another instance shows it so).
  *
+ * Targets come from all files of the resource set; when they lie in several,
+ * the picker filters by file - starting with the files the view shows.
+ *
  * Test ids: the table carries `<testId>`, each row `<testId>.Row@<feature>`.
  */
 import { computed, inject, ref, shallowRef, toRaw } from 'tsm:vue'
@@ -33,6 +36,7 @@ import { displayName, pathTo } from '../composables/contextView'
 import { CWM_EDITING } from '../composables/editing'
 import { setFieldHidden } from '../composables/fieldDefaults'
 import { blockHeading, referenceBlockNames } from '../composables/rowContent'
+import { CWM_RESOURCE_FILTER } from '../composables/resourceFilter'
 
 const props = defineProps<{
   object: any
@@ -127,6 +131,25 @@ const filter = ref('')
 const options = shallowRef<any[]>([])
 const chosen = ref(new Set<any>())
 
+/* The files the targets lie in; the picker shows those chosen - none chosen, all */
+const viewFiles = inject(CWM_RESOURCE_FILTER, null)
+const pickFiles = ref(new Set<string>())
+const fileOf = (o: any): string => String(toRaw(o)?.eResource?.()?.getURI?.()?.toString?.() ?? '')
+const fileName = (path: string): string => path.split('/').pop() || path
+/** The files of the candidates, when they lie in more than one */
+const optionFiles = computed<string[]>(() => {
+  if (picking.value?.containment) return []
+  const files = [...new Set(options.value.map(fileOf).filter(Boolean))]
+  return files.length > 1 ? files : []
+})
+
+function toggleFile(path: string): void {
+  const next = new Set(pickFiles.value)
+  if (next.has(path)) next.delete(path)
+  else next.add(path)
+  pickFiles.value = next
+}
+
 function label(o: any): string {
   return picking.value?.containment ? String(o.getName?.()) : `${className(o)} ${displayName(o)}`
 }
@@ -156,12 +179,15 @@ function iconOf(o: any): { iconClass?: string; iconDataUrl?: string } | null {
 }
 
 function hint(o: any): string {
-  return picking.value?.containment ? String(o.getEPackage?.()?.getName?.() ?? '') : pathTo(o).map(displayName).join(' › ')
+  if (picking.value?.containment) return String(o.getEPackage?.()?.getName?.() ?? '')
+  const path = pathTo(o).map(displayName).join(' › ')
+  return optionFiles.value.length ? `${fileName(fileOf(o))}: ${path}` : path
 }
 
 const filtered = computed(() => {
   const f = filter.value.trim().toLowerCase()
-  return options.value.filter(o => !f || `${label(o)} ${hint(o)}`.toLowerCase().includes(f))
+  const files = optionFiles.value.length && pickFiles.value.size ? pickFiles.value : null
+  return options.value.filter(o => (!files || files.has(fileOf(o))) && (!f || `${label(o)} ${hint(o)}`.toLowerCase().includes(f)))
 })
 
 function openPicker(f: ReferenceField): void {
@@ -170,6 +196,7 @@ function openPicker(f: ReferenceField): void {
     : referenceTargetCandidates(editing.objects.value, props.object, f.feature)
   filter.value = ''
   chosen.value = new Set()
+  pickFiles.value = new Set(viewFiles?.value ?? [])
   picking.value = f
 }
 
@@ -415,6 +442,18 @@ function toggleHidden(field: { name: string; hidden: boolean }): void {
         autofocus
         aria-label="Suchen"
       />
+      <div v-if="optionFiles.length" class="files" :data-testid="`${testId}.Picker.Files`">
+        <button type="button" class="file-chip" :class="{ active: !pickFiles.size }" @click="pickFiles = new Set()">Alle Ressourcen</button>
+        <button
+          v-for="path in optionFiles"
+          :key="path"
+          type="button"
+          class="file-chip"
+          :class="{ active: pickFiles.has(path) }"
+          :title="path"
+          @click="toggleFile(path)"
+        >{{ fileName(path) }}</button>
+      </div>
       <div class="list">
         <button
           v-for="(o, i) in filtered"
@@ -839,6 +878,27 @@ tr.ref-field:hover .add,
 
 .ref-picker .search {
   width: 100%;
+}
+
+.ref-picker .files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.ref-picker .file-chip {
+  padding: 0.1rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid var(--surface-border);
+  background: var(--surface-card);
+  color: var(--text-color-secondary);
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.ref-picker .file-chip.active {
+  border-color: var(--primary-color);
+  color: var(--primary-color);
 }
 
 .ref-picker .list {

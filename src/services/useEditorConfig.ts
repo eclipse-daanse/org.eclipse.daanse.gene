@@ -71,6 +71,8 @@ export function useEditorConfig() {
   const initialized = ref(false)
   const loading = ref(false)
   const dirty = ref(false)
+  /** Counts changes of the CWM project's aspects - for views that follow them */
+  const aspectsVersion = ref(0)
 
   // Current workspace file info
   const workspaceFilePath = ref<string | null>(null)
@@ -398,7 +400,8 @@ export function useEditorConfig() {
 
       const contents = res.getContents()
       if (contents.length > 0) {
-        editorConfig.value = contents.get(0) as EditorConfig
+        // A CWM workspace written before it had a class of its own becomes one
+        editorConfig.value = (isCwmWorkspacePath(filePath) ? asCwmWorkspaceConfig(res, contents.get(0)) : contents.get(0)) as EditorConfig
         console.log('[EditorConfig] Loaded from file:', filePath, 'iconMappings:', editorConfig.value.iconMappings?.length || 0)
       } else {
         // Empty file - create new config
@@ -502,7 +505,7 @@ export function useEditorConfig() {
     resourceSet.getResources().push(res)
     res.setResourceSet(resourceSet)
 
-    const config = factory.createEditorConfig()
+    const config = isCwmWorkspacePath(filePath) ? factory.createCwmWorkspaceConfig() : factory.createEditorConfig()
     config.name = 'Workspace Configuration'
     config.enabled = true
 
@@ -951,6 +954,60 @@ export function useEditorConfig() {
    * Dateien dieses Modells. Sonst am Pfad dieser einen. Ein vorhandener
    * Eintrag fuer denselben Schluessel wird ersetzt, nicht verdoppelt.
    */
+  /* ── CWM workspace (.cws): the project's aspects ── */
+
+  function isCwmWorkspacePath(path?: string | null): boolean {
+    return /\.cws$/i.test(path ?? '')
+  }
+
+  /**
+   * The configuration of a CWM workspace as a CwmWorkspaceConfig. An older
+   * .cws holds a plain EditorConfig: its content moves into a new
+   * CwmWorkspaceConfig that takes its place in the resource; saved, the file
+   * names the new class.
+   */
+  function asCwmWorkspaceConfig(res: Resource, root: any): any {
+    const old = toRaw(root) as any
+    const cwmClass = FennecuiPackage.Literals.CWM_WORKSPACE_CONFIG
+    if (!old?.eClass || old.eClass() === cwmClass || old.eClass() !== FennecuiPackage.Literals.EDITOR_CONFIG) return root
+    const config = factory.createCwmWorkspaceConfig() as any
+    for (const feature of old.eClass().getEAllStructuralFeatures()) {
+      if (feature.isDerived?.() || feature.isTransient?.() || !feature.isChangeable?.() || !old.eIsSet(feature)) continue
+      const value = old.eGet(feature)
+      if (feature.isMany()) {
+        const items = [...(value?.toArray?.() ?? value ?? [])]
+        // Containment: taken out of the old list first, so each child has one container
+        if (typeof value?.clear === 'function') value.clear()
+        const target = config.eGet(feature)
+        for (const item of items) target.add(item)
+      } else {
+        config.eSet(feature, value)
+      }
+    }
+    const contents = res.getContents() as any
+    contents.set?.(0, config) ?? (contents.removeAt?.(0), contents.add?.(0, config))
+    return config
+  }
+
+  /** The aspects of the CWM project the workspace overview checks; null: no CWM workspace open */
+  function projectAspects(): string[] | null {
+    const config = toRaw(editorConfig.value) as any
+    if (!config || config.eClass?.() !== FennecuiPackage.Literals.CWM_WORKSPACE_CONFIG) return null
+    return [...(config.aspects?.toArray?.() ?? config.aspects ?? [])].map(String)
+  }
+
+  /** Sets the CWM project's aspects (empty: the default ones); false when no CWM workspace is open */
+  function setProjectAspects(ids: readonly string[]): boolean {
+    const config = toRaw(editorConfig.value) as any
+    if (!config || config.eClass?.() !== FennecuiPackage.Literals.CWM_WORKSPACE_CONFIG) return false
+    const list = config.aspects
+    list.clear()
+    for (const id of ids) list.add(id)
+    dirty.value = true
+    aspectsVersion.value++
+    return true
+  }
+
   function merkeEditorWahl(zuordnung: { pattern?: string; nsURI?: string; editorId: string }): boolean {
     if (!editorConfig.value || !zuordnung.editorId) return false
     if (!zuordnung.pattern && !zuordnung.nsURI) return false
@@ -1923,6 +1980,9 @@ export function useEditorConfig() {
     setFileEntry,
     markDirty,
     reset,
+    projectAspects,
+    setProjectAspects,
+    aspectsVersion,
     // Icon mapping methods
     addIconMapping,
     removeIconMapping,

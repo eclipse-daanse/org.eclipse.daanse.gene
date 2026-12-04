@@ -31,6 +31,6 @@ describe('new CWM file', () => {
     const template = createCwmModelTemplate({})
     expect(template.label).toBe('Neue CWM-Datei')
     expect(template.workspaceKinds).toEqual(['cwm'])
-    expect(template.openWith).toBe('cwm-map')
+    expect(template.openWith).toBe('cwm')
   })
 })

@@ -7,7 +7,7 @@
  * 2. Model Editor Perspective - edit EMF instances with model browser and properties panel
  */
 
-import { ref, inject, computed, onMounted, shallowRef, watch, watchEffect, type Component, type ComputedRef, markRaw, defineComponent, h, provide, nextTick } from 'tsm:vue'
+import { ref, inject, computed, onMounted, shallowRef, watch, watchEffect, type Component, type ComputedRef, markRaw, toRaw, defineComponent, h, provide, nextTick } from 'tsm:vue'
 import type { TsmPluginSystem } from '@/tsm'
 import type { Resource } from 'tsm:emfts'
 import { Dialog, InputText, Dropdown, Button } from 'tsm:primevue'
@@ -33,8 +33,8 @@ import { registerWorkspaceActions } from './services/WorkspaceActionService'
 import { createEditorFront, type EditorFrontService } from './layout/editorFront'
 import { prepareMetamodelConverter } from './services/metamodelConverter'
 import { registerUsedModels } from './services/usedModels'
-import { instanceTemplates, metamodelSources, workspaceSections } from './services/contributions'
-import { PROJECT_METAMODELS, RESOLVER_KINDS, type ContributionRegistry, type InstanceTemplate, type ResolverKind, type WorkspaceSectionAction } from 'gene-contracts'
+import { instanceTemplates, metamodelSources, workspaceFileTags, workspacePanels, workspaceSections } from './services/contributions'
+import { PROJECT_METAMODELS, RESOLVER_KINDS, type ContributionRegistry, type InstanceTemplate, type ResolverKind, type WorkspaceFileTag, type WorkspacePanelProps, type WorkspaceSectionAction, WORKSPACE_NEW_RESOURCE } from 'gene-contracts'
 import type { WorkspaceActionService, FileEntryLike } from './services/WorkspaceActionService'
 
 // EditorContext injection key (matches the one in editorContext.ts)
@@ -245,7 +245,6 @@ const workspaceActionsService: WorkspaceActionService = {
   openCwmEditor: (entry, content) => handleCwmOpen(entry, content),
   openCwmModelingEditor: (entry, content) => handleCwmModelingOpen(entry, content),
   openCwmModelEditor: (entry, content) => handleCwmModelOpen(entry, content),
-  openCwmMapEditor: (entry, content) => handleCwmMapOpen(entry, content),
   openCwmAspectEditor: (aspect, entry, content) => handleCwmAspectOpen(aspect, entry, content),
   instanceTemplates: () => (currentWorkspaceEntry.value ? templatesForWorkspace(currentWorkspaceEntry.value.path) : []),
   createInstanceFromTemplate: (templateId, name, folder, sourceId) => createInstanceFromTemplate(templateId, name, folder, sourceId),
@@ -319,6 +318,42 @@ const saveConfirmVisible = ref(false)
 const saveConfirmInfo = ref<{ errorCount: number; totalCount: number }>({ errorCount: 0, totalCount: 0 })
 let saveConfirmResolve: ((proceed: boolean) => void) | null = null
 
+// A file opened that the open workspace does not list yet: take it in or not
+const addToWorkspaceVisible = ref(false)
+const addToWorkspaceName = ref('')
+let addToWorkspaceResolve: ((add: boolean) => void) | null = null
+
+/**
+ * Whether the file belongs in the workspace: no workspace open, the workspace
+ * still loading (its own files open then), listed already, or the user says so.
+ */
+function wantsInWorkspace(editorConfig: any, entry: any): Promise<boolean> {
+  if (!currentWorkspaceEntry.value || isLoadingWorkspace.value || listedInWorkspace(editorConfig, entry.path)) return Promise.resolve(true)
+  return new Promise<boolean>((resolve) => {
+    addToWorkspaceResolve?.(false)
+    addToWorkspaceName.value = entry.name || entry.path
+    addToWorkspaceResolve = resolve
+    addToWorkspaceVisible.value = true
+  })
+}
+
+/** Whether the workspace lists the file - its locations are relative to the workspace or to the source */
+function listedInWorkspace(editorConfig: any, path: string): boolean {
+  if (workspaceFileHeld(path) || editorConfig.findInstanceSourceByLocation?.(path)) return true
+  const sources: any[] = toRaw(editorConfig.instanceSources?.value ?? []) as any[]
+  return sources.some((source) => {
+    const location = String(source?.location ?? source?.getLocation?.() ?? '')
+    return !!location && findWorkspaceFile(location)?.path === path
+  })
+}
+
+function resolveAddToWorkspace(add: boolean): void {
+  addToWorkspaceVisible.value = false
+  const resolve = addToWorkspaceResolve
+  addToWorkspaceResolve = null
+  resolve?.(add)
+}
+
 // Unsaved workspace changes before another workspace opens: save, discard or stay
 const leaveWorkspaceVisible = ref(false)
 const leaveWorkspaceName = ref('')
@@ -379,6 +414,44 @@ async function saveResourceToFile(resource: any): Promise<void> {
   await fileSystem.writeTextFile(entry, resource.saveToString())
   resource.setModified?.(false)
 }
+
+/**
+ * Saving in a CWM workspace writes all its files: every resource of the
+ * workspace document to its file, the views of one file included - they share
+ * its resource. Asked by the save request instead of the save dialog.
+ */
+async function saveAllWorkspaceFiles(): Promise<void> {
+  const itc: any = instanceTreeComposables.value
+  if (!itc?.offeneInstanzTabIds?.().includes(itc.WORKSPACE_DOCUMENT_ID)) return
+  const failed: string[] = []
+  for (const resource of (itc.getSharedResources?.(itc.workspaceDokument()) ?? []) as any[]) {
+    try {
+      await saveResourceToFile(resource)
+    } catch (e) {
+      console.warn('[App] Saving failed:', resource.getURI?.(), e)
+      failed.push(String(resource.getURI?.() ?? ''))
+    }
+  }
+  itc.workspaceDokument().instance.triggerUpdate?.()
+  // The workspace file too, when changed - e.g. the project's aspects
+  if (getGlobalEditorConfig()?.dirty?.value) {
+    try {
+      await saveWorkspace()
+    } catch (e) {
+      console.warn('[App] Saving the workspace file failed:', e)
+      failed.push(currentWorkspaceEntry.value?.path ?? 'Workspace')
+    }
+  }
+  if (failed.length) {
+    problemsService.addIssue({ severity: 'error', message: `Nicht gespeichert: ${failed.join(', ')}`, source: 'general', objectLabel: 'Workspace', eClassName: 'Speichern' })
+  }
+}
+
+tsm.registerService('gene.instances.saveAll', {
+  /** A CWM workspace saves all its files at once - no dialog */
+  handles: () => !!currentWorkspaceEntry.value && /\.cws$/i.test(currentWorkspaceEntry.value.path ?? ''),
+  save: saveAllWorkspaceFiles,
+})
 
 /** K5: may the tab close? Asks when it would lose changes others refer to */
 async function mayCloseTab(tabId: string): Promise<boolean> {
@@ -651,7 +724,8 @@ const loadingText = computed(() => {
     return { title: 'Modell wird geladen', name: loadingModelName.value }
   }
   if (isLoadingInstance.value) {
-    return { title: 'Instanzen werden geladen', name: loadingInstanceName.value }
+    // A CWM workspace speaks of resources, not instances
+    return { title: /\.cws$/i.test(currentWorkspaceEntry.value?.path ?? '') ? 'Ressourcen werden geladen' : 'Instanzen werden geladen', name: loadingInstanceName.value }
   }
   if (isLoadingWorkspace.value) {
     return { title: 'Workspace wird geladen', name: loadingWorkspaceName.value }
@@ -749,9 +823,13 @@ async function leaveWorkspace(): Promise<boolean> {
   const mayLeave = await mayLeaveWorkspace({
     loaded: !!currentWorkspaceEntry.value,
     dirty: !!leaving?.dirty?.value,
-    unsavedFiles: closingTabs
-      .filter((tab) => tab.dirty || instanceTabModified(tab.id))
-      .map((tab) => tab.title),
+    unsavedFiles: [...new Set([
+      ...closingTabs
+        .filter((tab) => tab.dirty || instanceTabModified(tab.id))
+        .map((tab) => tab.title),
+      // Changes made in a view since closed stay in the workspace document
+      ...unsavedWorkspaceFiles(),
+    ])],
     name: (leaving as any)?.editorConfig?.value?.name || currentWorkspaceEntry.value?.name || 'Workspace',
     ask: askLeaveWorkspace,
     save: async () => {
@@ -779,8 +857,19 @@ async function leaveWorkspace(): Promise<boolean> {
       },
     })
     releaseDocumentsWithoutTab(layoutState)
+    ;(instanceTreeComposables.value as any)?.setWorkspaceFile?.(null)
   }
   return true
+}
+
+/** The files of the workspace document with changes not yet written */
+function unsavedWorkspaceFiles(): string[] {
+  const itc: any = instanceTreeComposables.value
+  if (!itc?.offeneInstanzTabIds?.().includes(itc.WORKSPACE_DOCUMENT_ID)) return []
+  return ((itc.getSharedResources?.(itc.workspaceDokument()) ?? []) as any[])
+    .filter((r) => !!r.isModified?.())
+    .map((r) => String(r.getURI?.() ?? '').split('/').pop() || '')
+    .filter(Boolean)
 }
 
 /**
@@ -909,6 +998,8 @@ async function handleOpenWorkspace(entry: any, content: string) {
     // Store workspace content and entry for later use (saving)
     workspaceContent.value = content
     currentWorkspaceEntry.value = entry
+    // A CWM workspace: its aspect views span all its files, named by the workspace file
+    ;(instanceTreeComposables.value as any)?.setWorkspaceFile?.(/\.cws$/i.test(entry.path ?? '') ? entry.path : null)
 
     /*
      * Kein Aufbau mehr beim Oeffnen: Die Flaeche steht seit dem Start. Was der
@@ -1159,6 +1250,7 @@ async function loadInstancesFromEditorConfig(workspaceEntry: any) {
 
   // The last document loaded into - validation attaches to it afterwards
   let letztesDokument: any = undefined
+  const inCwmWorkspace = /\.cws$/i.test(workspacePath ?? '')
 
   // Load each instance source
   for (const source of instanceSources) {
@@ -1224,12 +1316,27 @@ async function loadInstancesFromEditorConfig(workspaceEntry: any) {
          * sie niemand mehr. Dieselbe Reihenfolge wie beim Oeffnen aus dem
          * Explorer: Dokument anlegen, hinein laden, Tab oeffnen.
          */
-        const tabId: string | null = itc?.instanzTabIdFuer?.(location) ?? null
-        const dokument = tabId ? itc.instanzTabDokument?.(tabId) : undefined
+        /*
+         * A CWM workspace keeps all its files in one document - the overview
+         * reads it, every view of a file shares the file's resource there.
+         * No tab opens for them; the saved editors open afterwards.
+         */
+        const tabId: string | null = inCwmWorkspace ? null : (itc?.instanzTabIdFuer?.(location) ?? null)
+        const dokument = inCwmWorkspace ? itc?.workspaceDokument?.() : (tabId ? itc.instanzTabDokument?.(tabId) : undefined)
         letztesDokument = dokument
 
+        // Under the file's path in its source - as a view opened from the explorer names it
+        const resourcePath: string = inCwmWorkspace ? fileEntry.path : location
+        // Held already (e.g. a view opened before) - shared, not loaded a second time
+        const held = inCwmWorkspace ? itc?.heldResource?.(resourcePath) : null
+        if (held && dokument) {
+          dokument.instance.addResource(held)
+          dokument.instance.triggerUpdate()
+          continue
+        }
+
         try {
-          const result = await instanceTreeComposables.value.loadInstancesFromXMI(content, location, dokument)
+          const result = await instanceTreeComposables.value.loadInstancesFromXMI(content, resourcePath, dokument)
           reportMissingPackages((result as any)?.missingPackages, resolution.searched, fileEntry, location)
           await registerMetamodelsAsModels(location)
           if (tabId) oeffneInstanzTab(tabId, location.split('/').pop() || location)
@@ -2124,6 +2231,17 @@ async function handleInstanceAdd(entry: any, content: string, mode: 'STANDALONE'
     ;(ansicht.oeffne ?? oeffneInstanzTab)(ansicht.tabId, entry.name || entry.path)
     return
   }
+  // The workspace file is never loaded as an instance file - only a view over the workspace names it
+  if (entry.path && entry.path === currentWorkspaceEntry.value?.path) {
+    console.warn('[App] The workspace file is not an instance file:', entry.path)
+    return
+  }
+  // A file of the workspace document is not loaded a second time - its tab shares the resource
+  const ownTabId: string | null = itc.instanzTabIdFuer?.(entry.path) ?? null
+  if (mode === 'STANDALONE' && !ansicht && ownTabId && itc.geteiltesModellUebernehmen?.(ownTabId)) {
+    oeffneInstanzTab(ownTabId, entry.name || entry.path)
+    return
+  }
 
   // Clear previous errors for this file
   problemsService.clearIssuesForFile(entry.path)
@@ -2154,6 +2272,7 @@ async function handleInstanceAdd(entry: any, content: string, mode: 'STANDALONE'
    */
   if (instanzTabId && dokument && content.trim() === '') {
     dokument.instance.createEmptyResourceAt?.(entry.path)
+    joinWorkspaceDocument(dokument, entry.path)
     oeffne(instanzTabId, entry.name || entry.path)
     return
   }
@@ -2213,12 +2332,14 @@ async function handleInstanceAdd(entry: any, content: string, mode: 'STANDALONE'
         handlePerspectiveChange('model-editor')
       }
 
+      // A file not yet in the open workspace joins it only if the user wants it there
       const editorConfig = getGlobalEditorConfig()
-      if (editorConfig) {
+      if (editorConfig && await wantsInWorkspace(editorConfig, entry)) {
         editorConfig.addInstanceSource(entry.path, entry.name, {
           enabled: true
         })
         console.log('Instance source added to EditorConfig:', entry.path)
+        joinWorkspaceDocument(dokument, entry.path)
       }
 
       // Enable live OCL validation on loaded objects and validate immediately
@@ -2338,11 +2459,26 @@ async function resolveDeclaredMetamodels(content: string, entry: unknown): Promi
 
 /** A CWM file in the CWM editor: the same loading as the instance editor, under its own tab. */
 async function handleCwmOpen(entry: any, content: string): Promise<void> {
+  // A file of a CWM workspace: the overall view over the workspace, its filter on the file
+  ;[entry, content] = toWorkspaceView('cwm', entry, content)
+  const itc: any = instanceTreeComposables.value
   // Loading, validating and drawing block the page for seconds: the overlay stays until the tab has drawn
   await withEditorLoading(entry?.name, () => handleInstanceAdd(entry, content, 'STANDALONE', {
     tabId: `cwm:${entry.path}`,
-    oeffne: (tabId, titel) => oeffneCwmTab(tabId, titel)
+    oeffne: (tabId, titel) => oeffneCwmTab(tabId, itc?.isWorkspaceView?.(tabId) ? workspaceDisplayName() : titel)
   }))
+}
+
+/**
+ * In a CWM workspace a view of one of its files is the view over the whole
+ * workspace, its resource filter on the file: the entry becomes the workspace
+ * file. Any other file stays as it is.
+ */
+function toWorkspaceView(editorId: string, entry: any, content: string): [any, string] {
+  const workspace = currentWorkspaceEntry.value
+  if (!workspace || !/\.cws$/i.test(workspace.path) || entry.path === workspace.path || !workspaceFileHeld(entry.path)) return [entry, content]
+  tsm.getService<any>('ui.cwm-editor.resourceFilter')?.set?.(`${editorId}:${workspace.path}`, [entry.path])
+  return [workspace, '']
 }
 
 function oeffneCwmTab(tabId: string, titel: string): void {
@@ -2359,12 +2495,14 @@ function oeffneCwmTab(tabId: string, titel: string): void {
     title: `Dokumentation · ${titel}`,
     icon: 'pi pi-book',
     component: markRaw(CwmEditorTab),
-    props: { tabId }
+    props: { tabId, workspace: !!(instanceTreeComposables.value as any)?.isWorkspaceView?.(tabId) }
   })
 }
 
 /** A CWM file in the modeling editor: the same loading, under a tab of its own. */
 async function handleCwmModelingOpen(entry: any, content: string): Promise<void> {
+  // A file of a CWM workspace: the editor over the workspace, its filter on the file
+  ;[entry, content] = toWorkspaceView('cwm-modeling', entry, content)
   await withEditorLoading(entry?.name, () => handleInstanceAdd(entry, content, 'STANDALONE', {
     tabId: `cwm-modeling:${entry.path}`,
     oeffne: (tabId, titel) => oeffneCwmModelingTab(tabId, titel)
@@ -2380,17 +2518,20 @@ function oeffneCwmModelingTab(tabId: string, titel: string): void {
   }
   verdrahteTabSchliessen(layout)
   holeEditorFront().bindTab(tabId, 'cwm-modeling', tabId.replace(/^cwm-modeling:/, ''))
+  const workspace = !!(instanceTreeComposables.value as any)?.isWorkspaceView?.(tabId)
   layout.openEditor({
     id: tabId,
-    title: `Modellierung · ${titel}`,
+    title: `Modellierung · ${workspace ? workspaceDisplayName() : titel}`,
     icon: 'pi pi-objects-column',
     component: markRaw(CwmModelingTab),
-    props: { tabId }
+    props: { tabId, workspace }
   })
 }
 
 /** A CWM file in the model editor: the same loading, under a tab of its own. */
 async function handleCwmModelOpen(entry: any, content: string): Promise<void> {
+  // A file of a CWM workspace: the editor over the workspace, its filter on the file
+  ;[entry, content] = toWorkspaceView('cwm-model', entry, content)
   await withEditorLoading(entry?.name, () => handleInstanceAdd(entry, content, 'STANDALONE', {
     tabId: `cwm-model:${entry.path}`,
     oeffne: (tabId, titel) => oeffneCwmModelTab(tabId, titel)
@@ -2406,38 +2547,13 @@ function oeffneCwmModelTab(tabId: string, titel: string): void {
   }
   verdrahteTabSchliessen(layout)
   holeEditorFront().bindTab(tabId, 'cwm-model', tabId.replace(/^cwm-model:/, ''))
+  const workspace = !!(instanceTreeComposables.value as any)?.isWorkspaceView?.(tabId)
   layout.openEditor({
     id: tabId,
-    title: `Modell · ${titel}`,
+    title: `Modell · ${workspace ? workspaceDisplayName() : titel}`,
     icon: 'pi pi-sitemap',
     component: markRaw(CwmModelTab),
-    props: { tabId }
-  })
-}
-
-/** A CWM file as its map: the same loading, under a tab of its own. */
-async function handleCwmMapOpen(entry: any, content: string): Promise<void> {
-  await withEditorLoading(entry?.name, () => handleInstanceAdd(entry, content, 'STANDALONE', {
-    tabId: `cwm-map:${entry.path}`,
-    oeffne: (tabId, titel) => oeffneCwmMapTab(tabId, titel)
-  }))
-}
-
-function oeffneCwmMapTab(tabId: string, titel: string): void {
-  const layout = layoutStateService.value?.useLayoutState()
-  const CwmMapTab = tsm.getService<any>('ui.cwm-editor.components')?.CwmMapTab
-  if (!layout || !CwmMapTab) {
-    console.warn('[App] CWM-Landkarten-Tab nicht verfuegbar', { layout: !!layout, CwmMapTab: !!CwmMapTab })
-    return
-  }
-  verdrahteTabSchliessen(layout)
-  holeEditorFront().bindTab(tabId, 'cwm-map', tabId.replace(/^cwm-map:/, ''))
-  layout.openEditor({
-    id: tabId,
-    title: `CWM-Editor · ${titel}`,
-    icon: 'pi pi-map',
-    component: markRaw(CwmMapTab),
-    props: { tabId }
+    props: { tabId, workspace }
   })
 }
 
@@ -2465,14 +2581,46 @@ const CWM_ASPECT_TABS: Record<string, { editorId: string; icon: string; title: s
   transformation: { editorId: 'cwm-transformation', icon: 'pi pi-sync', title: 'Transformation' }
 }
 
-/** A CWM file in an aspect view: the same loading, under a tab of its own (`<editorId>:<path>`). */
+/**
+ * A CWM file in an aspect view: the same loading, under a tab of its own
+ * (`<editorId>:<path>`).
+ *
+ * In a CWM workspace an aspect spans all its files: one tab per aspect,
+ * named by the workspace file (`<editorId>:<workspace file>`). A file of the
+ * workspace opened in an aspect opens that tab, its resource filter on the
+ * file; a file outside the workspace keeps a tab of its own.
+ */
 async function handleCwmAspectOpen(aspect: string, entry: any, content: string): Promise<void> {
   const tab = CWM_ASPECT_TABS[aspect]
   if (!tab) return
+  const itc: any = instanceTreeComposables.value
+  ;[entry, content] = toWorkspaceView(tab.editorId, entry, content)
   await withEditorLoading(entry?.name, () => handleInstanceAdd(entry, content, 'STANDALONE', {
     tabId: `${tab.editorId}:${entry.path}`,
-    oeffne: (tabId, titel) => oeffneCwmAspectTab(aspect, tabId, titel)
+    oeffne: (tabId, titel) => oeffneCwmAspectTab(aspect, tabId, itc?.isWorkspaceView?.(tabId) ? workspaceDisplayName() : titel)
   }))
+}
+
+/**
+ * A file that becomes part of a CWM workspace - opened from the explorer,
+ * created from a template - joins its document: the overview counts it, the
+ * aspects over the workspace show it, saving writes it. Shared, not copied.
+ */
+function joinWorkspaceDocument(dokument: any, path: string): void {
+  const itc: any = instanceTreeComposables.value
+  if (!dokument || !itc?.getWorkspaceFile?.() || workspaceFileHeld(path)) return
+  const resource = ((itc.getSharedResources?.(dokument) ?? []) as any[]).find((r) => String(r.getURI?.() ?? '') === path)
+  if (!resource) return
+  const workspace = itc.workspaceDokument()
+  workspace.instance.addResource(toRaw(resource))
+  workspace.instance.triggerUpdate?.()
+}
+
+/** Whether the workspace document holds the file */
+function workspaceFileHeld(path: string): boolean {
+  const itc: any = instanceTreeComposables.value
+  if (!itc?.offeneInstanzTabIds?.().includes(itc.WORKSPACE_DOCUMENT_ID)) return false
+  return ((itc.getSharedResources?.(itc.workspaceDokument()) ?? []) as any[]).some((r) => String(r.getURI?.() ?? '') === path)
 }
 
 function oeffneCwmAspectTab(aspect: string, tabId: string, titel: string): void {
@@ -2490,7 +2638,7 @@ function oeffneCwmAspectTab(aspect: string, tabId: string, titel: string): void 
     title: `${tab.title} · ${titel}`,
     icon: tab.icon,
     component: markRaw(CwmAspectTab),
-    props: { tabId, aspect }
+    props: { tabId, aspect, workspace: !!(instanceTreeComposables.value as any)?.isWorkspaceView?.(tabId) }
   })
 }
 
@@ -2739,7 +2887,11 @@ const workspaceOverview = computed(() => {
   const openInstances = new Set<string>()
   for (const source of instanceSources) {
     const location = String(readFeature(source, 'location') ?? readFeature(source, 'path') ?? '')
-    if (location && tabIds.has(itc?.instanzTabIdFuer?.(location) ?? `instance:${location}`)) openInstances.add(location)
+    if (!location) continue
+    // Open in a tab of its own (EMF), or held by the workspace document (CWM, no tab of its own)
+    const inTab = tabIds.has(itc?.instanzTabIdFuer?.(location) ?? `instance:${location}`)
+    const file = findWorkspaceFile(location)
+    if (inTab || (file && workspaceFileHeld(file.path))) openInstances.add(location)
   }
 
   return buildWorkspaceOverview({
@@ -2857,12 +3009,17 @@ async function saveWorkspace(): Promise<void> {
 }
 
 /** Opens a part of the workspace with its default view - as the explorer does */
-async function openWorkspaceEntry(_kind: SectionKind, entry: OverviewEntry): Promise<void> {
+async function openWorkspaceEntry(kind: SectionKind, entry: OverviewEntry): Promise<void> {
   const file = findWorkspaceFile(entry.location)
   if (!file) return
   const fs = tsm.getService<any>('gene.filesystem')
   const content: string | null = await fs.readTextFile(file)
   if (content == null) return
+  // A resource of a CWM workspace opens in the overall view over the workspace, filtered to it
+  if (kind === 'instance' && workspaceFileHeld(file.path)) {
+    await handleCwmOpen(file, content)
+    return
+  }
   const view = tsm.getService<any>('gene.editor.context')?.editorFuer?.(file.path, content)
   if (view?.open) await view.open(file, content)
 }
@@ -2885,6 +3042,28 @@ function removeWorkspaceEntry(kind: SectionKind, entry: OverviewEntry): void {
 const createError = ref<string | null>(null)
 
 /** The templates for new instance files that apply to the open workspace's kind */
+/** The tags plugins put at a declared file - for the kind of the open workspace, instance files only */
+function fileTagsFor(workspacePath: string, kind: SectionKind, entry: any): WorkspaceFileTag[] {
+  if (kind !== 'instance' || !entry?.location) return []
+  const workspaceKind = /\.cws$/i.test(workspacePath) ? 'cwm' : 'emf'
+  const file = { location: String(entry.location), path: findWorkspaceFile(String(entry.location))?.path ?? null }
+  return workspaceFileTags.items.value
+    .filter((t) => !t.workspaceKinds || t.workspaceKinds.includes(workspaceKind))
+    .flatMap((t) => {
+      try { return t.tags(file) } catch { return [] }
+    })
+}
+
+/** The panels plugins contribute to the workspace tab, for the kind of the open workspace */
+function panelsForWorkspace(path: string) {
+  const kind = /\.cws$/i.test(path) ? 'cwm' : 'emf'
+  const props: WorkspacePanelProps = { workspaceName: workspaceDisplayName(), workspacePath: path }
+  return [...workspacePanels.items.value]
+    .filter((p) => !p.workspaceKinds || p.workspaceKinds.includes(kind))
+    .sort((a, b) => (a.order ?? 100) - (b.order ?? 100))
+    .map((p) => ({ id: p.id, component: markRaw(p.component as object), props }))
+}
+
 function templatesForWorkspace(path: string): InstanceTemplate[] {
   const kind = /\.cws$/i.test(path) ? 'cwm' : 'emf'
   return instanceTemplates.items.value.filter((t) => !t.workspaceKinds || t.workspaceKinds.includes(kind))
@@ -2901,24 +3080,57 @@ function instanceFileName(name: string): string {
  * entered in the workspace and opened in the template's view. The template's
  * plugin builds the content; nothing here knows its metamodel.
  */
-async function createInstanceFromTemplate(templateId: string, name: string, inFolder?: string, sourceId?: string): Promise<string | null> {
-  createError.value = null
+/** Writes a new file from a template beside the workspace file (or in the folder given) - nothing opened or entered */
+async function writeFromTemplate(templateId: string, name: string, inFolder?: string): Promise<{ template: InstanceTemplate; entry: any; content: string }> {
   const template = instanceTemplates.items.value.find((t) => t.id === templateId)
   const workspace = currentWorkspaceEntry.value
-  if (!template || !workspace) return 'Kein Workspace geöffnet.'
-  if (sourceId && sourceId !== workspace.sourceId) return 'Neue Dateien nur im Speicherort des geöffneten Workspaces.'
+  if (!template || !workspace) throw new Error('Kein Workspace geöffnet.')
   const fs = tsm.getService<any>('gene.filesystem')
   const folder = inFolder ?? (workspace.path.includes('/') ? workspace.path.slice(0, workspace.path.lastIndexOf('/')) : '')
   const fileName = instanceFileName(name)
   const path = folder ? `${folder}/${fileName}` : fileName
-  if (workspaceSourceFiles().some((f) => f.path === path)) {
-    createError.value = `Die Datei ${path} gibt es schon.`
-    return createError.value
-  }
+  if (workspaceSourceFiles().some((f) => f.path === path)) throw new Error(`Die Datei ${path} gibt es schon.`)
+  const content = await template.create(name.trim(), path)
+  const entry = await fs.writeNewTextFile(workspace.sourceId, folder, fileName, content)
+  if (!entry) throw new Error(`${path} wurde nicht angelegt.`)
+  return { template, entry, content }
+}
+
+/** A new file of the workspace from a template, entered and loaded into the workspace document - no tab */
+async function createWorkspaceResource(templateId: string, name: string): Promise<{ path: string } | { error: string }> {
   try {
-    const content = await template.create(name.trim(), path)
-    const entry = await fs.writeNewTextFile(workspace.sourceId, folder, fileName, content)
-    if (!entry) throw new Error(`${path} wurde nicht angelegt.`)
+    const { entry, content } = await writeFromTemplate(templateId, name)
+    getGlobalEditorConfig()?.addInstanceSource(entry.path, entry.name, { enabled: true })
+    const itc: any = instanceTreeComposables.value
+    if (itc?.getWorkspaceFile?.()) {
+      const dokument = itc.workspaceDokument()
+      await itc.loadInstancesFromXMI(content, entry.path, dokument)
+      dokument.instance.triggerUpdate?.()
+    }
+    return { path: entry.path }
+  } catch (e: any) {
+    console.error('[Workspace] Creating a resource failed:', templateId, e)
+    return { error: e?.message ?? String(e) }
+  }
+}
+
+tsm.registerService(WORKSPACE_NEW_RESOURCE, {
+  templates: () => {
+    const workspace = currentWorkspaceEntry.value
+    return workspace ? templatesForWorkspace(workspace.path).map(({ id, label, icon }) => ({ id, label, icon })) : []
+  },
+  create: createWorkspaceResource,
+})
+
+async function createInstanceFromTemplate(templateId: string, name: string, inFolder?: string, sourceId?: string): Promise<string | null> {
+  createError.value = null
+  const workspace = currentWorkspaceEntry.value
+  if (!workspace) return 'Kein Workspace geöffnet.'
+  if (sourceId && sourceId !== workspace.sourceId) return 'Neue Dateien nur im Speicherort des geöffneten Workspaces.'
+  try {
+    const { template, entry, content } = await writeFromTemplate(templateId, name, inFolder)
+    // Created for the workspace: entered right away, so opening it asks nothing
+    getGlobalEditorConfig()?.addInstanceSource(entry.path, entry.name, { enabled: true })
     const views = tsm.getService<any>('gene.editor.context')
     const view = (template.openWith && views?.alleEditorArten?.().find((a: any) => a.id === template.openWith))
       || views?.editorFuer?.(entry.path, content)
@@ -3000,6 +3212,8 @@ function zeigeWorkspaceVorschau(layout: any): void {
               tsm.getService<any>('gene.eventbus')?.emit?.('show-workspace-settings', { section }),
             onClose: () => { void closeWorkspace() },
             templates: templatesForWorkspace(workspace.path),
+            panels: panelsForWorkspace(workspace.path),
+            fileTags: (kind: SectionKind, entry: any) => fileTagsFor(workspace.path, kind, entry),
             notice: createError.value,
             onCreate: (templateId: string, name: string) => { void createInstanceFromTemplate(templateId, name) },
           })
@@ -3771,6 +3985,25 @@ onMounted(() => {
       <Button label="Abbrechen" severity="secondary" text @click="resolveLeaveWorkspace('cancel')" />
       <Button label="Verwerfen" severity="danger" outlined icon="pi pi-trash" @click="resolveLeaveWorkspace('discard')" />
       <Button label="Speichern" icon="pi pi-save" @click="resolveLeaveWorkspace('save')" />
+    </template>
+  </Dialog>
+
+  <!-- A file opened that the workspace does not list yet -->
+  <Dialog
+    v-model:visible="addToWorkspaceVisible"
+    header="In den Workspace aufnehmen?"
+    :modal="true"
+    :closable="false"
+    :style="{ width: '440px' }"
+    data-testid="app.AddToWorkspace"
+  >
+    <p>
+      <strong>{{ addToWorkspaceName }}</strong> gehört noch nicht zum Workspace
+      <strong>{{ workspaceDisplayName() }}</strong>. Soll die Datei aufgenommen werden?
+    </p>
+    <template #footer>
+      <Button label="Nein" severity="secondary" text data-testid="app.AddToWorkspace.No" @click="resolveAddToWorkspace(false)" />
+      <Button label="Aufnehmen" icon="pi pi-plus" data-testid="app.AddToWorkspace.Yes" @click="resolveAddToWorkspace(true)" />
     </template>
   </Dialog>
 

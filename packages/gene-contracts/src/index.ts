@@ -25,5 +25,13 @@ export {
   FILE_SOURCE_PROVIDERS,
   type InstanceTemplate,
   INSTANCE_TEMPLATES,
+  type WorkspacePanel,
+  type WorkspacePanelProps,
+  WORKSPACE_PANELS,
+  type WorkspaceFileTag,
+  type WorkspaceFileTagger,
+  WORKSPACE_FILE_TAGS,
+  type WorkspaceResourceCreator,
+  WORKSPACE_NEW_RESOURCE,
 } from './contributions'
 export { type ProjectMetamodels, PROJECT_METAMODELS } from './projectMetamodels'

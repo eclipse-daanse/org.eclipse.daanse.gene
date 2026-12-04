@@ -31,7 +31,7 @@ export function createCwmModelTemplate(deps: CwmModelTemplateDeps): InstanceTemp
     label: 'Neue CWM-Datei',
     icon: 'pi pi-file',
     workspaceKinds: ['cwm'],
-    openWith: 'cwm-map',
+    openWith: 'cwm',
     create: (_name, path) => emptyCwmResource(path, deps),
   }
 }

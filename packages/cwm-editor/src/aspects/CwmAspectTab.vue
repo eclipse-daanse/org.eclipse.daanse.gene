@@ -21,9 +21,15 @@
  *
  * The document is the instance document the loader made for this tab, so
  * saving and validation work as in the other editors.
+ *
+ * In a CWM workspace the view spans all its files (`workspace`): a resource
+ * filter above says which of them it shows - none chosen, all. A new object
+ * goes where the filters point: inside the filter objects, in the files
+ * shown; a file without a place for it yet takes it at its top level.
  */
 import { computed, inject, onBeforeUnmount, provide, ref, shallowRef, toRaw, watch } from 'tsm:vue'
 import CwmContextView from '../components/CwmContextView.vue'
+import ResourceFilterBar from '../components/ResourceFilterBar.vue'
 import GlossaryView from '../components/GlossaryView.vue'
 import MappingBoards from './MappingBoards.vue'
 import TransformationFlows from './TransformationFlows.vue'
@@ -37,8 +43,15 @@ import { displayName } from '../composables/contextView'
 import { createChild } from '../composables/childCreation'
 import { containerPath, creatableClass, placementsFor, type Placement } from './placement'
 import { CWM_JUMPS, createJumps } from '../composables/jumps'
+import { createAtRoot } from '../composables/creation'
+import { CWM_RESOURCE_FILTER, resourceFilter, setResourceFilter } from '../composables/resourceFilter'
 
-const props = defineProps<{ tabId: string; aspect: string }>()
+const props = defineProps<{
+  tabId: string
+  aspect: string
+  /** A view over all files of the workspace, with a resource filter */
+  workspace?: boolean
+}>()
 
 const aspect = ASPECTS[props.aspect] ?? ASPECTS.parties!
 
@@ -67,9 +80,30 @@ function openElsewhere(o: any): boolean {
   return true
 }
 
-/** The file: every element of the aspect in it, at any depth */
-const resource = shallowRef<any>(null)
-watch(() => tabDocument?.resources?.value, list => { resource.value = list?.[0] ?? null }, { immediate: true })
+/** The files of the view: the tab's file, or all files of the workspace */
+const resources = shallowRef<any[]>([])
+watch(() => tabDocument?.resources?.value, list => { resources.value = [...(list ?? [])].map(r => toRaw(r)) }, { immediate: true })
+
+const pathOf = (r: any): string => String(toRaw(r)?.getURI?.()?.toString?.() ?? '')
+const fileName = (r: any): string => pathOf(r).split('/').pop() || pathOf(r)
+
+/* ── the resource filter (workspace views): the files shown, none chosen = all ── */
+
+const filterPaths = computed<string[]>(() => (props.workspace ? resourceFilter(props.tabId) : []))
+const shownResources = computed<any[]>(() => {
+  // A tab of one file shows that file - what was loaded along with it is context only
+  if (!props.workspace) return resources.value.slice(0, 1)
+  const paths = filterPaths.value
+  return paths.length ? resources.value.filter(r => paths.includes(pathOf(r))) : resources.value
+})
+const shownSet = computed(() => new Set(shownResources.value))
+// The reference picker starts with the files the view shows
+provide(CWM_RESOURCE_FILTER, filterPaths)
+const filtered = computed(() => filterPaths.value.length > 0)
+
+
+/** The file the jumps and the detail fall back to: the first one shown */
+const resource = computed<any>(() => shownResources.value[0] ?? null)
 
 /** An element of the aspect - shown in full; everything else is context */
 const inFocus = (o: any) => isOfClass(o, aspect.focus)
@@ -153,12 +187,12 @@ function openTab(i: number): void {
 
 const refName = (r: (typeof tabClasses)[number]) => (typeof r === 'string' ? r : r.name)
 
-/** The objects of this tab's file - other files open in the workspace share the resource set */
+/** The objects of the files shown - other files in the resource set are context only */
 const fileObjects = computed<any[]>(() => {
   void version.value
-  const file = toRaw(resource.value)
+  const files = shownSet.value
   const objects: any[] = contextView.value?.objects ?? []
-  return file ? objects.filter(o => toRaw(o)?.eResource?.() === file) : []
+  return objects.filter(o => files.has(toRaw(o)?.eResource?.()))
 })
 
 /*
@@ -258,7 +292,7 @@ function addTo(i: number): void {
     tell(`${refName(ref)} lässt sich hier nicht anlegen — die Klasse ist nicht geladen.`)
     return
   }
-  const options = placementsFor(eClass, fileObjects.value, inScopes)
+  const options = placementsAcross(eClass)
   if (!options.length) {
     tell(`Kein passender Ort für ein neues ${refName(ref)}${scopes.value.length ? ' innerhalb der Filter' : ''}.`)
     return
@@ -271,15 +305,39 @@ function addTo(i: number): void {
   placing.value = { eClass, options }
 }
 
+/**
+ * The places for a new object in each file shown: where the filters point,
+ * or where objects of the class already live in it. A file without such a
+ * place - Stefan's third file without responsible parties - takes it at its
+ * top level, as long as no filter object narrows the choice.
+ */
+function placementsAcross(eClass: any): Placement[] {
+  const out: Placement[] = []
+  for (const file of shownResources.value) {
+    const objects = fileObjects.value.filter(o => toRaw(o)?.eResource?.() === file)
+    const found = placementsFor(eClass, objects, inScopes)
+    if (found.length) out.push(...found)
+    else if (!scopes.value.length) out.push({ container: file, feature: null })
+  }
+  return out
+}
+
 function place(eClass: any, p: Placement): void {
   let created: any = null
-  edit(() => { created = createChild(p.container, p.feature, eClass) })
+  edit(() => { created = p.feature ? createChild(p.container, p.feature, eClass) : createAtRoot(p.container, eClass) })
   placing.value = null
   if (created) showDetail(created)
   else tell(`${eClass.getName()} ließ sich in ${displayName(p.container)} nicht anlegen.`)
 }
 
-const placeLabel = (p: Placement) => containerPath(p.container).map(displayName).join(' › ')
+const isResource = (o: any) => typeof toRaw(o)?.getContents === 'function' && typeof toRaw(o)?.eClass !== 'function'
+/** The place in words - with its file, when the view shows several */
+const placeLabel = (p: Placement) => {
+  const inFile = isResource(p.container) ? p.container : toRaw(p.container)?.eResource?.()
+  const where = isResource(p.container) ? 'oberste Ebene' : containerPath(p.container).map(displayName).join(' › ')
+  return shownResources.value.length > 1 && inFile ? `${fileName(inFile)}: ${where}` : where
+}
+const placeField = (p: Placement) => (p.feature ? p.feature.getName() : 'Wurzel')
 
 const shownPlacements = computed(() => {
   const q = placeQuery.value.trim().toLowerCase()
@@ -289,8 +347,15 @@ const shownPlacements = computed(() => {
 
 /* The tree: what lies outside the filters pales like the objects of other aspects */
 const treeDimmed = computed(() => {
-  const filtered = tabClasses.length > 0 && scopes.value.length > 0
-  return (o: any) => !fullInTree(o) || (filtered && !inScopes(o))
+  const scoped = tabClasses.length > 0 && scopes.value.length > 0
+  const files = filtered.value ? shownSet.value : null
+  return (o: any) => !fullInTree(o) || (scoped && !inScopes(o)) || (!!files && !files.has(toRaw(o)?.eResource?.()))
+})
+
+/** The tree's resources the file filter leaves out */
+const resourceDimmed = computed(() => {
+  const files = filtered.value ? shownSet.value : null
+  return (r: any) => !!files && !files.has(toRaw(r))
 })
 
 /** The object shown in full below the table: picked in the table or the tree */
@@ -328,16 +393,20 @@ function treeItemTestId(object: any): string {
     <component
       :is="TabLayout"
       :view-id="aspect.editorId"
-      left-title="Instanzen"
+      left-title="Ressourcen"
       left-icon="pi pi-sitemap"
       left-dock="primary-bottom"
     >
       <template #left>
         <div class="tree" :data-testid="`${aspect.testId}.Tree`">
-          <component :is="InstanceTree" v-if="InstanceTree" :context="ctx" :node-test-id="treeItemTestId" :current-object="tabClasses.length ? detail : topObject" type-as-tag :hide-type-tag="inTree" :node-dimmed="treeDimmed" :preferred-class="preferredClass" />
+          <component :is="InstanceTree" v-if="InstanceTree" :context="ctx" :node-test-id="treeItemTestId" :current-object="tabClasses.length ? detail : topObject" type-as-tag :hide-type-tag="inTree" :node-dimmed="treeDimmed" :resource-dimmed="resourceDimmed" :preferred-class="preferredClass" />
         </div>
       </template>
       <template #center>
+       <div class="center-col">
+        <!-- the files of the workspace the view shows: none chosen, all -->
+        <ResourceFilterBar v-if="workspace" :resources="resources" :paths="filterPaths" :test-id="`${aspect.testId}.Resources`" @change="paths => setResourceFilter(tabId, paths)" />
+        <div class="center-body">
         <div v-if="tabClasses.length" class="class-tabs">
           <nav class="tab-bar" role="tablist" :data-testid="`${aspect.testId}.ClassTabs`">
             <button
@@ -413,7 +482,7 @@ function treeItemTestId(object: any): string {
                   <li v-for="(p, n) in shownPlacements" :key="n">
                     <button type="button" :data-testid="`${aspect.testId}.Place.Option@${n}`" @click="place(placing.eClass, p)">
                       <span class="place-path">{{ placeLabel(p) }}</span>
-                      <span class="place-field">{{ p.feature.getName() }}</span>
+                      <span class="place-field">{{ placeField(p) }}</span>
                     </button>
                   </li>
                 </ul>
@@ -421,10 +490,20 @@ function treeItemTestId(object: any): string {
             </div>
           </Teleport>
         </div>
-        <MappingBoards v-else-if="aspect.boards" :context="ctx" :resource="resource" :test-id="`${aspect.testId}.Boards`" />
+        <div v-else-if="aspect.boards" class="per-file">
+          <section v-for="r in shownResources" :key="pathOf(r)" class="file-part">
+            <header v-if="shownResources.length > 1" class="file-head"><i class="pi pi-file"></i> {{ fileName(r) }}</header>
+            <MappingBoards :context="ctx" :resource="r" :test-id="`${aspect.testId}.Boards`" />
+          </section>
+        </div>
         <div v-else-if="aspect.flows" ref="splitEl" class="split column">
           <div class="pane main" :data-testid="`${aspect.testId}.Main`">
-            <TransformationFlows :context="ctx" :resource="resource" :test-id="`${aspect.testId}.Flows`" @top-object="topObject = $event" />
+            <div class="per-file">
+              <section v-for="r in shownResources" :key="pathOf(r)" class="file-part">
+                <header v-if="shownResources.length > 1" class="file-head"><i class="pi pi-file"></i> {{ fileName(r) }}</header>
+                <TransformationFlows :context="ctx" :resource="r" :test-id="`${aspect.testId}.Flows`" @top-object="topObject = $event" />
+              </section>
+            </div>
           </div>
           <div class="divider" @pointerdown="split.startDrag($event, splitEl)"></div>
           <div class="pane side detail" :style="{ flexBasis: `${split.share.value}%` }" :data-testid="`${aspect.testId}.Detail`">
@@ -441,7 +520,12 @@ function treeItemTestId(object: any): string {
         </div>
         <div v-else ref="splitEl" class="split" :class="split.orientation.value">
           <div class="pane main" :data-testid="`${aspect.testId}.Main`">
-            <CwmContextView v-if="resource" ref="contextView" :context="ctx" :root="resource" :row-filter="inView" :elsewhere="openElsewhere" @top-object="topObject = $event" />
+            <div class="per-file">
+              <section v-for="(r, ri) in shownResources" :key="pathOf(r)" class="file-part">
+                <header v-if="shownResources.length > 1" class="file-head"><i class="pi pi-file"></i> {{ fileName(r) }}</header>
+                <CwmContextView :ref="(el: any) => { if (ri === 0) contextView = el }" :context="ctx" :root="r" :row-filter="inView" :elsewhere="openElsewhere" @top-object="topObject = $event" />
+              </section>
+            </div>
           </div>
           <template v-if="overviewOpen">
             <div class="divider" @pointerdown="split.startDrag($event, splitEl)"></div>
@@ -462,6 +546,8 @@ function treeItemTestId(object: any): string {
             </div>
           </template>
         </div>
+        </div>
+       </div>
       </template>
     </component>
   </div>
@@ -472,6 +558,53 @@ function treeItemTestId(object: any): string {
 .cwm-aspect,
 .tree {
   height: 100%;
+}
+
+/* The resource filter above, the view below */
+.center-col {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.center-body {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.center-body > * {
+  height: 100%;
+}
+
+
+/* One part per file shown, stacked */
+.per-file {
+  height: 100%;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.file-part {
+  flex: 1 0 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.file-part > :last-child {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.file-head {
+  padding: 0.3rem 0.6rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-color-secondary);
+  border-bottom: 1px solid var(--surface-border);
+  background: var(--surface-ground);
 }
 
 .split {

@@ -26,7 +26,7 @@ export interface FileStatus {
 
 /** One open document as the computation needs it */
 export interface DocumentView {
-  /** The editor of the tab, e.g. 'cwm-map' */
+  /** The editor of the tab, e.g. 'cwm' */
   editor: string
   resources: readonly Resource[]
   /** URI loaded along -> the file referring to it */

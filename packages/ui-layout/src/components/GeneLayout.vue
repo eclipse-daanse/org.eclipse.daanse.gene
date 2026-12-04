@@ -248,6 +248,12 @@ function handlePerspectiveChange(perspectiveId: string) {
 
 // Handle save instances request from other components
 function handleSaveInstancesRequest() {
+  // A CWM workspace writes all its files at once (gene-app) - no dialog
+  const saveAll = tsm?.getService('gene.instances.saveAll')
+  if (saveAll?.handles?.()) {
+    void saveAll.save()
+    return
+  }
   showSaveInstances.value = true
 }
 

@@ -658,6 +658,18 @@
     </eStructuralFeatures>
   </eClassifiers>
 
+  <eClassifiers xsi:type="ecore:EClass" name="CwmWorkspaceConfig" eSuperTypes="#//EditorConfig">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="Configuration of a CWM workspace (.cws): everything an EditorConfig holds, plus what applies to the CWM project as a whole."/>
+    </eAnnotations>
+
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="aspects" upperBound="-1" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="The aspects of the project the workspace overview checks (ids of the overview's stations, e.g. 'responsible'). Empty: the default aspects."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+  </eClassifiers>
+
   <eClassifiers xsi:type="ecore:EClass" name="FieldRule">
     <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
       <details key="documentation" value="A rule for one attribute (or reference) of one class in the CWM editor. Class and attribute are named by nsURI and name, so the rule reads without the metamodel resolved."/>

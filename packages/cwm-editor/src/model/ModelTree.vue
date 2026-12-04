@@ -9,6 +9,9 @@
  * A click selects, a double click renames in place, the right mouse button
  * and the "+" at the row open the guide. The selection in the editor's
  * context marks the row and unfolds the way to it.
+ *
+ * In a CWM workspace the tree shows several files, one under the other;
+ * the files the resource filter leaves out stand paler (`dimmed`).
  */
 import { computed, inject, nextTick, ref, shallowReactive, shallowRef, toRaw, watch } from 'tsm:vue'
 import { CWM_EDITING } from '../composables/editing'
@@ -19,9 +22,15 @@ import { setAttributeFromText } from '../composables/rowContent'
 import { headAttributeName } from '../composables/fieldDefaults'
 
 const props = defineProps<{
+  /** The file shown - or, over the workspace, the files */
   resource: any
   version?: number
+  /** Files shown paler: those the resource filter leaves out */
+  dimmed?: (resource: any) => boolean
 }>()
+
+/** The files shown, one under the other */
+const files = computed<any[]>(() => (Array.isArray(props.resource) ? props.resource : props.resource ? [props.resource] : []).map(r => toRaw(r)))
 
 const emit = defineEmits<{ menu: [object: any, event: MouseEvent] }>()
 
@@ -109,9 +118,23 @@ const rows = computed<Row[]>(() => {
       for (const c of kids) visit(c, depth + 1, featureName(c))
     }
   }
-  if (props.resource) visit(props.resource, 0, '')
+  for (const file of files.value) visit(file, 0, '')
   return out
 })
+
+/** Whether the row lies in a file the resource filter leaves out */
+function isDimmed(row: { object: any }): boolean {
+  if (!props.dimmed || !row.object) return false
+  const raw = toRaw(row.object)
+  return props.dimmed(isResource(raw) ? raw : raw.eResource?.())
+}
+
+/** The test key of a file row: "file" alone, its name among several */
+function fileTestKey(o: any): string {
+  if (files.value.length < 2 || !o) return 'file'
+  const uri = String(toRaw(o).getURI?.()?.toString?.() ?? '')
+  return `file@${uri.split('/').pop() || uri}`
+}
 
 function featureName(o: any): string {
   return String(toRaw(o).eContainingFeature?.()?.getName?.() ?? '')
@@ -123,10 +146,11 @@ function toggle(row: Row): void {
 }
 
 /* The file and its roots start open; the selection's way is unfolded whenever it changes */
-watch(() => props.resource, r => {
-  if (!r) return
-  expanded.add(keyOf(r))
-  for (const root of childrenOf(r)) expanded.add(keyOf(root))
+watch(files, list => {
+  for (const r of list) {
+    expanded.add(keyOf(r))
+    for (const root of childrenOf(r)) expanded.add(keyOf(root))
+  }
 }, { immediate: true })
 
 const selected = computed(() => editing.selected.value)
@@ -216,10 +240,10 @@ defineExpose({ startRename, expand })
       v-for="row in rows"
       :key="row.key"
       class="row"
-      :class="{ section: !!row.section, selected: row.object && row.object === selected, file: row.object && isResource(row.object) }"
+      :class="{ section: !!row.section, selected: row.object && row.object === selected, file: row.object && isResource(row.object), dimmed: isDimmed(row) }"
       :style="{ paddingLeft: `${0.4 + row.depth * 1.1}rem` }"
       :data-key="row.key"
-      :data-testid="row.section ? `cwm.Model.Tree.Section@${row.section}` : `cwm.Model.Tree.Item@${row.object && !isResource(row.object) ? objectSlug(row.object) : 'file'}`"
+      :data-testid="row.section ? `cwm.Model.Tree.Section@${row.section}` : `cwm.Model.Tree.Item@${row.object && !isResource(row.object) ? objectSlug(row.object) : fileTestKey(row.object)}`"
       role="treeitem"
       :aria-expanded="row.hasChildren ? expanded.has(row.key) : undefined"
       @click="row.object ? editing.select(row.object) : toggle(row)"
@@ -275,6 +299,10 @@ defineExpose({ startRename, expand })
 </template>
 
 <style scoped>
+.row.dimmed {
+  opacity: 0.5;
+}
+
 .model-tree {
   height: 100%;
   overflow: auto;

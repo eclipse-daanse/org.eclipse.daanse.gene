@@ -56,6 +56,8 @@ const props = defineProps<{
   hideTypeTag?: (object: EObject) => boolean
   /** Entries the hosting view is not about - shown paler */
   nodeDimmed?: (object: EObject) => boolean
+  /** Resources the hosting view filters out - shown paler */
+  resourceDimmed?: (resource: any) => boolean
   /** Classes the hosting view is about - offered first under "Add Child", the rest by model */
   preferredClass?: (eClass: EClass) => boolean
 }>()
@@ -1490,7 +1492,9 @@ watch(ctxSelectedObject, (obj) => {
               'tree-node--resource': node.kind === 'resource',
               'tree-node--invalid-drop': node.key === invalidDropKey,
               'tree-node--current': node.key === currentKey,
-              'tree-node--dimmed': node.kind !== 'resource' && !!nodeDimmed && nodeDimmed(node.data)
+              'tree-node--dimmed': node.kind === 'resource'
+                ? !!resourceDimmed && resourceDimmed(node.resource)
+                : !!nodeDimmed && nodeDimmed(node.data)
             }"
             :data-node-key="node.key"
             :data-testid="node.kind !== 'resource' && nodeTestId ? nodeTestId(node.data) : undefined"

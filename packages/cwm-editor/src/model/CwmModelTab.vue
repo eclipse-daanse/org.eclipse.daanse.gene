@@ -8,6 +8,10 @@
  *
  * The document is the instance document the loader made for this tab, so
  * saving and validation work as in the other editors.
+ *
+ * In a CWM workspace the editor spans all its files (`workspace`): the tree
+ * shows the files the resource filter names (none named: all), the others
+ * paler; the guide works in the file of what it is used on.
  */
 import { computed, inject, onBeforeUnmount, provide, ref, shallowRef, toRaw, watch } from 'tsm:vue'
 import { ContextMenu } from 'tsm:primevue'
@@ -24,8 +28,14 @@ import { displayName } from '../composables/contextView'
 import { isDrawablePackage, isPackage, packageOf, topPackages } from '../modeling/coreTools'
 import { guideFor, runStep, type GuideStep } from './guide'
 import { registerModelTools } from './modelToolbar'
+import ResourceFilterBar from '../components/ResourceFilterBar.vue'
+import { CWM_RESOURCE_FILTER, useWorkspaceResources } from '../composables/resourceFilter'
 
-const props = defineProps<{ tabId: string }>()
+const props = defineProps<{
+  tabId: string
+  /** The editor over all files of the workspace, filtered by resource */
+  workspace?: boolean
+}>()
 
 const tsm = inject<any>('tsm')
 const trees = tsm?.getService('ui.instance-tree.composables')
@@ -38,12 +48,18 @@ if (ctx && contexts?.EDITOR_CONTEXT_KEY) provide(contexts.EDITOR_CONTEXT_KEY, ct
 const TabLayout = tsm?.getService('ui.layout.components')?.EditorTabLayout ?? null
 const PropertiesPanel = tsm?.getService('ui.properties-panel.components')?.PropertiesPanel ?? null
 
-/** The tab's resource: the first the document holds */
-const resource = shallowRef<any>(null)
-watch(() => tabDocument?.resources?.value, list => { resource.value = list?.[0] ?? null }, { immediate: true })
+/* The files: the tab's one, or - over the workspace - those the filter shows */
+const ws = useWorkspaceResources(tabDocument, props.tabId, !!props.workspace)
+provide(CWM_RESOURCE_FILTER, ws.filterPaths)
 
 const version = computed<number>(() => ctx?.version?.value ?? 0)
 const selected = computed(() => toRaw(ctx?.selectedObject?.value ?? null))
+
+/** The file worked in: the selection's, if shown, else the first shown */
+const resource = computed<any>(() => {
+  const own = selected.value?.eResource?.()
+  return own && ws.shownSet.value.has(toRaw(own)) ? toRaw(own) : ws.shown.value[0] ?? null
+})
 
 /**
  * Selects like a click in the instance tree. The tree's node cache is a
@@ -164,9 +180,11 @@ onBeforeUnmount(registerModelTools(props.tabId, {
       :default-right="380"
     >
       <template #left>
-        <ModelTree ref="tree" :resource="resource" :version="version" @menu="openMenu" />
+        <ModelTree ref="tree" :resource="workspace ? ws.resources.value : resource" :dimmed="workspace ? ws.resourceDimmed : undefined" :version="version" @menu="openMenu" />
       </template>
       <template #center>
+       <div class="center-col">
+        <ResourceFilterBar v-if="workspace" :resources="ws.resources.value" :paths="ws.filterPaths.value" test-id="cwm.ModelEditor.Resources" @change="ws.setFilter" />
         <div class="pane" data-testid="cwm.ModelEditor.Panel">
           <template v-if="panel">
             <div class="panel-head">
@@ -186,6 +204,7 @@ onBeforeUnmount(registerModelTools(props.tabId, {
             <p>Noch kein Paket. Im Modellbaum links über „+“ oder die rechte Maustaste ein Paket anlegen – hier erscheint dann sein Klassendiagramm.</p>
           </div>
         </div>
+       </div>
       </template>
       <template v-if="PropertiesPanel" #right>
         <div class="properties" data-testid="cwm.ModelEditor.Properties">
@@ -210,6 +229,18 @@ onBeforeUnmount(registerModelTools(props.tabId, {
 
 .properties {
   overflow: auto;
+}
+
+.center-col {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.center-col > .pane {
+  flex: 1 1 auto;
+  height: auto;
 }
 
 .pane {

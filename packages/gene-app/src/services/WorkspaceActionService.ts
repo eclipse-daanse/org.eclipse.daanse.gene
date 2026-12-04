@@ -54,7 +54,6 @@ export interface WorkspaceActionService {
   /** The CWM model editor: model tree with guide, properties, text or diagram below */
   openCwmModelEditor?(entry: FileEntryLike, content: string): Promise<void>
   /** The CWM map: the modeling path's stations and what is missing */
-  openCwmMapEditor?(entry: FileEntryLike, content: string): Promise<void>
   /** An aspect view of a CWM model (responsible parties, taxonomy …): its elements above, overview below */
   openCwmAspectEditor?(aspect: string, entry: FileEntryLike, content: string): Promise<void>
   publishToAtlas(entry: FileEntryLike, content: string): void

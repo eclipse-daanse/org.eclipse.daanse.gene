@@ -358,6 +358,10 @@ echter Wizard nur beim Anlegen eines neuen Modells.
 
 ### Prototyp Landkarte (umgesetzt 2026-11-03)
 
+> **Stand 4.12.2026:** Die Landkarte eines einzelnen XMI (Editorart `cwm-map`)
+> ist entfernt. `CwmMapTab` ist nur noch die Übersicht im CWM-Workspace,
+> siehe `cwm-workspace-uebersicht.md`.
+
 - Editor-Art `cwm-map` „CWM-Landkarte“ (`gene-app/src/editors/cwmMapView.ts`,
   Tab `cwm-map:<pfad>`, Menü „cwm-map“), `cwm-editor/src/map/`:
   `stations.ts` (Stationen mit Zählungen, Regeln und Einstiegsobjekt als

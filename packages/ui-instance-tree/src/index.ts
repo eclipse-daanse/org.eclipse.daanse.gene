@@ -47,7 +47,13 @@ export {
   instanzTabGeschlossen,
   instanzTabUngesichertReferenziert,
   offeneInstanzTabIds,
-  geteiltesModellUebernehmen
+  geteiltesModellUebernehmen,
+  workspaceDokument,
+  heldResource,
+  setWorkspaceFile,
+  getWorkspaceFile,
+  isWorkspaceView,
+  WORKSPACE_DOCUMENT_ID
 } from './composables/tabDokumente'
 export { createMetamodelContext } from './context/metamodelContext'
 
@@ -182,6 +188,12 @@ import {
   instanzTabUngesichertReferenziert,
   offeneInstanzTabIds,
   geteiltesModellUebernehmen,
+  workspaceDokument,
+  heldResource,
+  setWorkspaceFile,
+  getWorkspaceFile,
+  isWorkspaceView,
+  WORKSPACE_DOCUMENT_ID,
   setDocumentResourceWatcher
 } from './composables/tabDokumente'
 import { createMetamodelContext } from './context/metamodelContext'
@@ -381,6 +393,13 @@ export async function activate(context: ModuleContext): Promise<void> {
     instanzTabUngesichertReferenziert,
     offeneInstanzTabIds,
     geteiltesModellUebernehmen,
+    // The document of a CWM workspace: all its instance files
+    workspaceDokument,
+    heldResource,
+    setWorkspaceFile,
+    getWorkspaceFile,
+    isWorkspaceView,
+    WORKSPACE_DOCUMENT_ID,
     createInstanceContext,
     getSharedResourceSet,
     getObjectSourcePath,

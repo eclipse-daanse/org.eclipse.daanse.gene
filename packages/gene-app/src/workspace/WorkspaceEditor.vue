@@ -4,7 +4,9 @@
  * which state each part is, and the means to change that.
  *
  * Models and instances can be opened, added and removed. Below them come the
- * sections plugins contribute (`gene.workspace.sections`) - the Atlas
+ * sections plugins contribute (`gene.workspace.sections`), and below all
+ * sections the panels they contribute (`gene.workspace.panels`) - the CWM
+ * overview of all the workspace's resources - the Atlas
  * connections, when the Atlas plugin is loaded - with their own actions. The constraint files are those beside the
  * workspace file - they are opened here, not declared. Presentation (icons,
  * views, widgets, actions) stays in the settings dialog; this links there.
@@ -15,8 +17,8 @@
  * which files are missing, and a button to open it. Nothing else applies -
  * what is loaded or connected belongs to the open workspace.
  */
-import { computed, ref } from 'tsm:vue'
-import type { WorkspaceSectionAction } from 'gene-contracts'
+import { computed, ref, type Component } from 'tsm:vue'
+import type { WorkspaceFileTag, WorkspaceSectionAction } from 'gene-contracts'
 import type { EntryStatus, OverviewEntry, WorkspaceOverview } from '../services/workspaceOverview'
 
 export type SectionKind = 'model' | 'instance' | 'constraints' | 'resolver'
@@ -39,6 +41,10 @@ const props = defineProps<{
   templates?: ReadonlyArray<{ id: string; label: string; icon: string }>
   /** A message for the user, e.g. why a new file could not be created */
   notice?: string | null
+  /** Views of their own contributed by plugins (`gene.workspace.panels`), e.g. the CWM overview */
+  panels?: ReadonlyArray<{ id: string; component: Component; props: Record<string, unknown> }>
+  /** Tags plugins put at a file (`gene.workspace.fileTags`), e.g. the CWM aspects in a resource */
+  fileTags?: (kind: SectionKind, entry: OverviewEntry) => WorkspaceFileTag[]
 }>()
 
 const emit = defineEmits<{
@@ -73,11 +79,16 @@ const STATUS_LABEL: Record<EntryStatus, string> = {
  * only an EMF workspace lists them.
  */
 const isCwm = computed(() => /\.cws$/i.test(props.path))
+/** With a contributed panel (the CWM overview): the files on the left, the panel beside them */
+const splitView = computed(() => !!props.panels?.length)
 const fileSections = computed(() => [
   ...(isCwm.value
     ? []
     : [{ kind: 'model' as const, title: 'Modelle', icon: 'pi pi-sitemap', entries: props.overview.models, empty: 'Keine Modelle eingetragen.' }]),
-  { kind: 'instance' as const, title: 'Instanzen', icon: 'pi pi-file', entries: props.overview.instances, empty: 'Keine Instanzdateien eingetragen.' },
+  // In a CWM workspace its files are the resources
+  isCwm.value
+    ? { kind: 'instance' as const, title: 'Ressourcen', icon: 'pi pi-file', entries: props.overview.instances, empty: 'Keine Ressourcen eingetragen.' }
+    : { kind: 'instance' as const, title: 'Instanzen', icon: 'pi pi-file', entries: props.overview.instances, empty: 'Keine Instanzdateien eingetragen.' },
 ])
 
 /** Which section's "add" list is unfolded */
@@ -184,6 +195,7 @@ function tone(status: EntryStatus): string {
       <span>{{ notice }}</span>
     </p>
 
+    <div class="ws-body" :class="{ 'ws-body--split': splitView }">
     <div class="ws-sections">
       <!-- Models (EMF only) and instances: declared in the workspace file, can be added and removed -->
       <section
@@ -256,6 +268,21 @@ function tone(status: EntryStatus): string {
               <span class="ws-row-sub">
                 {{ entry.location }}<template v-if="entry.detail"> · {{ entry.detail }}</template>
               </span>
+              <span v-if="fileTags?.(section.kind, entry).length" class="ws-tags" :data-testid="`gene.WorkspaceEditor.${section.kind}.Tags@${entry.label}`">
+                <component
+                  :is="tag.open ? 'button' : 'span'"
+                  v-for="tag in fileTags(section.kind, entry)"
+                  :key="tag.label"
+                  :type="tag.open ? 'button' : undefined"
+                  class="ws-tag"
+                  :class="{ 'ws-tag--action': !!tag.open }"
+                  :title="tag.title"
+                  :data-testid="`gene.WorkspaceEditor.Tag@${tag.label}`"
+                  @click="tag.open?.()"
+                >
+                  <i v-if="tag.icon" :class="tag.icon"></i>{{ tag.label }}
+                </component>
+              </span>
             </div>
             <span v-if="showsStatus(entry.status)" class="ws-status" :class="`ws-status--${tone(entry.status)}`">{{ STATUS_LABEL[entry.status] }}</span>
             <button
@@ -275,8 +302,8 @@ function tone(status: EntryStatus): string {
         <p v-else class="ws-empty">{{ section.empty }}</p>
       </section>
 
-      <!-- Constraint files: those beside the .wsp -->
-      <section class="ws-section" data-testid="gene.WorkspaceEditor.constraints">
+      <!-- Constraint files: those beside the .wsp - a CWM workspace has none -->
+      <section v-if="!isCwm" class="ws-section" data-testid="gene.WorkspaceEditor.constraints">
         <div class="ws-section-head">
           <i class="pi pi-check-square"></i>
           <span class="ws-section-title">Constraints</span>
@@ -363,6 +390,14 @@ function tone(status: EntryStatus): string {
         <p v-else class="ws-empty">Keine Resolver - Modelle werden nur aus den eingetragenen Dateien geladen.</p>
       </section>
     </div>
+
+    <!-- Contributed panels (gene.workspace.panels): the overview of all resources, beside the files -->
+    <div v-if="panels?.length" class="ws-panels">
+      <div v-for="panel in panels" :key="panel.id" class="ws-panel" :data-testid="`gene.WorkspaceEditor.Panel.${panel.id}`">
+        <component :is="panel.component" v-bind="panel.props" />
+      </div>
+    </div>
+    </div>
   </div>
 </template>
 
@@ -436,6 +471,79 @@ function tone(status: EntryStatus): string {
   background: var(--primary-color);
   border-color: var(--primary-color);
   color: var(--primary-color-text, #fff);
+}
+
+.ws-body {
+  container-type: inline-size;
+}
+
+/* The files in a narrow column, the overview beside them */
+.ws-body--split {
+  display: grid;
+  grid-template-columns: minmax(16rem, 22rem) minmax(0, 1fr);
+  align-items: start;
+}
+
+.ws-body--split .ws-sections {
+  grid-template-columns: minmax(0, 1fr);
+  padding-right: 0;
+}
+
+@container (max-width: 56rem) {
+  .ws-body--split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ws-body--split .ws-sections {
+    padding-right: 1.25rem;
+  }
+}
+
+.ws-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-top: 0.25rem;
+}
+
+.ws-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.7rem;
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  border: 1px solid var(--surface-border);
+  color: var(--text-color-secondary);
+  white-space: nowrap;
+}
+
+.ws-tag--action {
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.7rem;
+}
+
+.ws-tag--action:hover {
+  border-color: var(--primary-color);
+  color: var(--primary-color);
+}
+
+.ws-tag .pi {
+  font-size: 0.65rem;
+}
+
+.ws-panels {
+  padding: 1rem 1.25rem 1.5rem;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.ws-panel {
+  min-width: 0;
 }
 
 .ws-sections {

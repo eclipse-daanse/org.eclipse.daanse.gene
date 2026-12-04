@@ -10,6 +10,8 @@ import type { EClass, EObject } from '@emfts/core';
 import { FennecuiPackage } from './FennecuiPackage.js';
 import type { EditorConfig } from './EditorConfig.js';
 import { EditorConfigImpl } from './EditorConfigImpl.js';
+import type { CwmWorkspaceConfig } from './CwmWorkspaceConfig.js';
+import { CwmWorkspaceConfigImpl } from './CwmWorkspaceConfigImpl.js';
 import type { FieldRule } from './FieldRule.js';
 import { FieldRuleImpl } from './FieldRuleImpl.js';
 import type { ModelSource } from './ModelSource.js';
@@ -140,6 +142,13 @@ export class FennecuiFactory extends BasicEFactory {
    */
   createEditorConfig(): EditorConfig {
     return new EditorConfigImpl();
+  }
+
+  /**
+   * Create a new CwmWorkspaceConfig instance
+   */
+  createCwmWorkspaceConfig(): CwmWorkspaceConfig {
+    return new CwmWorkspaceConfigImpl();
   }
 
   /**
@@ -513,6 +522,8 @@ export class FennecuiFactory extends BasicEFactory {
     switch (eClass.getName()) {
       case 'EditorConfig':
         return this.createEditorConfig();
+      case 'CwmWorkspaceConfig':
+        return this.createCwmWorkspaceConfig();
       case 'FieldRule':
         return this.createFieldRule();
       case 'ModelSource':

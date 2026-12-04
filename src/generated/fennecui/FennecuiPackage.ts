@@ -92,6 +92,8 @@ export class FennecuiPackage extends BasicEPackage {
     EDITOR_CONFIG__ATLAS_CONNECTIONS: null as unknown as EAttribute | EReference,
     EDITOR_CONFIG__CUSTOM_ICON_LIBRARIES: null as unknown as EAttribute | EReference,
     EDITOR_CONFIG__FIELD_RULES: null as unknown as EAttribute | EReference,
+    CWM_WORKSPACE_CONFIG: null as unknown as EClass,
+    CWM_WORKSPACE_CONFIG__ASPECTS: null as unknown as EAttribute | EReference,
     FIELD_RULE: null as unknown as EClass,
     FIELD_RULE__CLASS_NS_URI: null as unknown as EAttribute | EReference,
     FIELD_RULE__CLASS_NAME: null as unknown as EAttribute | EReference,
@@ -767,6 +769,23 @@ export class FennecuiPackage extends BasicEPackage {
     editorConfig_fieldRules.setUpperBound(-1);
     editorConfigClass.getEStructuralFeatures().push(editorConfig_fieldRules);
     FennecuiPackage.Literals.EDITOR_CONFIG__FIELD_RULES = editorConfig_fieldRules;
+
+    // Create CwmWorkspaceConfig class
+    const cwmWorkspaceConfigClass = new BasicEClass();
+    cwmWorkspaceConfigClass.setName('CwmWorkspaceConfig');
+    cwmWorkspaceConfigClass.setAbstract(false);
+    cwmWorkspaceConfigClass.setInterface(false);
+    this.getEClassifiers().push(cwmWorkspaceConfigClass);
+    cwmWorkspaceConfigClass.setEPackage(this);
+    FennecuiPackage.Literals.CWM_WORKSPACE_CONFIG = cwmWorkspaceConfigClass;
+
+    // Create aspects feature
+    const cwmWorkspaceConfig_aspects = new BasicEAttribute();
+    cwmWorkspaceConfig_aspects.setName('aspects');
+    cwmWorkspaceConfig_aspects.setLowerBound(0);
+    cwmWorkspaceConfig_aspects.setUpperBound(-1);
+    cwmWorkspaceConfigClass.getEStructuralFeatures().push(cwmWorkspaceConfig_aspects);
+    FennecuiPackage.Literals.CWM_WORKSPACE_CONFIG__ASPECTS = cwmWorkspaceConfig_aspects;
 
     // Create FieldRule class
     const fieldRuleClass = new BasicEClass();
@@ -5116,6 +5135,7 @@ export class FennecuiPackage extends BasicEPackage {
     // ============================================
     // Set ESuperTypes (must be done after all classes are created)
     // ============================================
+    (FennecuiPackage.Literals.CWM_WORKSPACE_CONFIG as BasicEClass).getESuperTypes().push(FennecuiPackage.Literals.EDITOR_CONFIG);
     (FennecuiPackage.Literals.UTF8_ICON as BasicEClass).getESuperTypes().push(FennecuiPackage.Literals.ICON_SPEC);
     (FennecuiPackage.Literals.LIBRARY_ICON as BasicEClass).getESuperTypes().push(FennecuiPackage.Literals.ICON_SPEC);
     (FennecuiPackage.Literals.QUICK_ACTION as BasicEClass).getESuperTypes().push(FennecuiPackage.Literals.ABSTRACT_ACTION);
@@ -5161,6 +5181,7 @@ export class FennecuiPackage extends BasicEPackage {
     (FennecuiPackage.Literals.EDITOR_CONFIG__ATLAS_CONNECTIONS as BasicEReference).setEType(FennecuiPackage.Literals.ATLAS_CONNECTION);
     (FennecuiPackage.Literals.EDITOR_CONFIG__CUSTOM_ICON_LIBRARIES as BasicEReference).setEType(FennecuiPackage.Literals.CUSTOM_ICON_DEFINITION);
     (FennecuiPackage.Literals.EDITOR_CONFIG__FIELD_RULES as BasicEReference).setEType(FennecuiPackage.Literals.FIELD_RULE);
+    (FennecuiPackage.Literals.CWM_WORKSPACE_CONFIG__ASPECTS as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
     (FennecuiPackage.Literals.FIELD_RULE__CLASS_NS_URI as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
     (FennecuiPackage.Literals.FIELD_RULE__CLASS_NAME as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);
     (FennecuiPackage.Literals.FIELD_RULE__ATTRIBUTE_NAME as BasicEAttribute).setEType(getEcorePackage().getEClassifier('EString')!);

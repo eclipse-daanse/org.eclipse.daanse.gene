@@ -148,6 +148,72 @@ export function instanzTabDokument(tabId: string): SharedState {
   return dokument
 }
 
+/* ── the workspace document ─────────────────────────────────────── */
+
+/**
+ * The document of a CWM workspace: all its instance files, loaded when it
+ * opens and let go when it is left. No tab shows it; the workspace overview
+ * reads it, and a view of one of its files works on the file's resource here
+ * instead of loading a copy (see `geteiltesModellUebernehmen`).
+ */
+export const WORKSPACE_DOCUMENT_ID = 'workspace'
+
+export function workspaceDokument(): SharedState {
+  return instanzTabDokument(WORKSPACE_DOCUMENT_ID)
+}
+
+/** The workspace file - the "file" of the views over the whole workspace (`<editor>:<workspace file>`) */
+let workspaceFile: string | null = null
+
+export function setWorkspaceFile(path: string | null): void {
+  workspaceFile = path
+}
+
+/** The workspace file of the open CWM workspace, or null */
+export function getWorkspaceFile(): string | null {
+  return workspaceFile
+}
+
+/** Views mirroring the workspace document, and how to stop */
+const mirrors = new Map<string, WatchStopHandle>()
+
+/**
+ * A view over the whole workspace - a CWM aspect over all its files: it holds
+ * the resources of the workspace document, as they come and go.
+ */
+function mirrorWorkspace(tabId: string): boolean {
+  // A workspace without files yet still has its document - files created later appear
+  const ws = workspaceDokument()
+  const dokument = instanzTabDokument(tabId)
+  if (!mirrors.has(tabId)) {
+    mirrors.set(tabId, watch(
+      () => [...ws.resources.value],
+      list => {
+        dokument.instance.setResources(list.map(r => toRaw(r)))
+        dokument.instance.triggerUpdate()
+      },
+      { immediate: true, flush: 'sync' }
+    ))
+  }
+  return true
+}
+
+/** Whether a tab is a view over the whole workspace */
+export function isWorkspaceView(tabId: string): boolean {
+  return !!workspaceFile && tabId !== WORKSPACE_DOCUMENT_ID && pathOf(tabId) === workspaceFile
+}
+
+const uriOf = (r: Resource): string => String((toRaw(r) as any).getURI?.()?.toString?.() ?? '')
+
+/** The resource of a file some document already holds - to be shared, not loaded again */
+export function heldResource(filePath: string): Resource | null {
+  for (const d of dokumente.values()) {
+    const found = d.resources.value.find(r => uriOf(r) === filePath)
+    if (found) return toRaw(found)
+  }
+  return null
+}
+
 /* ── one model per file for the CWM views ───────────────────────── */
 
 /** The editors whose tabs of one file share one model: the CWM views */
@@ -167,10 +233,11 @@ function pathOf(tabId: string): string {
  * it has to be loaded.
  */
 export function geteiltesModellUebernehmen(tabId: string): boolean {
-  if (!sharesModel(tabId)) return false
+  if (isWorkspaceView(tabId)) return mirrorWorkspace(tabId)
+  const path = pathOf(tabId)
+  if (!sharesModel(tabId)) return takeFromWorkspace(tabId, path)
   const own = dokumente.get(tabId)
   if (own?.resources.value.length) return true
-  const path = pathOf(tabId)
   for (const [id, other] of dokumente) {
     if (id === tabId || !sharesModel(id) || pathOf(id) !== path || !other.resources.value.length) continue
     const dokument = instanzTabDokument(tabId)
@@ -181,7 +248,24 @@ export function geteiltesModellUebernehmen(tabId: string): boolean {
     dokument.instance.triggerUpdate()
     return true
   }
-  return false
+  return takeFromWorkspace(tabId, path)
+}
+
+/**
+ * A view of a file of the workspace - any view, not only the CWM ones - works
+ * on the file's resource of the workspace document.
+ */
+function takeFromWorkspace(tabId: string, path: string): boolean {
+  if (tabId === WORKSPACE_DOCUMENT_ID) return false
+  const own = dokumente.get(tabId)
+  if (own?.resources.value.length) return false
+  const found = dokumente.get(WORKSPACE_DOCUMENT_ID)?.resources.value.find(r => uriOf(r) === path)
+  if (!found) return false
+  const dokument = instanzTabDokument(tabId)
+  dokument.instance.setResources([toRaw(found)])
+  dokument.instance.setActiveResource(toRaw(found))
+  dokument.instance.triggerUpdate()
+  return true
 }
 
 /* A view letting a resource go leaves it in the ResourceSet while another view still shows it */
@@ -202,6 +286,8 @@ export function instanzTabIstGeladen(tabId: string): boolean {
  * ResourceSet - except those another view still shows.
  */
 export function instanzTabGeschlossen(tabId: string): void {
+  mirrors.get(tabId)?.()
+  mirrors.delete(tabId)
   unfollow(tabId)
   dokumente.get(tabId)?.instance.clearResources()
   if (dokumente.delete(tabId)) dokumenteVersion.value++
