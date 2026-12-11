@@ -66,6 +66,13 @@ const props = defineProps<{
    * it is clear where each child hangs. Entries with one feature stay as they are.
    */
   groupByFeature?: boolean
+  /**
+   * A rule of the hosting view on where an object may live, beyond what the
+   * metamodel's types allow: the reason it may not go into `container`
+   * (null: the resource's top level), or null when it may. Moving and
+   * pasting honour it - the object then stays where it was.
+   */
+  placementRule?: (object: EObject, container: EObject | null) => string | null
 }>()
 
 /** "Type: name" without the type, when the type goes into a tag */
@@ -459,18 +466,33 @@ function onNodeDragEnter(e: any) {
   if (target?.kind === 'feature') {
     // A group entry takes what its owner takes in that feature
     const dragged = resolveDraggingObject()
-    const ok = !!dragged && ((ctx as any).canDropInto?.(dragged, target.owner)?.refs ?? []).some((r: any) => toRaw(r) === toRaw(target.ref))
+    const ok = !!dragged && !refusal(dragged, target.owner) && ((ctx as any).canDropInto?.(dragged, target.owner)?.refs ?? []).some((r: any) => toRaw(r) === toRaw(target.ref))
     invalidDropKey.value = ok ? null : target.key
     return
   }
   if (!target || target.kind === 'resource' || !target.data) { invalidDropKey.value = null; return }
   const dragged = resolveDraggingObject()
   if (!dragged) { invalidDropKey.value = null; return }
-  const beside = (ctx as any).canMoveBeside?.(dragged, target.data)?.ok ?? true
-  const into = (ctx as any).canDropInto?.(dragged, target.data)?.ok ?? false
+  const beside = ((ctx as any).canMoveBeside?.(dragged, target.data)?.ok ?? true) && !refusal(dragged, containerBeside(target.data))
+  const into = ((ctx as any).canDropInto?.(dragged, target.data)?.ok ?? false) && !refusal(dragged, target.data)
   invalidDropKey.value = (beside || into) ? null : target.key
 }
 function clearDragFeedback() { invalidDropKey.value = null }
+
+/** The view's reason the object may not go into the container - or null */
+function refusal(object: any, container: any): string | null {
+  return props.placementRule ? props.placementRule(toRaw(object), container ? toRaw(container) : null) : null
+}
+
+/** The container an object would get placed beside `target` */
+function containerBeside(target: any): any {
+  return toRaw(target)?.eContainer?.() ?? null
+}
+
+/** The object on the clipboard, for the view's rule */
+function clipboardObject(): any {
+  return (ctx as any).clipboard?.value?.element ?? null
+}
 
 /** Perform a move + FLIP animation (snapshots positions just before the change). */
 function performMove(fn: () => boolean) {
@@ -489,6 +511,8 @@ function onTreeNodeDrop(event: any) {
 
   // Dropped onto a feature group → into its owner, in that feature
   if (dropNode.kind === 'feature') {
+    const no = refusal(draggedObj, dropNode.owner)
+    if (no) { showDropMessage(no); return }
     const res = (ctx as any).canDropInto?.(draggedObj, dropNode.owner) ?? { ok: false, refs: [] }
     const ref = (res.refs ?? []).find((r: any) => toRaw(r) === toRaw(dropNode.ref))
     if (!ref) { showDropMessage(res.reason ?? `Passt nicht in „${dropNode.label}“.`); return }
@@ -498,6 +522,8 @@ function onTreeNodeDrop(event: any) {
 
   // Dropped onto a resource → make it a root of that resource (any type allowed)
   if (dropNode.kind === 'resource') {
+    const no = refusal(draggedObj, null)
+    if (no) { showDropMessage(no); return }
     performMove(() => !!(ctx as any).moveToResource?.(draggedObj, dropNode.resource))
     return
   }
@@ -506,6 +532,8 @@ function onTreeNodeDrop(event: any) {
   const zone = getDropZone(event)
   if (zone === 'into') {
     // Drop INTO the target as a child — resolve the containment reference.
+    const no = refusal(draggedObj, dropNode.data)
+    if (no) { showDropMessage(no); return }
     const res = (ctx as any).canDropInto?.(draggedObj, dropNode.data) ?? { ok: false, refs: [] }
     if (!res.ok) { showDropMessage(res.reason); return }
     if (res.refs.length === 1) {
@@ -519,6 +547,8 @@ function onTreeNodeDrop(event: any) {
   // Dropped next to the target → reorder/move to that side (before/after)
   const check = (ctx as any).canMoveBeside?.(draggedObj, dropNode.data) ?? { ok: true }
   if (!check.ok) { showDropMessage(check.reason); return }
+  const no = refusal(draggedObj, containerBeside(dropNode.data))
+  if (no) { showDropMessage(no); return }
   performMove(() => !!(ctx as any).moveObjectBeside?.(draggedObj, dropNode.data, zone === 'after'))
 }
 
@@ -566,6 +596,8 @@ function handleClipboardShortcut(event: KeyboardEvent): void {
   } else if (taste === 'v') {
     if (resource) {
       if (!((ctx as any).canPasteIntoResource?.(resource)?.ok)) return
+      const no = clipboardObject() ? refusal(clipboardObject(), null) : null
+      if (no) { showDropMessage(no); event.preventDefault(); return }
       (ctx as any).pasteIntoResource?.(resource)
     } else {
       if (!objekt) return
@@ -622,6 +654,8 @@ function chooseIntoRef(ref: any) {
  * Einfügen stillschweigend die erste, und das war in CWM die falsche.
  */
 function pasteIntoObject(target: any): boolean {
+  const no = clipboardObject() ? refusal(clipboardObject(), target) : null
+  if (no) { showDropMessage(no); return false }
   const check = (ctx as any).canPasteInto?.(target) ?? { ok: false, refs: [] }
   if (!check.ok) { showDropMessage(check.reason); return false }
   if (check.refs.length > 1 && !check.origin) {
@@ -1128,7 +1162,11 @@ const contextMenuItems = computed(() => {
         label: paste.ok ? 'Paste' : `Paste (${paste.reason ?? 'nicht möglich'})`,
         icon: 'pi pi-clipboard',
         disabled: !paste.ok,
-        command: () => { (ctx as any).pasteIntoResource?.(res) }
+        command: () => {
+          const no = clipboardObject() ? refusal(clipboardObject(), null) : null
+          if (no) { showDropMessage(no); return }
+          (ctx as any).pasteIntoResource?.(res)
+        }
       },
       { separator: true },
       { label: 'Save…', icon: 'pi pi-save', command: () => eventBus?.emit('save-instances-request') },

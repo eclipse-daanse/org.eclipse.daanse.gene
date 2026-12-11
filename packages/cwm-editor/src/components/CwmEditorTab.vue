@@ -15,6 +15,7 @@
  * as context; filtered to one file, that file is the context and picking an
  * object of another file in the tree moves the filter there.
  */
+import { privilegePlacement } from '../composables/privileges'
 import { computed, inject, onBeforeUnmount, provide, ref, shallowRef, toRaw, watch } from 'tsm:vue'
 import CwmContextView from './CwmContextView.vue'
 import ResourceFilterBar from './ResourceFilterBar.vue'
@@ -198,6 +199,7 @@ function treeItemTestId(object: any): string {
             :node-dimmed="workspace ? objectDimmed : undefined"
             :resource-dimmed="workspace ? resourceDimmed : undefined"
             group-by-feature
+            :placement-rule="privilegePlacement"
           />
         </div>
       </template>

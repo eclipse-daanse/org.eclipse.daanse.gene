@@ -27,6 +27,7 @@
  * goes where the filters point: inside the filter objects, in the files
  * shown; a file without a place for it yet takes it at its top level.
  */
+import { privilegePlacement } from '../composables/privileges'
 import { computed, inject, onBeforeUnmount, provide, ref, shallowRef, toRaw, watch } from 'tsm:vue'
 import CwmContextView from '../components/CwmContextView.vue'
 import ResourceFilterBar from '../components/ResourceFilterBar.vue'
@@ -401,7 +402,7 @@ function treeItemTestId(object: any): string {
     >
       <template #left>
         <div class="tree" :data-testid="`${aspect.testId}.Tree`">
-          <component :is="InstanceTree" v-if="InstanceTree" :context="ctx" :node-test-id="treeItemTestId" :current-object="tabClasses.length ? detail : topObject" type-as-tag :hide-type-tag="inTree" :node-dimmed="treeDimmed" :resource-dimmed="resourceDimmed" :preferred-class="preferredClass" group-by-feature />
+          <component :is="InstanceTree" v-if="InstanceTree" :context="ctx" :node-test-id="treeItemTestId" :current-object="tabClasses.length ? detail : topObject" type-as-tag :hide-type-tag="inTree" :node-dimmed="treeDimmed" :resource-dimmed="resourceDimmed" :preferred-class="preferredClass" group-by-feature :placement-rule="privilegePlacement" />
         </div>
       </template>
       <template #center>

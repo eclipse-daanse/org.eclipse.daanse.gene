@@ -6,8 +6,10 @@
  * every responsible party of the model, with its path (its card on hover),
  * the actions it holds on the object already, the actions to grant (SELECT,
  * INSERT … on a table; EXECUTE on a procedure) and the names of the
- * privileges held and to be made. Responsible parties themselves are kept
- * in their own section only - the dialog makes none.
+ * privileges held and to be made. Responsible parties are kept in their own
+ * view ("Verantwortliche"): the dialog makes a new one only as a start - with
+ * the name typed in the search, ticked at once - and each line jumps to its
+ * party in that view, where it is filled in.
  *
  * For a table the privileges cover all columns, or only those picked (a
  * column's dialog starts with it); "weitergeben" is WITH GRANT OPTION.
@@ -31,6 +33,10 @@ import { isResponsibleParty, useCardHover } from '../composables/contactCard'
 import { attr, className, many } from '../composables/documentation'
 import { displayName, pathTo } from '../composables/contextView'
 import { CWM_EDITING } from '../composables/editing'
+import { CWM_JUMPS } from '../composables/jumps'
+import { createChild } from '../composables/childCreation'
+import { createAtRoot, setByName } from '../composables/creation'
+import { placementsFor } from '../aspects/placement'
 
 const props = defineProps<{
   /** Table, view, column or procedure */
@@ -40,6 +46,10 @@ const props = defineProps<{
 const emit = defineEmits<{ close: [] }>()
 
 const editing = inject(CWM_EDITING)!
+/* The jump to the responsible parties' view - where the view offers jumps */
+const jumps = inject(CWM_JUMPS, null)
+const PARTIES = 'parties'
+const canJump = !!jumps && jumps.current !== PARTIES
 
 const nameOf = (o: any) => String(attr(o, 'name') ?? '') || '(ohne Namen)'
 const pathText = (o: any) => pathTo(o).map(displayName).join(' › ')
@@ -133,6 +143,46 @@ function create(): void {
   emit('close')
 }
 
+/* ── a new responsible party, as a start ─────────────────────────── */
+
+const BUSINESSINFO_NS = 'http://www.omg.org/spec/CWM/1.1/foundation/businessinformation'
+
+/** ResponsibleParty: the class of the parties there are, else from the registry */
+function partyClass(): any | null {
+  const known = editing.objects.value.find(isResponsibleParty)
+  if (known) return toRaw(known).eClass()
+  const registry = toRaw(object)?.eResource?.()?.getResourceSet?.()?.getPackageRegistry?.()
+  return registry?.getEPackage?.(BUSINESSINFO_NS)?.getEClassifier?.('ResponsibleParty') ?? null
+}
+
+const canCreateParty = !!partyClass()
+
+/** Makes a responsible party where the file keeps them, named as typed in the search, and ticks it */
+function newParty(): void {
+  const eClass = partyClass()
+  if (!eClass) return
+  const name = filter.value.trim() || 'Neue Responsible Party'
+  const place = placementsFor(eClass, editing.objects.value, () => true)[0]
+  let created: any = null
+  editing.change(() => {
+    created = place?.feature
+      ? createChild(place.container, place.feature, eClass)
+      : createAtRoot(place?.container ?? toRaw(object).eResource(), eClass)
+    if (created) setByName(created, 'name', name)
+  })
+  if (!created) return
+  filter.value = ''
+  const line: Line = { party: toRaw(created), name, held: [], heldNames: [], actions: [], ticked: false }
+  existing.value.unshift(line)
+  toggle(existing.value[0]!)
+}
+
+/** Opens the party in the responsible parties' view - the dialog closes */
+function openParty(party: any): void {
+  emit('close')
+  void jumps?.open(PARTIES, party)
+}
+
 const hover = useCardHover()
 const { card, at } = hover
 </script>
@@ -198,6 +248,14 @@ const { card, at } = hover
                   @mouseenter="hover.show(l.party, $event)"
                   @mouseleave="hover.hide"
                 ><i class="pi pi-user"></i>{{ l.name }}</span>
+                <button
+                  v-if="canJump"
+                  type="button"
+                  class="jump"
+                  title="In „Verantwortliche“ öffnen und bearbeiten"
+                  :data-testid="`cwm.Editor.PrivilegeDialog.Row@${n}.Open`"
+                  @click.stop="openParty(l.party)"
+                ><i class="pi pi-external-link"></i></button>
                 <span class="path">{{ pathText(l.party) }}</span>
               </td>
               <td @click.stop>
@@ -220,13 +278,21 @@ const { card, at } = hover
               </td>
             </tr>
             <tr v-if="!lines.length" class="empty">
-              <td colspan="4">Keine Responsible Party gefunden – Responsible Parties werden in ihrer eigenen Sektion gepflegt.</td>
+              <td colspan="4">Keine Responsible Party gefunden{{ canCreateParty ? ' – „Neue Responsible Party“ legt eine an' : '' }}.</td>
             </tr>
           </tbody>
         </table>
       </div>
 
       <footer>
+        <button
+          v-if="canCreateParty"
+          type="button"
+          class="new-party"
+          :title="filter.trim() ? `Responsible Party „${filter.trim()}“ anlegen` : 'Neue Responsible Party anlegen'"
+          data-testid="cwm.Editor.PrivilegeDialog.NewParty"
+          @click="newParty"
+        ><i class="pi pi-user-plus"></i> {{ filter.trim() ? `„${filter.trim()}“ anlegen` : 'Neue Responsible Party' }}</button>
         <span class="count">{{ count }} {{ count === 1 ? 'Privileg' : 'Privileges' }} für {{ chosen.length }} {{ chosen.length === 1 ? 'Responsible Party' : 'Responsible Parties' }}</span>
         <button type="button" @click="emit('close')">Abbrechen</button>
         <button
@@ -592,5 +658,32 @@ footer button:disabled {
   margin: 0;
   max-width: none;
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+}
+
+.jump {
+  margin-left: 0.3rem;
+  padding: 0 0.2rem;
+  border: none;
+  background: none;
+  color: var(--text-color-secondary);
+  cursor: pointer;
+  visibility: hidden;
+}
+
+tr:hover .jump,
+.jump:focus-visible {
+  visibility: visible;
+}
+
+.jump:hover {
+  color: var(--primary-color);
+}
+
+.jump i {
+  font-size: 0.7rem;
+}
+
+.new-party {
+  margin-right: auto;
 }
 </style>

@@ -13,6 +13,7 @@
  * the others stand paler in the tree; picking an object of another file in
  * the tree moves the filter there.
  */
+import { privilegePlacement } from '../composables/privileges'
 import { computed, inject, onBeforeUnmount, provide, ref, toRaw, watch } from 'tsm:vue'
 import ModelingCanvas from './ModelingCanvas.vue'
 import { setCreatedHook } from '../composables/creation'
@@ -92,6 +93,7 @@ onBeforeUnmount(registerModelingTools(props.tabId, {
             :node-dimmed="workspace ? objectDimmed : undefined"
             :resource-dimmed="workspace ? resourceDimmed : undefined"
             group-by-feature
+            :placement-rule="privilegePlacement"
           />
         </div>
       </template>

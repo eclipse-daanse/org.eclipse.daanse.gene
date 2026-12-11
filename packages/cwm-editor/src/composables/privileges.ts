@@ -9,6 +9,7 @@
 import { toRaw } from 'tsm:vue'
 import { attr, className, many } from './documentation'
 import { createIn, setByName } from './creation'
+import { isResponsibleParty } from './contactCard'
 
 export const PRIVILEGE_NS = 'https://www.daanse.org/spec/org.eclipse.daanse.cwm.model.daanse.resource.relational.privilege'
 
@@ -210,4 +211,16 @@ export function setAction(privilege: any, action: string): void {
   setLiteral(privilege, 'action', action)
   const v = viewOf(privilege)
   setByName(privilege, 'name', privilegeName(action, v.target, v.columns))
+}
+
+/**
+ * Where a privilege may live (constraint P1 "GranteeIsAParty"): in a
+ * responsible party - its grantee - and nowhere else. The trees of the CWM
+ * views pass this as their placement rule; a privilege dragged or pasted
+ * elsewhere stays where it was. Null when the object may go into the container.
+ */
+export function privilegePlacement(object: any, container: any): string | null {
+  if (!isPrivilege(object)) return null
+  if (container && isResponsibleParty(container)) return null
+  return 'Ein Privilege gehört in eine Responsible Party – sie ist sein Grantee.'
 }
