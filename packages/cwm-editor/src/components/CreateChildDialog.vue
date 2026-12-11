@@ -11,7 +11,7 @@
  */
 import { computed, inject, ref, shallowRef, toRaw } from 'tsm:vue'
 import { Button, Dialog, Dropdown, InputText } from 'tsm:primevue'
-import { containmentFeatures, createChild, creatableGroups } from '../composables/childCreation'
+import { closestFeature, containmentFeatures, createChild, creatableGroups } from '../composables/childCreation'
 import { displayName } from '../composables/contextView'
 import { CWM_EDITING } from '../composables/editing'
 
@@ -71,7 +71,8 @@ function iconOf(c: any): { iconClass?: string; iconDataUrl?: string } | null {
 const packageOf = (c: any) => String(c.getEPackage?.()?.getName?.() ?? '')
 
 function pick(c: any): void {
-  const f = chosenFeature.value
+  // The class goes where it fits most closely - a column into a table's feature, even when ownedElement is chosen
+  const f = closestFeature(features.value, c, chosenFeature.value) ?? chosenFeature.value
   if (!f) return
   let created: any = null
   editing.change(() => { created = createChild(props.parent, f, c, props.index) })

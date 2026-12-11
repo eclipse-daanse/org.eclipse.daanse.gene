@@ -212,7 +212,7 @@ select:focus {
 }
 
 .mono {
-  font-family: 'JetBrains Mono', 'Fira Code', Consolas, monospace;
+  font-family: inherit;
 }
 
 .col-name {

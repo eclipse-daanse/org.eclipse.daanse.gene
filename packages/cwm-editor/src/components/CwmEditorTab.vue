@@ -197,6 +197,7 @@ function treeItemTestId(object: any): string {
             :context-menu-extras="treeMenuExtras"
             :node-dimmed="workspace ? objectDimmed : undefined"
             :resource-dimmed="workspace ? resourceDimmed : undefined"
+            group-by-feature
           />
         </div>
       </template>

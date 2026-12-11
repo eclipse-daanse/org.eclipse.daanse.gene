@@ -60,6 +60,12 @@ const props = defineProps<{
   resourceDimmed?: (resource: any) => boolean
   /** Classes the hosting view is about - offered first under "Add Child", the rest by model */
   preferredClass?: (eClass: EClass) => boolean
+  /**
+   * An entry whose children lie in more than one containment feature shows
+   * them under one group entry per feature (`feature`, `ownedElement` …), so
+   * it is clear where each child hangs. Entries with one feature stay as they are.
+   */
+  groupByFeature?: boolean
 }>()
 
 /** "Type: name" without the type, when the type goes into a tag */
@@ -187,7 +193,53 @@ function matchingNodes(nodes: any[], q: string): any[] {
   return out
 }
 
-const shownNodes = computed(() => (searchQuery.value ? matchingNodes(ctxTreeNodes.value, searchQuery.value) : ctxTreeNodes.value))
+const filteredNodes = computed(() => (searchQuery.value ? matchingNodes(ctxTreeNodes.value, searchQuery.value) : ctxTreeNodes.value))
+
+/* ── groups by containment feature (groupByFeature) ───────────────── */
+
+/** The keys of the group entries shown now - open unless closed by hand */
+const featureGroupKeys = new Set<string>()
+const closedFeatureGroups = ref(new Set<string>())
+
+/** The children of an entry, under one group entry per feature when they lie in several */
+function groupByFeatureIn(nodes: any[]): any[] {
+  return nodes.map(node => {
+    if (!node.children?.length) return node
+    const children = groupByFeatureIn(node.children)
+    if (node.kind === 'resource') return { ...node, children }
+    const byRef = new Map<any, any[]>()
+    for (const child of children) {
+      const ref = child.containmentRef ?? null
+      if (!byRef.has(ref)) byRef.set(ref, [])
+      byRef.get(ref)!.push(child)
+    }
+    if (byRef.size < 2) return { ...node, children }
+    const groups = [...byRef].map(([ref, items]) => {
+      const name = String(ref?.getName?.() ?? '')
+      const key = `${node.key}::${name}`
+      featureGroupKeys.add(key)
+      return {
+        kind: 'feature',
+        key,
+        label: name,
+        ref,
+        owner: node.data,
+        count: items.length,
+        children: items,
+        leaf: false,
+        selectable: false,
+        draggable: false
+      }
+    })
+    return { ...node, children: groups }
+  })
+}
+
+const shownNodes = computed(() => {
+  if (!props.groupByFeature) return filteredNodes.value
+  featureGroupKeys.clear()
+  return groupByFeatureIn(filteredNodes.value)
+})
 
 /** Expansion while searching: every entry above a hit */
 const searchExpandedKeys = computed(() => {
@@ -205,8 +257,27 @@ const searchExpandedKeys = computed(() => {
 })
 
 const treeExpandedKeys = computed({
-  get: () => (searchQuery.value ? searchExpandedKeys.value : ctxExpandedKeys.value),
-  set: (v) => { if (!searchQuery.value) ctxExpandedKeys.value = v }
+  get: () => {
+    const base = searchQuery.value ? searchExpandedKeys.value : ctxExpandedKeys.value
+    if (!props.groupByFeature) return base
+    void shownNodes.value
+    const open: Record<string, boolean> = { ...base }
+    for (const key of featureGroupKeys) if (!closedFeatureGroups.value.has(key)) open[key] = true
+    return open
+  },
+  set: (v: Record<string, boolean>) => {
+    if (props.groupByFeature) {
+      // Group entries keep their own open state; the rest goes to the tree
+      const closed = new Set(closedFeatureGroups.value)
+      const rest: Record<string, boolean> = {}
+      for (const [k, on] of Object.entries(v ?? {})) if (!featureGroupKeys.has(k)) rest[k] = on as boolean
+      for (const key of featureGroupKeys) { if (v?.[key]) closed.delete(key); else closed.add(key) }
+      closedFeatureGroups.value = closed
+      if (!searchQuery.value) ctxExpandedKeys.value = rest
+      return
+    }
+    if (!searchQuery.value) ctxExpandedKeys.value = v
+  }
 })
 const ctxSelectedNode = computed(() => ctx.selectedNode.value)
 const ctxAllPackages = computed(() => ctx.allPackages.value)
@@ -261,6 +332,7 @@ const contextMenu = ref<InstanceType<typeof ContextMenu> | null>(null)
 const ctxMenuNode = ref<any>(null)
 
 function onNodeContextMenu(node: any, event: MouseEvent) {
+  if (node?.kind === 'feature') return
   loadProjectMetamodels()
   ctxMenuNode.value = node
   ctx.selectNode(node)
@@ -384,6 +456,13 @@ function resolveDraggingObject(): any {
 // beside it NOR into it is possible (a fully invalid target).
 function onNodeDragEnter(e: any) {
   const target = e?.node
+  if (target?.kind === 'feature') {
+    // A group entry takes what its owner takes in that feature
+    const dragged = resolveDraggingObject()
+    const ok = !!dragged && ((ctx as any).canDropInto?.(dragged, target.owner)?.refs ?? []).some((r: any) => toRaw(r) === toRaw(target.ref))
+    invalidDropKey.value = ok ? null : target.key
+    return
+  }
   if (!target || target.kind === 'resource' || !target.data) { invalidDropKey.value = null; return }
   const dragged = resolveDraggingObject()
   if (!dragged) { invalidDropKey.value = null; return }
@@ -404,9 +483,18 @@ function onTreeNodeDrop(event: any) {
   const dragNode = event?.dragNode
   const dropNode = event?.dropNode
   const draggedObj = dragNode?.data
-  // Only object nodes are moved; resource nodes are not draggable
-  if (!draggedObj || dragNode?.kind === 'resource') return
+  // Only object nodes are moved; resource and group nodes are not draggable
+  if (!draggedObj || dragNode?.kind === 'resource' || dragNode?.kind === 'feature') return
   if (!dropNode || dropNode === dragNode) return
+
+  // Dropped onto a feature group → into its owner, in that feature
+  if (dropNode.kind === 'feature') {
+    const res = (ctx as any).canDropInto?.(draggedObj, dropNode.owner) ?? { ok: false, refs: [] }
+    const ref = (res.refs ?? []).find((r: any) => toRaw(r) === toRaw(dropNode.ref))
+    if (!ref) { showDropMessage(res.reason ?? `Passt nicht in „${dropNode.label}“.`); return }
+    performMove(() => !!(ctx as any).moveInto?.(draggedObj, dropNode.owner, ref))
+    return
+  }
 
   // Dropped onto a resource → make it a root of that resource (any type allowed)
   if (dropNode.kind === 'resource') {
@@ -1275,6 +1363,7 @@ function handleActionArtifact(artifact: any) {
  * Handle tree node selection
  */
 function handleNodeSelect(node: any) {
+  if (node?.kind === 'feature') return
   ctx.selectNode(node as any)
   // Resource nodes have no EObject payload — clear the object selection
   emit('object-select', node?.kind === 'resource' ? null : node.data)
@@ -1492,17 +1581,23 @@ watch(ctxSelectedObject, (obj) => {
               'tree-node--resource': node.kind === 'resource',
               'tree-node--invalid-drop': node.key === invalidDropKey,
               'tree-node--current': node.key === currentKey,
+              'tree-node--feature': node.kind === 'feature',
               'tree-node--dimmed': node.kind === 'resource'
                 ? !!resourceDimmed && resourceDimmed(node.resource)
-                : !!nodeDimmed && nodeDimmed(node.data)
+                : node.kind !== 'feature' && !!nodeDimmed && nodeDimmed(node.data)
             }"
             :data-node-key="node.key"
-            :data-testid="node.kind !== 'resource' && nodeTestId ? nodeTestId(node.data) : undefined"
-            :data-depth="node.kind !== 'resource' && nodeTestId ? depthOf(node.data) : undefined"
+            :data-testid="node.kind === 'feature' ? `gene.InstanceTree.Feature@${node.label}` : node.kind !== 'resource' && nodeTestId ? nodeTestId(node.data) : undefined"
+            :data-depth="!node.kind && nodeTestId ? depthOf(node.data) : undefined"
             :aria-current="node.key === currentKey ? 'true' : undefined"
             @contextmenu.prevent="onNodeContextMenu(node, $event)"
           >
-            <template v-if="node.kind === 'resource'">
+            <template v-if="node.kind === 'feature'">
+              <i class="node-icon node-icon--feature pi pi-folder"></i>
+              <span class="node-label node-label--feature" :title="`Feld „${node.label}“ von ${typeOf({ data: node.owner, label: '' }) || 'Element'}`">{{ node.label }}</span>
+              <span class="node-feature-count">{{ node.count }}</span>
+            </template>
+            <template v-else-if="node.kind === 'resource'">
               <i
                 class="node-icon node-icon--resource pi"
                 :class="node.loadedBecauseOf ? 'pi-link' : 'pi-box'"
@@ -1525,7 +1620,7 @@ watch(ctxSelectedObject, (obj) => {
               <span v-else class="node-label" :title="node.xmiId ? `XMI-ID: ${node.xmiId}` : undefined">{{ node.label }}</span>
             </template>
             <!-- The row's menu: right click, or the "more" button shown on hover -->
-            <span class="node-actions" @click.stop @dblclick.stop @mousedown.stop>
+            <span v-if="node.kind !== 'feature'" class="node-actions" @click.stop @dblclick.stop @mousedown.stop>
               <button class="node-action" title="Mehr" @click="onNodeContextMenu(node, $event)">
                 <i class="pi pi-ellipsis-h"></i>
               </button>
@@ -1799,6 +1894,27 @@ watch(ctxSelectedObject, (obj) => {
 .tree-node--dimmed:hover,
 .tree-node--current {
   opacity: 1;
+}
+
+/* A feature group (groupByFeature): quiet, it only says where the children below hang */
+.tree-node--feature .node-icon--feature {
+  font-size: 0.75rem;
+  opacity: 0.6;
+}
+
+.node-label--feature {
+  font-size: 0.8rem;
+  font-style: italic;
+  color: var(--text-color-secondary);
+}
+
+.node-feature-count {
+  margin-left: 0.35rem;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  color: var(--text-color-secondary);
+  background: var(--surface-ground, #f1f3f5);
 }
 
 /* The type as a tag right behind the name (typeAsTag) */

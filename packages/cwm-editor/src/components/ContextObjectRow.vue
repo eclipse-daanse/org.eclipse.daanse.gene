@@ -10,7 +10,7 @@
  * Rows stand one below the other, never inside each other; only the lines
  * tell the hierarchy.
  */
-import { computed, inject, nextTick, ref, toRaw } from 'tsm:vue'
+import { computed, inject, nextTick, ref, shallowRef, toRaw } from 'tsm:vue'
 import type { ContextRow } from '../composables/contextView'
 import { displayName, parentOf, shownByTable } from '../composables/contextView'
 import { className, isTable, objectSlug, tableView } from '../composables/documentation'
@@ -21,7 +21,8 @@ import { fieldFor, hiddenFieldCount, setAttributeFromText } from '../composables
 import { headAttributeName } from '../composables/fieldDefaults'
 import AttributesTable from './AttributesTable.vue'
 import CreateChildDialog from './CreateChildDialog.vue'
-import { containmentFeatures } from '../composables/childCreation'
+import { CWM_PREFERRED_CLASS, containmentFeatures, createChild, suggestedClasses } from '../composables/childCreation'
+import type { ClassSuggestion } from '../composables/childCreation'
 import ColumnsTable from './ColumnsTable.vue'
 import DiagramArea from './DiagramArea.vue'
 import ReferencesTable from './ReferencesTable.vue'
@@ -129,8 +130,107 @@ function createAfter(owner: any): void {
 
 /** A new child of the context object, at the end - below the view's last row */
 function createInContext(): void {
-  const context = props.row.ancestors[0] ?? null
+  const context = props.row.ancestors[0] ?? props.row.object
   if (context) creating.value = { parent: context }
+}
+
+/* ── classes offered right in a zone ──────────────────────────────── */
+
+/** Where a zone puts a new object: the parent, the features it can go into, the position, a sibling to take after */
+interface InsertTarget {
+  parent: any
+  features: any[]
+  index?: number
+  like?: any
+}
+
+/** A sibling of `owner`: before it (offset 0) or after it (offset 1) */
+function siblingTarget(owner: any, offset: number): InsertTarget | null {
+  const o = toRaw(owner)
+  const parent = parentOf(o)
+  const feature = o?.eContainingFeature?.()
+  if (!parent || !feature?.isMany?.()) return null
+  return { parent, features: [feature], index: parent.eGet(feature).indexOf(o) + offset, like: o }
+}
+
+function childTarget(): InsertTarget {
+  const o = props.row.object
+  return { parent: o, features: containmentFeatures(o), index: props.nextDepth > props.row.depth ? 0 : undefined }
+}
+
+function afterTarget(z: { owner: any; context: boolean }): InsertTarget | null {
+  return z.context ? { parent: z.owner, features: containmentFeatures(z.owner) } : siblingTarget(z.owner, 1)
+}
+
+/** The classes of the hosting view, if it names them */
+const preferredClass = inject(CWM_PREFERRED_CLASS, undefined)
+
+/** The zone under the mouse, and the classes it offers - read only then, not for every row */
+const hoverZone = shallowRef<{ key: string; target: InsertTarget | null } | null>(null)
+const zoneSuggestions = computed<ClassSuggestion[]>(() => {
+  void props.version
+  const t = hoverZone.value?.target
+  return t ? suggestedClasses(t.parent, t.features, editing.objects.value, t.like, preferredClass) : []
+})
+
+function enterZone(event: MouseEvent, key: string, target: InsertTarget | null): void {
+  hoverZone.value = { key, target }
+  pairZone(event, true)
+}
+
+function leaveZone(event: MouseEvent): void {
+  hoverZone.value = null
+  pairZone(event, false)
+}
+
+/** The classes shown in a zone: only in the one under the mouse */
+/**
+ * The view shows only this one element: its zones stay open, with their
+ * classes, so there is no need to find them by hovering
+ */
+const alone = computed(() => props.prevDepth === -1 && props.nextDepth === -1)
+
+type ZoneSuggestion = ClassSuggestion & { target: InsertTarget }
+
+const withTarget = (t: InsertTarget | null): ZoneSuggestion[] =>
+  t ? suggestedClasses(t.parent, t.features, editing.objects.value, t.like, preferredClass).map((s: ClassSuggestion) => ({ ...s, target: t })) : []
+
+/** Only for a single element: the classes of each of its zones, read up front */
+const pinnedSuggestions = computed<Record<string, ZoneSuggestion[]>>(() => {
+  void props.version
+  if (!alone.value) return {}
+  const out: Record<string, ZoneSuggestion[]> = {}
+  if (canHaveChildren.value) out.child = withTarget(childTarget())
+  for (const z of afterZones.value) out[`after-${z.level}`] = withTarget(afterTarget(z))
+  return out
+})
+
+/** Whether suggestion i is the first of its feature - where the feature's name goes */
+function featureStarts(list: ZoneSuggestion[], i: number): boolean {
+  return i === 0 || list[i - 1]?.feature !== list[i]?.feature
+}
+
+const suggestionsIn = (key: string): ZoneSuggestion[] => {
+  if (alone.value) return pinnedSuggestions.value[key] ?? []
+  const t = hoverZone.value?.target
+  return t && hoverZone.value?.key === key ? zoneSuggestions.value.map((s: ClassSuggestion) => ({ ...s, target: t })) : []
+}
+
+/** The icon the tree gives instances of a class */
+function classIcon(c: any): { iconClass?: string; iconDataUrl?: string } | null {
+  try {
+    return editing.iconFor({ eClass: () => c })
+  } catch {
+    return null
+  }
+}
+
+/** Creates an object of a suggested class right away, as the dialog would */
+function quickCreate(s: ZoneSuggestion): void {
+  const t = s.target
+  let created: any = null
+  editing.change(() => { created = createChild(t.parent, s.feature, s.eClass, t.index) })
+  if (created) editing.select(created)
 }
 
 /**
@@ -150,7 +250,11 @@ const afterZones = computed(() => {
     const feature = toRaw(owner)?.eContainingFeature?.()
     if (parentOf(owner) && feature?.isMany?.()) zones.push({ level, owner, context: false })
   }
-  if (props.nextDepth === -1 && owners[0] && containmentFeatures(owners[0]).length) zones.push({ level: 0, owner: owners[0], context: true })
+  if (props.row.depth === 0) {
+    // The context object's own row: "Kind" is its lower edge already - offer a sibling of it here
+    const o = owners[0]
+    if (parentOf(o) && toRaw(o)?.eContainingFeature?.()?.isMany?.()) zones.push({ level: 0, owner: o, context: false })
+  } else if (props.nextDepth === -1 && owners[0] && containmentFeatures(owners[0]).length) zones.push({ level: 0, owner: owners[0], context: true })
   return zones
 })
 
@@ -532,58 +636,103 @@ const shown = computed(() => {
       class="insert-zone gap-zone"
       :style="{ left: insertLeft, height: `${gap}px` }"
       :data-testid="`${id}.Insert`"
-      title="Neue Schwester an dieser Stelle"
+      title="Neues Geschwister an dieser Stelle"
       @click.self="createSibling"
-      @mouseenter="pairZone($event, true)"
-      @mouseleave="pairZone($event, false)"
+      @mouseenter="enterZone($event, 'gap', siblingTarget(row.object, 0))"
+      @mouseleave="leaveZone($event)"
     >
       <button
         type="button"
         class="insert"
-        title="Neue Schwester an dieser Stelle"
+        title="Neues Geschwister an dieser Stelle - Klasse wählen"
         :data-testid="`${id}.InsertSibling`"
         @click="createSibling"
-      ><i class="pi pi-plus"></i> Schwester</button>
+      ><i class="pi pi-plus"></i> Geschwister</button>
+      <span v-if="suggestionsIn('gap').length" class="insert-sep" aria-hidden="true"></span>
+      <!-- Each feature named ahead of its classes: where the new element hangs -->
+      <template v-for="(s, i) in suggestionsIn('gap')" :key="`gap-${s.eClass.getName()}`">
+        <span v-if="featureStarts(suggestionsIn('gap'), i)" class="suggestion-feature" :title="`Feld „${s.feature.getName()}“`">{{ s.feature.getName() }}</span>
+        <button
+          type="button"
+          class="insert suggestion"
+          :title="`Neues ${s.eClass.getName()} in ${s.feature.getName()}`"
+          @click.stop="quickCreate(s)"
+        >
+          <img v-if="classIcon(s.eClass)?.iconDataUrl" :src="classIcon(s.eClass)!.iconDataUrl" class="suggestion-icon" alt="" />
+          <i v-else :class="classIcon(s.eClass)?.iconClass || 'pi pi-file'" class="suggestion-icon"></i>
+          {{ s.eClass.getName() }}
+        </button>
+      </template>
     </div>
     <!-- The element's lower edge: hovering it offers a new child -->
     <div
       v-if="canHaveChildren"
       class="insert-zone child-zone"
-      :class="{ 'bottom-most': !afterZones.length }"
+      :class="{ 'bottom-most': !afterZones.length, pinned: alone }"
       :style="{ left: insertLeft, height: `${INSERT_ZONE}px`, bottom: `${afterZones.length * INSERT_ZONE}px` }"
       :data-testid="`${id}.InsertChildZone`"
       title="Neues Kind anlegen"
       @click.self="createChildOf"
-      @mouseenter="pairZone($event, true)"
-      @mouseleave="pairZone($event, false)"
+      @mouseenter="enterZone($event, 'child', childTarget())"
+      @mouseleave="leaveZone($event)"
     >
       <button
         type="button"
         class="insert"
-        title="Neues Kind anlegen"
+        title="Neues Kind anlegen - Klasse wählen"
         :data-testid="`${id}.InsertChild`"
         @click="createChildOf"
       ><i class="pi pi-plus"></i> Kind</button>
+      <span v-if="suggestionsIn('child').length" class="insert-sep" aria-hidden="true"></span>
+      <!-- Each feature named ahead of its classes: where the new element hangs -->
+      <template v-for="(s, i) in suggestionsIn('child')" :key="`child-${s.eClass.getName()}`">
+        <span v-if="featureStarts(suggestionsIn('child'), i)" class="suggestion-feature" :title="`Feld „${s.feature.getName()}“`">{{ s.feature.getName() }}</span>
+        <button
+          type="button"
+          class="insert suggestion"
+          :title="`Neues ${s.eClass.getName()} in ${s.feature.getName()}`"
+          @click.stop="quickCreate(s)"
+        >
+          <img v-if="classIcon(s.eClass)?.iconDataUrl" :src="classIcon(s.eClass)!.iconDataUrl" class="suggestion-icon" alt="" />
+          <i v-else :class="classIcon(s.eClass)?.iconClass || 'pi pi-file'" class="suggestion-icon"></i>
+          {{ s.eClass.getName() }}
+        </button>
+      </template>
     </div>
     <!-- Below it, for every element ending here without a sibling right below: a new sister after it, at its own level -->
     <div
       v-for="(z, k) in afterZones"
       :key="`after-${z.level}`"
       class="insert-zone after-zone"
-      :class="{ 'bottom-most': k === afterZones.length - 1 }"
+      :class="{ 'bottom-most': k === afterZones.length - 1, pinned: alone }"
       :style="{ left: levelLeft(z.level), height: `${INSERT_ZONE}px`, bottom: `${(afterZones.length - 1 - k) * INSERT_ZONE}px` }"
       :data-testid="z.context ? `${id}.InsertInContextZone` : `${id}.InsertAfterZone@${z.level}`"
-      :title="z.context ? `Neues Kind von ${displayName(z.owner)} anlegen` : `Neue Schwester nach ${displayName(z.owner)}`"
+      :title="z.context ? `Neues Kind von ${displayName(z.owner)} anlegen` : `Neues Geschwister nach ${displayName(z.owner)}`"
       @click.self="z.context ? createInContext() : createAfter(z.owner)"
-      @mouseenter="pairZone($event, true)"
-      @mouseleave="pairZone($event, false)"
+      @mouseenter="enterZone($event, `after-${z.level}`, afterTarget(z))"
+      @mouseleave="leaveZone($event)"
     >
       <button
         type="button"
         class="insert"
         :data-testid="z.context ? `${id}.InsertInContext` : `${id}.InsertAfter@${z.level}`"
         @click="z.context ? createInContext() : createAfter(z.owner)"
-      ><i class="pi pi-plus"></i> {{ z.context ? `Kind von ${displayName(z.owner)}` : `Schwester nach ${displayName(z.owner)}` }}</button>
+      ><i class="pi pi-plus"></i> {{ z.context ? `Kind von ${displayName(z.owner)}` : row.depth === 0 ? 'Geschwister' : `Geschwister nach ${displayName(z.owner)}` }}</button>
+      <span v-if="suggestionsIn(`after-${z.level}`).length" class="insert-sep" aria-hidden="true"></span>
+      <!-- Each feature named ahead of its classes: where the new element hangs -->
+      <template v-for="(s, i) in suggestionsIn(`after-${z.level}`)" :key="`after-${z.level}-${s.eClass.getName()}`">
+        <span v-if="featureStarts(suggestionsIn(`after-${z.level}`), i)" class="suggestion-feature" :title="`Feld „${s.feature.getName()}“`">{{ s.feature.getName() }}</span>
+        <button
+          type="button"
+          class="insert suggestion"
+          :title="`Neues ${s.eClass.getName()} in ${s.feature.getName()}`"
+          @click.stop="quickCreate(s)"
+        >
+          <img v-if="classIcon(s.eClass)?.iconDataUrl" :src="classIcon(s.eClass)!.iconDataUrl" class="suggestion-icon" alt="" />
+          <i v-else :class="classIcon(s.eClass)?.iconClass || 'pi pi-file'" class="suggestion-icon"></i>
+          {{ s.eClass.getName() }}
+        </button>
+      </template>
     </div>
     <!-- The top of the own bracket, after its round corner: a line across the whole card to its right end, fading out - it parts the elements on the right too -->
     <span class="top-line" :style="topLineStyle"></span>
@@ -1029,6 +1178,58 @@ const shown = computed(() => {
   font-size: 0.55rem;
 }
 
+/* A class offered right in the zone: quieter than the zone's own button, with the class's icon */
+.insert.suggestion {
+  font-weight: 400;
+  color: var(--text-color);
+  border-color: var(--surface-border, #dee2e6);
+}
+
+.insert.suggestion:hover {
+  color: var(--primary-color);
+  border-color: var(--primary-color);
+}
+
+.suggestion-feature {
+  margin-left: 0.25rem;
+  font-size: var(--cwm-fs-small, 0.72rem);
+  font-style: italic;
+  color: var(--text-color-secondary);
+}
+
+.suggestion-icon {
+  width: 0.7rem;
+  height: 0.7rem;
+  font-size: 0.65rem;
+  object-fit: contain;
+  color: var(--text-color-secondary);
+}
+
+/* Between the zone's own button and its classes */
+.insert-sep {
+  width: 1px;
+  height: 10px;
+  background: var(--surface-border, #dee2e6);
+  visibility: hidden;
+}
+
+.insert-zone:hover .insert-sep,
+.insert-zone.pinned .insert-sep {
+  visibility: visible;
+}
+
+/* A single element: its zones stay open as a quiet bar of actions, left-aligned under its content */
+.insert-zone.pinned {
+  justify-content: flex-start;
+  gap: 0.35rem;
+  padding-left: 0.5rem;
+}
+
+.insert-zone.pinned:not(:hover) {
+  background: none;
+  border-color: transparent;
+}
+
 .insert:hover {
   border-color: var(--primary-color);
   background: color-mix(in srgb, var(--primary-color) 8%, var(--surface-card, var(--surface-ground)));
@@ -1050,6 +1251,7 @@ const shown = computed(() => {
 
 .insert-zone:hover .insert,
 .insert-zone.paired .insert,
+.insert-zone.pinned .insert,
 .insert:focus-visible {
   visibility: visible;
 }

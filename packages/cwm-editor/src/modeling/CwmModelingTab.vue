@@ -91,6 +91,7 @@ onBeforeUnmount(registerModelingTools(props.tabId, {
             :context="ctx"
             :node-dimmed="workspace ? objectDimmed : undefined"
             :resource-dimmed="workspace ? resourceDimmed : undefined"
+            group-by-feature
           />
         </div>
       </template>

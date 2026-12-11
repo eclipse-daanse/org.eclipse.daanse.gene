@@ -13,6 +13,7 @@
  */
 import { computed, inject, nextTick, onBeforeUnmount, reactive, ref, toRaw, watch } from 'tsm:vue'
 import ContextObjectRow from './ContextObjectRow.vue'
+import ElementDetail from './ElementDetail.vue'
 import ContextHeader from './ContextHeader.vue'
 import RowSkeleton from './RowSkeleton.vue'
 import FieldRulesHost from './FieldRulesHost.vue'
@@ -38,6 +39,8 @@ const props = defineProps<{
    * own selection alone.
    */
   elsewhere?: (object: any) => boolean
+  /** One element in full over the whole pane (ElementDetail), not as rows */
+  single?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -578,7 +581,7 @@ defineExpose({
 </script>
 
 <template>
-  <div ref="rootEl" class="cwm-context-view" data-testid="cwm.Editor.ContextView" @scroll.passive="onScroll">
+  <div ref="rootEl" class="cwm-context-view" :class="{ single }" data-testid="cwm.Editor.ContextView" @scroll.passive="onScroll">
     <ContextHeader
       :context-object="contextObject"
       :selected="selected"
@@ -596,6 +599,8 @@ defineExpose({
       <i class="pi pi-sitemap"></i>
       <p>Ein Element im Baum wählen — die Ansicht zeigt dann alles in seiner Umgebung.</p>
     </div>
+    <!-- One element in full: its own layout, over the whole pane (an element only - before a pick the root is the resource) -->
+    <ElementDetail v-else-if="single && typeof contextObject?.eClass === 'function'" :object="contextObject" :version="version" @select="select" />
     <!-- Loading: placeholders shaped like the rows to come -->
     <div v-else-if="!rowsReady" class="rows skeletons" data-testid="cwm.Editor.ContextView.Loading" role="status" aria-label="Ansicht wird aufgebaut">
       <RowSkeleton v-for="(d, n) in SKELETON_DEPTHS" :key="n" :depth="d" :lines="n % 3 === 0 ? 3 : 2" />
@@ -663,6 +668,12 @@ defineExpose({
   height: 100%;
   overflow: auto;
   box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+}
+
+/* One element in full: header and element fill the pane, the element's action bar sits at the foot - no extra scroll */
+.cwm-context-view.single {
   display: flex;
   flex-direction: column;
 }

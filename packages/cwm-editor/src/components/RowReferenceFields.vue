@@ -864,7 +864,6 @@ tr.ref-field:hover .add,
 .col-type {
   width: 1%;
   white-space: nowrap;
-  font-family: 'JetBrains Mono', 'Fira Code', Consolas, monospace;
   font-size: var(--cwm-fs-small, 0.72rem);
   color: var(--text-color-secondary);
 }

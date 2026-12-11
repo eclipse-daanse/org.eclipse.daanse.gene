@@ -40,7 +40,7 @@ import { endDrag } from '../composables/dragDrop'
 import { registerTabTools } from '../composables/toolbar'
 import { ASPECTS, classMatches, isOfClass } from './aspects'
 import { displayName } from '../composables/contextView'
-import { createChild } from '../composables/childCreation'
+import { CWM_PREFERRED_CLASS, createChild } from '../composables/childCreation'
 import { containerPath, creatableClass, placementsFor, type Placement } from './placement'
 import { CWM_JUMPS, createJumps } from '../composables/jumps'
 import { createAtRoot } from '../composables/creation'
@@ -120,6 +120,8 @@ const inView = (o: any) => inFocus(o) || insideFocus(o)
 /** Shown in full in the tree: the aspect's elements and what their rows show of themselves */
 const treeClasses = [...aspect.focus, ...(aspect.alsoInTree ?? [])]
 const inTree = (o: any) => isOfClass(o, treeClasses)
+/* The insert zones of the rows offer the aspect's classes, those in its tree too (a table's columns) */
+provide(CWM_PREFERRED_CLASS, (eClass: any) => treeClasses.some(r => classMatches(eClass, r)))
 /** Shown in full in the tree: the aspect's classes and everything inside its elements */
 const fullInTree = (o: any) => inTree(o) || insideFocus(o)
 /** Offered first when adding a child in the tree: the aspect's own elements, not their parts */
@@ -399,7 +401,7 @@ function treeItemTestId(object: any): string {
     >
       <template #left>
         <div class="tree" :data-testid="`${aspect.testId}.Tree`">
-          <component :is="InstanceTree" v-if="InstanceTree" :context="ctx" :node-test-id="treeItemTestId" :current-object="tabClasses.length ? detail : topObject" type-as-tag :hide-type-tag="inTree" :node-dimmed="treeDimmed" :resource-dimmed="resourceDimmed" :preferred-class="preferredClass" />
+          <component :is="InstanceTree" v-if="InstanceTree" :context="ctx" :node-test-id="treeItemTestId" :current-object="tabClasses.length ? detail : topObject" type-as-tag :hide-type-tag="inTree" :node-dimmed="treeDimmed" :resource-dimmed="resourceDimmed" :preferred-class="preferredClass" group-by-feature />
         </div>
       </template>
       <template #center>
@@ -466,6 +468,7 @@ function treeItemTestId(object: any): string {
                 :root="detail ?? resource"
                 :row-filter="detailFilter"
                 :start-outline="false"
+                single
               />
             </div>
           </div>

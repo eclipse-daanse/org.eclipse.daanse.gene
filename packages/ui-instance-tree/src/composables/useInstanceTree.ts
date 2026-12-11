@@ -947,35 +947,78 @@ export function useInstanceTree(
     const targetRaw: any = toRaw(target)
     const source: any = raw.eResource?.()
     if (!source || !targetRaw || source === targetRaw) return false
-    try {
-      // Detach from current containment (or from source root contents)
-      const container = raw.eContainer?.()
-      if (container) {
-        const feature = raw.eContainingFeature?.()
-        if (feature) {
-          const val = toRaw(container.eGet(feature))
-          if (val && typeof (val as any).remove === 'function') (val as any).remove(raw)
-          else container.eSet(feature, null)
-        }
-      } else {
-        const sc = toRaw(source.getContents())
-        if (typeof (sc as any).remove === 'function') (sc as any).remove(raw)
-      }
+    const tc: any = toRaw(targetRaw.getContents())
+    const moved = moveSafely(raw, () => {
       // Attach as a root of the target
-      const tc = toRaw(targetRaw.getContents())
-      if (typeof (tc as any).add === 'function') (tc as any).add(raw)
-      else (tc as any).push(raw)
+      if (typeof tc.add === 'function') tc.add(raw)
+      else tc.push(raw)
+    }, () => holds(tc, raw), 'moveToResource')
+    if (!moved) return false
+    assignXmiId(raw)
+    markDirty(source)
+    markDirty(targetRaw)
+    triggerUpdate()
+    return true
+  }
 
-      assignXmiId(raw)
-      markDirty(source)
-      markDirty(targetRaw)
-      triggerUpdate()
-      return true
+  /** Where an object sits now: its list (containment or resource roots) and index, or a single-valued feature */
+  interface Place { list?: any; index?: number; container?: any; feature?: any }
+
+  function placeOf(raw: any): Place | null {
+    const container = raw.eContainer?.()
+    if (container) {
+      const feature = raw.eContainingFeature?.()
+      if (!feature) return null
+      const val = toRaw(container.eGet(feature))
+      if (val && typeof (val as any).indexOf === 'function') return { list: val, index: (val as any).indexOf(raw) }
+      return { container, feature }
+    }
+    const res = raw.eResource?.()
+    const c = res ? toRaw(res.getContents()) : null
+    return c && typeof (c as any).indexOf === 'function' ? { list: c, index: (c as any).indexOf(raw) } : null
+  }
+
+  /** Puts an object back where it was, after a move that did not arrive */
+  function restorePlace(raw: any, place: Place | null): void {
+    if (!place) return
+    try {
+      detachObject(raw)
+      if (place.list) {
+        const size = typeof place.list.size === 'function' ? place.list.size() : place.list.length ?? 0
+        const idx = Math.max(0, Math.min(place.index ?? size, size))
+        if (typeof place.list.addAt === 'function') place.list.addAt(idx, raw)
+        else if (typeof place.list.add === 'function') place.list.add(raw)
+        else place.list.push?.(raw)
+      } else if (place.container && place.feature) {
+        place.container.eSet(place.feature, raw)
+      }
     } catch (e) {
-      console.warn('[InstanceTree] moveToResource failed:', e)
-      return false
+      console.warn('[InstanceTree] restoring a failed move failed:', e)
     }
   }
+
+  /**
+   * Moves an object: detaches it, runs `attach`, and checks that it arrived
+   * (`arrived`). When attaching throws or the object did not arrive, it goes
+   * back to where it was - a move never loses an object.
+   */
+  function moveSafely(raw: any, attach: () => void, arrived: () => boolean, what: string): boolean {
+    const place = placeOf(raw)
+    try {
+      detachObject(raw)
+      attach()
+      if (arrived()) return true
+      console.warn(`[InstanceTree] ${what}: object did not arrive at the target, restored`)
+    } catch (e) {
+      console.warn(`[InstanceTree] ${what} failed, restored:`, e)
+    }
+    restorePlace(raw, place)
+    triggerUpdate()
+    return false
+  }
+
+  /** Whether a list (EList or array) holds the object */
+  const holds = (list: any, raw: any): boolean => !!list && typeof list.indexOf === 'function' && list.indexOf(raw) >= 0
 
   /** Detach an object from its current containment (or from its resource roots) */
   function detachObject(raw: any): void {
@@ -1061,25 +1104,21 @@ export function useInstanceTree(
     }
     if (!list || typeof list.indexOf !== 'function') return false
 
+    if (typeof list.addAt !== 'function' && typeof list.add !== 'function') return false
     const srcRes: any = raw.eResource?.()
-    try {
-      detachObject(raw)
+    const moved = moveSafely(raw, () => {
       let idx = list.indexOf(t)
       if (idx < 0) idx = typeof list.size === 'function' ? list.size() : 0
       else if (after) idx = idx + 1
       if (typeof list.addAt === 'function') list.addAt(idx, raw)
-      else if (typeof list.add === 'function') list.add(raw)
-      else return false
-
-      assignXmiId(raw)
-      if (srcRes) markDirty(srcRes)
-      if (targetRes) markDirty(targetRes)
-      triggerUpdate()
-      return true
-    } catch (e) {
-      console.warn('[InstanceTree] moveObjectBeside failed:', e)
-      return false
-    }
+      else list.add(raw)
+    }, () => holds(list, raw), 'moveObjectBeside')
+    if (!moved) return false
+    assignXmiId(raw)
+    if (srcRes) markDirty(srcRes)
+    if (targetRes) markDirty(targetRes)
+    triggerUpdate()
+    return true
   }
 
   /** Whether a (containment) reference accepts an object of the given class. */
@@ -1135,22 +1174,19 @@ export function useInstanceTree(
     // Re-validate against the current model state
     if (!getDropContainments(raw, p).some(x => toRaw(x) === r)) return false
     const srcRes: any = raw.eResource?.()
-    try {
-      detachObject(raw)
+    const moved = moveSafely(raw, () => {
       const list = toRaw(p.eGet(r))
       if (list && typeof (list as any).add === 'function') (list as any).add(raw)
       else if (list && typeof (list as any).push === 'function') (list as any).push(raw)
       else p.eSet(r, raw) // empty single-valued containment
-      assignXmiId(raw)
-      if (srcRes) markDirty(srcRes)
-      const tRes: any = p.eResource?.()
-      if (tRes) markDirty(tRes)
-      triggerUpdate()
-      return true
-    } catch (e) {
-      console.warn('[InstanceTree] moveInto failed:', e)
-      return false
-    }
+    }, () => toRaw(raw.eContainer?.()) === p && toRaw(raw.eContainingFeature?.()) === r, 'moveInto')
+    if (!moved) return false
+    assignXmiId(raw)
+    if (srcRes) markDirty(srcRes)
+    const tRes: any = p.eResource?.()
+    if (tRes) markDirty(tRes)
+    triggerUpdate()
+    return true
   }
 
   /** Serialize a single resource to an XMI string */
@@ -1421,6 +1457,12 @@ export function useInstanceTree(
     const entry = clipboard.value
     if (!entry || !canPasteIntoResource(target).ok) return false
     const targetRaw: any = toRaw(target)
+    // A cut element goes back where it was when it does not arrive
+    const place = entry.cut ? placeOf(toRaw(entry.element)) : null
+    const giveBack = (): false => {
+      if (entry.cut) { restorePlace(toRaw(entry.element), place); triggerUpdate() }
+      return false
+    }
 
     try {
       let element: EObject
@@ -1434,7 +1476,8 @@ export function useInstanceTree(
       const contents: any = toRaw(targetRaw.getContents())
       if (typeof contents.add === 'function') contents.add(element)
       else if (typeof contents.push === 'function') contents.push(element)
-      else return false
+      else return giveBack()
+      if (!holds(contents, toRaw(element))) return giveBack()
 
       const vergebeIds = (o: EObject): void => {
         assignXmiId(o)
@@ -1448,7 +1491,7 @@ export function useInstanceTree(
       return true
     } catch (e) {
       console.warn('[InstanceTree] Einfügen in Resource fehlgeschlagen:', e)
-      return false
+      return giveBack()
     }
   }
 
@@ -1470,6 +1513,12 @@ export function useInstanceTree(
     // umgangen.
     const zielRef = ref ? refs.find(r => r === toRaw(ref)) : refs[0]
     if (!zielRef) return false
+    // A cut element goes back where it was when it does not arrive
+    const place = entry.cut ? placeOf(toRaw(entry.element)) : null
+    const giveBack = (): false => {
+      if (entry.cut) { restorePlace(toRaw(entry.element), place); triggerUpdate() }
+      return false
+    }
 
     try {
       let element: EObject
@@ -1479,7 +1528,7 @@ export function useInstanceTree(
       } else {
         element = copyDeep(entry.element)
       }
-      if (!addToContainment(element, ziel, zielRef)) return false
+      if (!addToContainment(element, ziel, zielRef)) return giveBack()
 
       // Kopien brauchen eine eigene xmi:id — sonst stünden zwei Objekte mit
       // derselben in der Datei, und Verweise darauf wären nicht mehr
@@ -1498,7 +1547,7 @@ export function useInstanceTree(
       return true
     } catch (e) {
       console.warn('[InstanceTree] Einfügen fehlgeschlagen:', e)
-      return false
+      return giveBack()
     }
   }
 
