@@ -712,6 +712,8 @@ const loadingWorkspaceName = ref('')
 
 // Combined loading state (for central overlay)
 const isLoading = computed(() => {
+  // A question the loading waits for must not lie under the overlay (it is above every dialog)
+  if (addToWorkspaceVisible.value || leaveWorkspaceVisible.value || saveConfirmVisible.value) return false
   const loading = isLoadingWorkspace.value || isLoadingModel.value || isLoadingInstance.value || isLoadingEditor.value
   if (loading) {
     console.log('[App] isLoading computed:', loading, 'model:', isLoadingModel.value, 'instance:', isLoadingInstance.value)
