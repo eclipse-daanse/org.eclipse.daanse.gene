@@ -6,6 +6,7 @@ import { ref, shallowRef, watch, onBeforeUnmount, type Ref } from 'tsm:vue'
 import type { ElkNode } from 'elkjs'
 import { EContentAdapter, NotificationType, type EObject, type Notification } from '@emfts/core'
 import { interpret, type NodeRef, type EdgeMeta } from './interpret'
+import { sinkUnconnected } from './sinkUnconnected'
 
 // elk-layout-worker.js loads elk.bundled.js (full version with layered algorithm)
 // via importScripts inside a Web Worker. Both files are in public/.
@@ -156,7 +157,8 @@ export function useElkLayout(
       const result = await layoutInWorker(graph as ElkNode)
       if (thisRun !== runId) return
 
-      laidOut.value = result
+      // Nodes without lines below the connected ones
+      laidOut.value = sinkUnconnected(result, ports)
     } catch (e) {
       if (thisRun !== runId) return
       console.error('[useElkLayout] Layout failed:', e)

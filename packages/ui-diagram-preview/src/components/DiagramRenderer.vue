@@ -515,16 +515,14 @@ function computeBrackets(node: RNode): Bracket[] {
     }
   }
   const brackets: Bracket[] = []
-  let bracketIdx = 0
   for (const [rowObjId, positions] of byId) {
     if (positions.length >= 2) {
       brackets.push({
         topY: positions[0],
         bottomY: positions[positions.length - 1],
-        x: node.w - node.bracketLane + 2 + bracketIdx * 9,
+        x: 0,
         rowIds: [rowObjId],
       })
-      bracketIdx++
     }
   }
   // Connectors: a row (index, unique, trigger ...) to the rows of its objects
@@ -541,14 +539,20 @@ function computeBrackets(node: RNode): Bracket[] {
     brackets.push({
       topY: Math.min(...all),
       bottomY: Math.max(...all),
-      x: node.w - node.bracketLane + 2 + bracketIdx * 9,
+      x: 0,
       ticks: ys,
       sourceY,
       color: item.row.color || undefined,
       rowIds: [item.row.rowObjId, ...item.row.links.filter(l => rowY.has(l))],
     })
-    bracketIdx++
   }
+  /*
+   * Left to right in the order their sections come in the node: indexes,
+   * uniques, checks, defaults, triggers - a bracket's own row (a connector's
+   * source, the lower row of a repeated object) decides
+   */
+  brackets.sort((a, b) => (a.sourceY ?? a.bottomY) - (b.sourceY ?? b.bottomY))
+  brackets.forEach((br, i) => { br.x = node.w - node.bracketLane + 2 + i * 9 })
   return brackets
 }
 
