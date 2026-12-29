@@ -486,6 +486,8 @@ interface Bracket {
   ticks?: number[]
   sourceY?: number
   color?: string
+  /** The rows it joins (by rowObjId) - marked while the bracket is hovered */
+  rowIds: string[]
 }
 function computeBrackets(node: RNode): Bracket[] {
   const byId = new Map<string, number[]>()
@@ -498,12 +500,13 @@ function computeBrackets(node: RNode): Bracket[] {
   }
   const brackets: Bracket[] = []
   let bracketIdx = 0
-  for (const positions of byId.values()) {
+  for (const [rowObjId, positions] of byId) {
     if (positions.length >= 2) {
       brackets.push({
         topY: positions[0],
         bottomY: positions[positions.length - 1],
         x: node.w - node.bracketLane + 2 + bracketIdx * 9,
+        rowIds: [rowObjId],
       })
       bracketIdx++
     }
@@ -526,6 +529,7 @@ function computeBrackets(node: RNode): Bracket[] {
       ticks: ys,
       sourceY,
       color: item.row.color || undefined,
+      rowIds: [item.row.rowObjId, ...item.row.links.filter(l => rowY.has(l))],
     })
     bracketIdx++
   }
@@ -895,10 +899,19 @@ const hoverRelated = computed(() => {
   return { nodes, edges: edgeIds, rows: new Set<string>() }
 })
 
-/** Whether the row (by its object) in the node is an end of the hovered edge */
+/** The bracket under the mouse (lines inside a node: index to its columns …), with the rows it joins */
+const hoveredBracket = ref<{ key: string; nodeId: string; rows: Set<string> } | null>(null)
+
+function enterBracket(node: RNode, index: number, br: Bracket): void {
+  hoveredBracket.value = { key: `${node.id}#${index}`, nodeId: node.id, rows: new Set(br.rowIds) }
+}
+
+/** Whether the row (by its object) in the node is an end of the hovered edge or bracket */
 function rowHighlighted(nodeId: string, rowObjId: string | undefined): boolean {
   if (!rowObjId) return false
   if (props.selectableRows && props.highlightId && rowObjId === props.highlightId) return true
+  const hb = hoveredBracket.value
+  if (hb && hb.nodeId === nodeId && hb.rows.has(rowObjId)) return true
   return !!hoverRelated.value?.rows.has(`${nodeId}|${rowObjId}`)
 }
 
@@ -963,16 +976,21 @@ function midpoint(path: Pt[]): Pt | null {
 }
 
 function nodeDimmed(id: string): boolean {
+  // A hovered bracket: only its node stays in full
+  if (hoveredBracket.value) return id !== hoveredBracket.value.nodeId
   const r = hoverRelated.value
   return !!r && !r.nodes.has(id)
 }
 
 function edgeDimmed(id: string): boolean {
+  // A hovered bracket: every edge recedes
+  if (hoveredBracket.value) return true
   const r = hoverRelated.value
   return !!r && !r.edges.has(id)
 }
 
 function edgeRelated(id: string): boolean {
+  if (hoveredBracket.value) return false
   return !!hoverRelated.value?.edges.has(id)
 }
 
@@ -1218,7 +1236,11 @@ defineExpose({ fitToContent, view })
 
         <!-- brackets -->
         <g v-for="(br, bi) in computeBrackets(node)" :key="`br-${bi}`" class="bracket"
-          :style="br.color ? { '--bracket-color': br.color } : undefined">
+          :class="{ related: hoveredBracket?.key === `${node.id}#${bi}`, dimmed: !!hoveredBracket && hoveredBracket.key !== `${node.id}#${bi}` }"
+          :style="br.color ? { '--bracket-color': br.color } : undefined"
+          @mouseenter="enterBracket(node, bi, br)" @mouseleave="hoveredBracket = null">
+          <!-- Hit area over the bracket's lane, so the thin lines are easy to hover -->
+          <rect :x="br.x - 3" :y="br.topY - 3" width="10" :height="br.bottomY - br.topY + 6" class="bracket-hit" />
           <template v-if="br.ticks">
             <path :d="`M${br.x + 4},${br.topY} L${br.x + 4},${br.bottomY}`" class="bracket-line" />
             <path v-for="(ty, ti) in br.ticks" :key="ti" :d="`M${br.x - 2},${ty} L${br.x + 4},${ty}`" class="bracket-line" />
@@ -1385,6 +1407,10 @@ defineExpose({ fitToContent, view })
 .col-key { font-weight: 600; }
 .bracket-line { fill: none; stroke: var(--bracket-color, var(--diagram-text-secondary)); stroke-width: 1.4; stroke-linecap: round; }
 .bracket-dot { fill: var(--bracket-color, var(--diagram-text-secondary)); }
+.bracket-hit { fill: transparent; pointer-events: all; }
+/* A hovered bracket as a hovered edge: in its colour, a little stronger; the other lines, inside and outside, recede */
+.bracket.related .bracket-line { stroke-width: 2.2; }
+.bracket.dimmed { opacity: 0.18; }
 /* SVG marker styles */
 .mk-hollow { fill: var(--diagram-surface); stroke: var(--diagram-line); stroke-width: 1.2; }
 .mk-open { fill: none; stroke: var(--diagram-line); stroke-width: 1.4; }
