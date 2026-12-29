@@ -20,7 +20,7 @@ import {
   XMIResource,
   type EPackage,
 } from '@emfts/core'
-import { registerUsedModels } from '../services/atlasResolution'
+import { registerUsedModels } from '../services/usedModels'
 
 const NS = 'urn:issue155:cfg'
 

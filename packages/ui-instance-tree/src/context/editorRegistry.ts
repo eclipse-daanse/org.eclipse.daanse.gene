@@ -85,6 +85,21 @@ export function abgeloestePerspektiven(): string[] {
 
 let zuordnungen: EditorZuordnung[] = []
 
+/*
+ * The kind of the open workspace ('cwm' or 'emf'), null without one. Views of
+ * another kind are not offered; views of this kind come first.
+ */
+let workspaceKind: 'cwm' | 'emf' | null = null
+
+export function setWorkspaceKind(kind: 'cwm' | 'emf' | null): void {
+  workspaceKind = kind
+}
+
+/** Whether the view may be offered in the open workspace */
+function fitsWorkspace(art: EditorArt): boolean {
+  return !workspaceKind || !art.workspaceKind || art.workspaceKind === workspaceKind
+}
+
 /** Die Zuordnungen aus dem Workspace; ersetzt die bisherigen. */
 export function setEditorZuordnungen(neue: EditorZuordnung[]): void {
   zuordnungen = [...neue]
@@ -149,6 +164,7 @@ export function kandidatenFuer(pfad: string, inhalt?: string): EditorArt[] {
   const nsURI = inhalt ? wurzelNsUri(inhalt) : null
 
   const passend = arten.value.filter((art: EditorArt) => {
+    if (!fitsWorkspace(art)) return false
     const ueberNsUri = !!nsURI && !!art.nsURIs?.includes(nsURI)
     const ueberEndung = art.extensions.some((e: string) => e.toLowerCase() === endung)
     return ueberNsUri || ueberEndung
@@ -161,7 +177,9 @@ function rang(art: EditorArt, endung: string, nsURI: string | null): number {
   // Ein Treffer auf das Metamodell wiegt schwerer als einer auf die Endung
   const nsTreffer = nsURI && art.nsURIs?.includes(nsURI) ? 1000 : 0
   const endungsTreffer = art.extensions.some((e: string) => e.toLowerCase() === endung) ? 100 : 0
-  return nsTreffer + endungsTreffer + (art.priority ?? 0)
+  // A view of the open workspace's kind comes before the general ones
+  const artTreffer = workspaceKind && art.workspaceKind === workspaceKind ? 500 : 0
+  return nsTreffer + endungsTreffer + artTreffer + (art.priority ?? 0)
 }
 
 /**
@@ -178,7 +196,7 @@ export function editorFuer(pfad: string, inhalt?: string): EditorArt | null {
   const regel = ueberPfad ?? ueberNsUri
   if (regel) {
     const gewuenscht = arten.value.find((a: EditorArt) => a.id === regel.editorId)
-    if (gewuenscht) return gewuenscht
+    if (gewuenscht && fitsWorkspace(gewuenscht)) return gewuenscht
   }
 
   return kandidatenFuer(pfad, inhalt)[0] ?? null

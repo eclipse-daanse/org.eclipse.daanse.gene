@@ -6,11 +6,11 @@
  */
 
 import type { EClass, EStructuralFeature } from '@emfts/core';
-import type { EventSpec } from './EventSpec';
-import type { LifecycleEventType } from './LifecycleEventType';
-import { EventSpecImpl } from './EventSpecImpl';
-import type { LifecycleEvent } from './LifecycleEvent';
-import { FennecuiPackage } from './FennecuiPackage';
+import type { EventSpec } from './EventSpec.js';
+import { LifecycleEventType } from './LifecycleEventType.js';
+import { EventSpecImpl } from './EventSpecImpl.js';
+import type { LifecycleEvent } from './LifecycleEvent.js';
+import { FennecuiPackage } from './FennecuiPackage.js';
 
 /**
  * Implementation of LifecycleEvent
@@ -21,7 +21,7 @@ export class LifecycleEventImpl extends EventSpecImpl implements LifecycleEvent 
   static readonly EVENT_TYPE: number = 0;
 
   // Private fields
-  private _eventType?: LifecycleEventType;
+  private _eventType: LifecycleEventType = LifecycleEventType.WORKSPACE_OPENED;
 
   /**
    * Returns the EClass of this object
@@ -92,7 +92,7 @@ export class LifecycleEventImpl extends EventSpecImpl implements LifecycleEvent 
     const featureID = this.eClass().getFeatureID(feature);
     switch (featureID) {
       case LifecycleEventImpl.EVENT_TYPE:
-        return this._eventType !== undefined;
+        return this._eventType !== LifecycleEventType.WORKSPACE_OPENED;
       default:
         return super.eIsSet(feature);
     }
@@ -105,7 +105,7 @@ export class LifecycleEventImpl extends EventSpecImpl implements LifecycleEvent 
     const featureID = this.eClass().getFeatureID(feature);
     switch (featureID) {
       case LifecycleEventImpl.EVENT_TYPE:
-        this._eventType = undefined;
+        this._eventType = LifecycleEventType.WORKSPACE_OPENED;
         return;
       default:
         super.eUnset(feature);

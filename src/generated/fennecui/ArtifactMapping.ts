@@ -5,10 +5,10 @@
  * @generated
  */
 
-import type { EObject } from '@emfts/core';
-import type { ReturnType } from './ReturnType';
-import type { FileHandling } from './FileHandling';
-import type { XmiImportMode } from './XmiImportMode';
+import type { EObject, BasicEObject, EClass, EStructuralFeature } from '@emfts/core';
+import type { ReturnType } from './ReturnType.js';
+import type { FileHandling } from './FileHandling.js';
+import type { XmiImportMode } from './XmiImportMode.js';
 
 /**
  * ArtifactMapping

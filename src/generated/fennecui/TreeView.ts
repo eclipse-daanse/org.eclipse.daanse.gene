@@ -5,8 +5,8 @@
  * @generated
  */
 
-import type { EObject } from '@emfts/core';
-import type { TreeFilter } from './TreeFilter';
+import type { EObject, EList, BasicEObject, EClass, EStructuralFeature } from '@emfts/core';
+import type { TreeFilter } from './TreeFilter.js';
 
 /**
  * TreeView
@@ -17,7 +17,7 @@ export interface TreeView extends EObject {
   name?: string;
   description?: string;
   enabled?: boolean;
-  filters: TreeFilter[];
+  filters: EList<TreeFilter>;
   showInActivityBar?: boolean;
   perspectiveIcon?: string;
   perspectiveOrder?: number;

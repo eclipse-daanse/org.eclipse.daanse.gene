@@ -5,10 +5,10 @@
  * @generated
  */
 
-import type { EObject } from '@emfts/core';
-import type { MappingScope } from './MappingScope';
-import type { LabelMode } from './LabelMode';
-import type { LabelTemplate } from './LabelTemplate';
+import type { EObject, BasicEObject, EClass, EStructuralFeature } from '@emfts/core';
+import type { MappingScope } from './MappingScope.js';
+import type { LabelMode } from './LabelMode.js';
+import type { LabelTemplate } from './LabelTemplate.js';
 
 /**
  * LabelRule

@@ -5,8 +5,8 @@
  * @generated
  */
 
-import type { EObject } from '@emfts/core';
-import type { KeyValue } from './KeyValue';
+import type { EObject, EList, BasicEObject, EClass, EStructuralFeature } from '@emfts/core';
+import type { KeyValue } from './KeyValue.js';
 
 /**
  * LoadProfile
@@ -18,6 +18,6 @@ export interface LoadProfile extends EObject {
   resolveProxies?: boolean;
   demandLoad?: boolean;
   encoding?: string;
-  options: KeyValue[];
+  options: EList<KeyValue>;
 
 }

@@ -14,6 +14,7 @@ import { InputText } from 'tsm:primevue'
 import { Select } from 'tsm:primevue'
 import { Tag } from 'tsm:primevue'
 import { useSharedProblemsService } from '../composables/useProblemsService'
+import { csvFileName, downloadCsv, issuesToCsv } from '../composables/exportCsv'
 import type { OclValidationIssue, IssueSeverity, OclPanelFilter, IssueSource } from '../types'
 
 const emit = defineEmits<{
@@ -65,6 +66,20 @@ const filteredIssues = computed(() => {
   return result
 })
 
+/** A row of the table: the issue without its EObject, plus whether it has one */
+type IssueRow = Omit<OclValidationIssue, 'object'> & { hasObject: boolean }
+
+/*
+ * The table gets rows without the EObject. PrimeVue's DataTable hands its rows
+ * to a VirtualScroller that watches them deeply - with the object in the row,
+ * every update walked the whole model behind it (seconds on a large file).
+ */
+const rows = computed<IssueRow[]>(() =>
+  filteredIssues.value.map(({ object, ...rest }) => ({ ...rest, hasObject: !!object })))
+
+/** The issue behind a row, to reach its object */
+const issueById = computed(() => new Map(filteredIssues.value.map(i => [i.id, i])))
+
 // Unique class names for filter dropdown
 const classNameOptions = computed(() => {
   const names = new Set<string>()
@@ -78,9 +93,10 @@ const classNameOptions = computed(() => {
 })
 
 // Handle row selection
-function onRowSelect(event: { data: OclValidationIssue }) {
-  if (event.data.object) {
-    emit('select-object', event.data.object)
+function onRowSelect(event: { data: IssueRow }) {
+  const object = issueById.value.get(event.data.id)?.object
+  if (object) {
+    emit('select-object', object)
   }
 }
 
@@ -103,8 +119,11 @@ function getSeverityIcon(severity: IssueSeverity): string {
 }
 
 // Format timestamp
+/* One formatter for all rows - toLocaleTimeString builds a new one per call, which adds up with thousands of issues */
+const timeFormat = new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+
 function formatTime(date: Date): string {
-  return date.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+  return timeFormat.format(date)
 }
 
 // Get file name from path
@@ -115,6 +134,11 @@ function getFileName(filePath: string): string {
 // Clear search
 function clearSearch() {
   filter.value.searchText = ''
+}
+
+/** Exports what the filters leave - all pages, not just the shown one */
+function exportCsv() {
+  downloadCsv(issuesToCsv(filteredIssues.value), csvFileName())
 }
 </script>
 
@@ -174,6 +198,18 @@ function clearSearch() {
           </span>
         </div>
 
+        <!-- Export the listed issues as CSV -->
+        <Button
+          icon="pi pi-download"
+          text
+          rounded
+          :disabled="filteredIssues.length === 0"
+          title="Als CSV exportieren"
+          aria-label="Als CSV exportieren"
+          data-testid="problems.Panel.ExportCsv"
+          @click="exportCsv"
+        />
+
         <!-- Refresh button -->
         <Button
           icon="pi pi-refresh"
@@ -188,11 +224,15 @@ function clearSearch() {
 
     <!-- Issues table -->
     <DataTable
-      :value="filteredIssues"
+      :value="rows"
       selectionMode="single"
       dataKey="id"
       scrollable
       scrollHeight="flex"
+      paginator
+      :rows="100"
+      :rowsPerPageOptions="[50, 100, 250]"
+      :alwaysShowPaginator="false"
       class="issues-table"
       :loading="problemsService.isValidating.value"
       @row-select="onRowSelect"
@@ -224,7 +264,7 @@ function clearSearch() {
       <!-- Object/Location column -->
       <Column field="objectLabel" header="Location" style="width: 180px">
         <template #body="{ data }">
-          <template v-if="data.object">
+          <template v-if="data.hasObject">
             <span class="object-label">{{ data.objectLabel }}</span>
           </template>
           <template v-else-if="data.filePath">
@@ -424,6 +464,56 @@ function clearSearch() {
 .issues-table :deep(.p-datatable-header),
 .issues-table :deep(.p-datatable-wrapper) {
   border: none;
+}
+
+/* The paginator follows the theme like the header does - PrimeVue's own
+   colors stood out against the panel's dark surface */
+.issues-table :deep(.p-paginator) {
+  background: var(--surface-section);
+  border-top: 1px solid var(--surface-border);
+  color: var(--text-color-secondary);
+  padding: 0.25rem 0.5rem;
+  font-size: 0.8125rem;
+}
+
+.issues-table :deep(.p-paginator .p-paginator-page),
+.issues-table :deep(.p-paginator .p-paginator-first),
+.issues-table :deep(.p-paginator .p-paginator-prev),
+.issues-table :deep(.p-paginator .p-paginator-next),
+.issues-table :deep(.p-paginator .p-paginator-last) {
+  color: var(--text-color-secondary);
+  background: transparent;
+  border: none;
+  min-width: 2rem;
+  height: 2rem;
+}
+
+.issues-table :deep(.p-paginator .p-paginator-page:not(.p-disabled):hover),
+.issues-table :deep(.p-paginator .p-paginator-first:not(.p-disabled):hover),
+.issues-table :deep(.p-paginator .p-paginator-prev:not(.p-disabled):hover),
+.issues-table :deep(.p-paginator .p-paginator-next:not(.p-disabled):hover),
+.issues-table :deep(.p-paginator .p-paginator-last:not(.p-disabled):hover) {
+  background: var(--surface-hover);
+  color: var(--text-color);
+}
+
+.issues-table :deep(.p-paginator .p-paginator-page.p-paginator-page-selected) {
+  background: var(--primary-color);
+  color: var(--primary-color-text);
+}
+
+.issues-table :deep(.p-paginator .p-select),
+.issues-table :deep(.p-paginator .p-dropdown) {
+  background: var(--surface-ground);
+  border-color: var(--surface-border);
+  color: var(--text-color);
+}
+
+.issues-table :deep(.p-paginator .p-select-label),
+.issues-table :deep(.p-paginator .p-select-dropdown),
+.issues-table :deep(.p-paginator .p-dropdown-label),
+.issues-table :deep(.p-paginator .p-dropdown-trigger) {
+  color: var(--text-color);
 }
 
 .severity-column {

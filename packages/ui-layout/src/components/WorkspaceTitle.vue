@@ -33,6 +33,12 @@ const emit = defineEmits<{ save: []; open: [] }>()
     >
       <span class="workspace-initial" :style="{ background: badge.color }" aria-hidden="true">{{ badge.initial }}</span>
       <span class="workspace-name">{{ badge.name }}</span>
+      <span
+        class="workspace-kind"
+        :class="`workspace-kind--${badge.kind}`"
+        :title="badge.kind === 'cwm' ? 'CWM-Workspace' : 'EMF-Workspace'"
+        data-testid="gene.WorkspaceTitle.Kind"
+      >{{ badge.kind === 'cwm' ? 'CWM' : 'EMF' }}</span>
     </button>
     <button
       v-if="dirty || saving"
@@ -85,6 +91,22 @@ const emit = defineEmits<{ save: []; open: [] }>()
   font-weight: 600;
   font-size: 0.875rem;
   color: var(--text-color);
+}
+
+/* The kind of the workspace, as at its file in the explorer */
+.workspace-kind {
+  padding: 0.0625rem 0.375rem;
+  border-radius: 0.25rem;
+  font-size: 0.625rem;
+  font-weight: 600;
+  line-height: 1.4;
+  background: var(--primary-100);
+  color: var(--primary-700);
+}
+
+.workspace-kind.workspace-kind--cwm {
+  background: var(--teal-100, #ccfbf1);
+  color: var(--teal-700, #0f766e);
 }
 
 /* Like the dot on a changed tab - but a button: clicking it saves */

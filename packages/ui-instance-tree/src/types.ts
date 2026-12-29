@@ -60,6 +60,8 @@ export interface ResourceTreeNode {
   uri: string
   /** Whether the resource has unsaved changes */
   dirty: boolean
+  /** Loaded along because this file refers to it (K3); absent for files opened themselves */
+  loadedBecauseOf?: string
   /** Child object nodes (the resource's roots) */
   children?: InstanceTreeNode[]
   /** Whether this is a leaf node */
@@ -113,6 +115,13 @@ export function getObjectIconInfo(obj: EObject): { icon: string; iconClass?: str
     return { icon: '', iconDataUrl: dataUrl }
   }
   return { icon: '', iconClass: cssClass }
+}
+
+/** Icon info for a class - as its objects show in the tree, for choosing one to create */
+export function getClassIconInfo(eClass: EClass): { iconClass?: string; iconDataUrl?: string } {
+  const cssClass = getIconForClass(eClass)
+  const dataUrl = resolveCustomIconDataUrl(cssClass)
+  return dataUrl ? { iconDataUrl: dataUrl } : { iconClass: cssClass }
 }
 
 /**

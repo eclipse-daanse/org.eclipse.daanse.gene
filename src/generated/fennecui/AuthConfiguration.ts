@@ -5,8 +5,8 @@
  * @generated
  */
 
-import type { EObject } from '@emfts/core';
-import type { AuthType } from './AuthType';
+import type { EObject, BasicEObject, EClass, EStructuralFeature } from '@emfts/core';
+import type { AuthType } from './AuthType.js';
 
 /**
  * AuthConfiguration

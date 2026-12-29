@@ -10,7 +10,8 @@
 /**
  * Source types for the file explorer
  */
-export type SourceType = 'local' | 'git' | 'indexeddb' | 'model-atlas'
+/** Built-in types, or one a plugin provides (`gene.filesystem.providers`) */
+export type SourceType = 'local' | 'git' | 'indexeddb' | (string & {})
 
 /**
  * Represents a file/folder source (mount point)
@@ -89,7 +90,35 @@ export interface FileFilter {
 /**
  * Workspace file extensions
  */
-export const WORKSPACE_EXTENSIONS = ['.wsp', '.workspace']
+export const WORKSPACE_EXTENSIONS = ['.wsp', '.cws', '.workspace']
+
+/**
+ * The kind of a workspace, fixed when it is created and told by its file
+ * extension: `.cws` is a CWM workspace, `.wsp` (and the old `.workspace`) an
+ * EMF workspace.
+ */
+export type WorkspaceKind = 'cwm' | 'emf'
+
+export const WORKSPACE_KINDS: ReadonlyArray<{ kind: WorkspaceKind; label: string; extension: string; description: string }> = [
+  { kind: 'cwm', label: 'CWM', extension: '.cws', description: 'Öffnet Dateien in den CWM-Ansichten.' },
+  { kind: 'emf', label: 'EMF', extension: '.wsp', description: 'Öffnet Dateien in den EMF-Ansichten.' },
+]
+
+/** The kind of the workspace file at this path or with this name */
+export function workspaceKindOf(path: string): WorkspaceKind {
+  return path.toLowerCase().endsWith('.cws') ? 'cwm' : 'emf'
+}
+
+/** The workspace file name without its extension */
+export function workspaceBaseName(name: string): string {
+  return name.replace(/\.(wsp|cws|workspace)$/i, '')
+}
+
+/** The file name for a new workspace of this kind - the extension of the kind */
+export function workspaceFileName(name: string, kind: WorkspaceKind): string {
+  const extension = WORKSPACE_KINDS.find((k) => k.kind === kind)!.extension
+  return `${workspaceBaseName(name.trim()).replace(/\.xmi$/i, '')}${extension}`
+}
 
 /**
  * Check if a file is a workspace file
@@ -108,7 +137,6 @@ export const FILE_ICONS: Record<string, string> = {
   'source-local': 'pi pi-folder',
   'source-git': 'pi pi-github',
   'source-indexeddb': 'pi pi-database',
-  'source-model-atlas': 'pi pi-globe',
 
   // Special files
   'workspace': 'pi pi-box',
@@ -123,6 +151,7 @@ export const FILE_ICONS: Record<string, string> = {
   '.xmi': 'pi pi-box',
   '.ecore': 'pi pi-sitemap',
   '.wsp': 'pi pi-box',
+  '.cws': 'pi pi-box',
   '.workspace': 'pi pi-box',
   '.md': 'pi pi-file',
   '.txt': 'pi pi-file',

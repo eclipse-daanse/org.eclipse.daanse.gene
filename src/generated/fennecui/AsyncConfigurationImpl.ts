@@ -7,8 +7,8 @@
 
 import { BasicEObject } from '@emfts/core';
 import type { EClass, EStructuralFeature } from '@emfts/core';
-import type { AsyncConfiguration } from './AsyncConfiguration';
-import { FennecuiPackage } from './FennecuiPackage';
+import type { AsyncConfiguration } from './AsyncConfiguration.js';
+import { FennecuiPackage } from './FennecuiPackage.js';
 
 /**
  * Implementation of AsyncConfiguration

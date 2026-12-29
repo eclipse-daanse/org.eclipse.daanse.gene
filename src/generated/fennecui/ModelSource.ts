@@ -5,9 +5,9 @@
  * @generated
  */
 
-import type { EObject } from '@emfts/core';
-import type { ModelSourceKind } from './ModelSourceKind';
-import type { ResolutionStrategy } from './ResolutionStrategy';
+import type { EObject, BasicEObject, EClass, EStructuralFeature } from '@emfts/core';
+import type { ModelSourceKind } from './ModelSourceKind.js';
+import type { ResolutionStrategy } from './ResolutionStrategy.js';
 
 /**
  * ModelSource

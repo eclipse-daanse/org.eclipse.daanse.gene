@@ -6,11 +6,12 @@
  */
 
 import { BasicEObject } from '@emfts/core';
-import type { EClass, EStructuralFeature } from '@emfts/core';
-import type { AttributeBinding } from './AttributeBinding';
-import { MappingScope } from './MappingScope';
-import type { StorageLocationRule } from './StorageLocationRule';
-import { FennecuiPackage } from './FennecuiPackage';
+import { createContainmentEList } from '@emfts/core';
+import type { EClass, EStructuralFeature, EList, EReference } from '@emfts/core';
+import type { AttributeBinding } from './AttributeBinding.js';
+import { MappingScope } from './MappingScope.js';
+import type { StorageLocationRule } from './StorageLocationRule.js';
+import { FennecuiPackage } from './FennecuiPackage.js';
 
 /**
  * Implementation of StorageLocationRule
@@ -39,7 +40,7 @@ export class StorageLocationRuleImpl extends BasicEObject implements StorageLoca
   private _condition?: string;
   private _priority: number = 0;
   private _enabled: boolean = true;
-  private _pathBindings: AttributeBinding[] = [];
+  private _pathBindings!: EList<AttributeBinding>;
 
   /**
    * Returns the EClass of this object
@@ -265,28 +266,11 @@ export class StorageLocationRuleImpl extends BasicEObject implements StorageLoca
     }
   }
 
-  get pathBindings(): AttributeBinding[] {
-    return this._pathBindings;
-  }
-
-  set pathBindings(value: AttributeBinding[]) {
-    const oldValue = this._pathBindings;
-    this._pathBindings = value;
-    if (this.eDeliver()) {
-      this.eNotify({
-        getNotifier: () => this,
-        getEventType: () => 1, // SET
-        getFeature: () => this.eClass().getEStructuralFeature(StorageLocationRuleImpl.PATH_BINDINGS),
-        getOldValue: () => oldValue,
-        getNewValue: () => value,
-        getPosition: () => -1,
-        wasSet: () => true,
-        isTouch: () => false,
-        isReset: () => false,
-        getFeatureID: () => StorageLocationRuleImpl.PATH_BINDINGS,
-        merge: () => false
-      });
+  get pathBindings(): EList<AttributeBinding> {
+    if (!this._pathBindings) {
+      this._pathBindings = createContainmentEList<any>(this, this.eClass().getEStructuralFeature('pathBindings') as EReference);
     }
+    return this._pathBindings;
   }
 
   // Reflective API
@@ -365,7 +349,8 @@ export class StorageLocationRuleImpl extends BasicEObject implements StorageLoca
         super.eSet(feature, newValue);
         break;
       case StorageLocationRuleImpl.PATH_BINDINGS:
-        this.pathBindings = newValue as AttributeBinding[];
+        this.pathBindings.clear();
+        this.pathBindings.addAll(newValue as any[]);
         super.eSet(feature, newValue);
         break;
       default:
@@ -398,7 +383,7 @@ export class StorageLocationRuleImpl extends BasicEObject implements StorageLoca
       case StorageLocationRuleImpl.ENABLED:
         return this._enabled !== true;
       case StorageLocationRuleImpl.PATH_BINDINGS:
-        return this._pathBindings !== undefined && this._pathBindings.length > 0;
+        return this._pathBindings !== undefined && !this._pathBindings.isEmpty();
       default:
         return super.eIsSet(feature);
     }
@@ -438,7 +423,7 @@ export class StorageLocationRuleImpl extends BasicEObject implements StorageLoca
         this._enabled = true;
         return;
       case StorageLocationRuleImpl.PATH_BINDINGS:
-        this._pathBindings = [];
+        if (this._pathBindings) this._pathBindings.clear();
         return;
       default:
         super.eUnset(feature);

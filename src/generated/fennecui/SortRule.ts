@@ -5,9 +5,9 @@
  * @generated
  */
 
-import type { EObject } from '@emfts/core';
-import type { MappingScope } from './MappingScope';
-import type { SortKey } from './SortKey';
+import type { EObject, EList, BasicEObject, EClass, EStructuralFeature } from '@emfts/core';
+import type { MappingScope } from './MappingScope.js';
+import type { SortKey } from './SortKey.js';
 
 /**
  * SortRule
@@ -18,6 +18,6 @@ export interface SortRule extends EObject {
   scope?: MappingScope;
   containmentFeature?: string;
   priority?: number;
-  keys: SortKey[];
+  keys: EList<SortKey>;
 
 }

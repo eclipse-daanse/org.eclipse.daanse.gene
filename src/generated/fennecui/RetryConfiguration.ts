@@ -5,7 +5,7 @@
  * @generated
  */
 
-import type { EObject } from '@emfts/core';
+import type { EObject, EList, BasicEObject, EClass, EStructuralFeature } from '@emfts/core';
 
 /**
  * RetryConfiguration
@@ -15,6 +15,6 @@ export interface RetryConfiguration extends EObject {
   maxRetries?: number;
   retryDelayMs?: number;
   backoffMultiplier?: number;
-  retryOnStatus: number[];
+  retryOnStatus: EList<number>;
 
 }

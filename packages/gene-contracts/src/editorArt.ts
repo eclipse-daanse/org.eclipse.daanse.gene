@@ -35,6 +35,12 @@ export interface EditorArt {
   /** Among equally precise candidates the higher number wins. Default 0. */
   priority?: number
   /**
+   * The kind of workspace this view belongs to, e.g. 'cwm'. In a workspace of
+   * another kind it is not offered; in one of its kind it comes before the
+   * views without a kind. Without a workspace open it is offered as usual.
+   */
+  workspaceKind?: 'cwm' | 'emf'
+  /**
    * The view itself - the contents of the tab.
    *
    * A tab is a surface with its own division: tree, properties and browser

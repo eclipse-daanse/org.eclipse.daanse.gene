@@ -5,9 +5,9 @@
  * @generated
  */
 
-import type { EObject } from '@emfts/core';
-import type { MappingScope } from './MappingScope';
-import type { Style } from './Style';
+import type { EObject, BasicEObject, EClass, EStructuralFeature } from '@emfts/core';
+import type { MappingScope } from './MappingScope.js';
+import type { Style } from './Style.js';
 
 /**
  * HighlightRule

@@ -7,10 +7,10 @@
 
 import { BasicEObject } from '@emfts/core';
 import type { EClass, EStructuralFeature } from '@emfts/core';
-import type { Style } from './Style';
-import { MappingScope } from './MappingScope';
-import type { HighlightRule } from './HighlightRule';
-import { FennecuiPackage } from './FennecuiPackage';
+import type { Style } from './Style.js';
+import { MappingScope } from './MappingScope.js';
+import type { HighlightRule } from './HighlightRule.js';
+import { FennecuiPackage } from './FennecuiPackage.js';
 
 /**
  * Implementation of HighlightRule

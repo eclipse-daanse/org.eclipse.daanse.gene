@@ -11,6 +11,27 @@ import { markRaw, h, render, watch } from 'tsm:vue'
 // Type imports
 import type { PanelRegistry, ActivityRegistry, PerspectiveManager } from 'ui-perspectives'
 import atlasCommandsEcore from '../model/atlas-commands.ecore?raw'
+import {
+  FILE_SOURCE_PROVIDERS,
+  METAMODEL_SOURCES,
+  RESOLVER_KINDS,
+  WORKSPACE_SECTIONS,
+  type ContributionRegistry,
+} from 'gene-contracts'
+
+/** How to take back what this plugin added to the core's registries */
+const contributed: Array<() => void> = []
+let deactivated = false
+
+/**
+ * Adds to one of the core's registries once it is there. The core modules
+ * load first, but nothing here depends on that.
+ */
+function contribute<T>(context: ModuleContext, id: string, item: T): void {
+  void context.services.whenAvailable<ContributionRegistry<T>>(id).then((registry) => {
+    if (!deactivated) contributed.push(registry.register(item))
+  })
+}
 
 /**
  * TSM lifecycle: activate
@@ -59,6 +80,24 @@ export async function activate(context: ModuleContext): Promise<void> {
 
   // Register the browser instance directly so other plugins can use it
   context.services.register('gene.atlas.browser', sharedBrowser)
+
+  /*
+   * What the Atlas adds to the core: a metamodel source, a section of the
+   * workspace view, a package resolver kind, an explorer source type. Without
+   * this plugin the core shows none of them.
+   */
+  deactivated = false
+  const { createAtlasMetamodelSource } = await import('./contributions/metamodelSource')
+  const { createAtlasWorkspaceSection } = await import('./contributions/workspaceSection')
+  const { ATLAS_RESOLVER_KIND } = await import('./contributions/resolverKind')
+  const { atlasFileSourceProvider } = await import('./contributions/fileSource')
+  contribute(context, METAMODEL_SOURCES, createAtlasMetamodelSource({
+    editorConfig: () => context.services.get<any>('gene.editor.config'),
+    atlasBrowser: () => sharedBrowser as any,
+  }))
+  contribute(context, WORKSPACE_SECTIONS, createAtlasWorkspaceSection(sharedBrowser as any))
+  contribute(context, RESOLVER_KINDS, ATLAS_RESOLVER_KIND)
+  contribute(context, FILE_SOURCE_PROVIDERS, atlasFileSourceProvider)
 
   // Contribution point: plugins can offer actions on Atlas objects
   // (e.g. "open this ProviderMapping in the mapping wizard").
@@ -478,6 +517,10 @@ export async function activate(context: ModuleContext): Promise<void> {
  */
 export async function deactivate(context: ModuleContext): Promise<void> {
   context.log.info('Deactivating Atlas Browser plugin...')
+
+  // Take back what was added to the core's registries
+  deactivated = true
+  for (const undo of contributed.splice(0)) undo()
 
   // Unregister perspective
   const perspectiveManager = context.services.get<PerspectiveManager>('ui.registry.perspectives')

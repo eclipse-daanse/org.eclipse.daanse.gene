@@ -5,8 +5,8 @@
  * @generated
  */
 
-import type { EObject } from '@emfts/core';
-import type { PackageResolver } from './PackageResolver';
+import type { EObject, EList, BasicEObject, EClass, EStructuralFeature } from '@emfts/core';
+import type { PackageResolver } from './PackageResolver.js';
 
 /**
  * PackageResolverChain
@@ -15,6 +15,6 @@ import type { PackageResolver } from './PackageResolver';
 export interface PackageResolverChain extends EObject {
   autoResolveReferences?: boolean;
   maxResolutionDepth?: number;
-  resolvers: PackageResolver[];
+  resolvers: EList<PackageResolver>;
 
 }

@@ -20,7 +20,10 @@ const panelHeaderActions = computed(() => {
   if (!panelId) return null
   const panelRegistry = tsm?.getService('ui.registry.panels')
   const regPanel = panelRegistry?.get?.(panelId)
-  return regPanel?.headerActions || null
+  // An action may say when it applies; `visible` is read reactively
+  const actions = (regPanel?.headerActions || []).filter(
+    (action: any) => typeof action.visible !== 'function' || action.visible())
+  return actions.length > 0 ? actions : null
 })
 const dragDrop = usePanelDragDrop()
 

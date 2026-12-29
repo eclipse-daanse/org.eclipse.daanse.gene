@@ -2,23 +2,18 @@
  * What a loaded workspace consists of, and the state each part is in.
  *
  * The workspace tab used to show "no workspace opened yet" while one was
- * loaded; what it brought along - models, instances, constraint files, Atlas
- * connections, resolvers - was visible nowhere. This builds the overview the
+ * loaded; what it brought along - models, instances, constraint files,
+ * resolvers, and whatever plugins add as sections (`gene.workspace.sections`,
+ * the Atlas connections for one) - was visible nowhere. This builds the overview the
  * workspace editor shows: the declarations of the `.wsp` joined with what is
  * actually loaded right now.
  *
  * Pure: the caller hands in the declarations and the runtime state.
  */
 
-export type EntryStatus =
-  | 'loaded'
-  | 'not-loaded'
-  | 'missing'
-  | 'disabled'
-  | 'connected'
-  | 'connecting'
-  | 'disconnected'
-  | 'error'
+import type { WorkspaceEntryStatus, WorkspaceSection, WorkspaceSectionAction } from 'gene-contracts'
+
+export type EntryStatus = WorkspaceEntryStatus
 
 export interface OverviewEntry {
   /** Stable key for lists */
@@ -38,23 +33,40 @@ export interface WorkspaceOverview {
   models: OverviewEntry[]
   instances: OverviewEntry[]
   constraints: OverviewEntry[]
-  atlas: OverviewEntry[]
   resolvers: OverviewEntry[]
+  /** The sections plugins contribute, in their order */
+  sections: OverviewSection[]
 }
 
-export interface LiveAtlasConnection {
-  baseUrl: string
-  scopeName: string
-  status: 'disconnected' | 'connecting' | 'connected' | 'error'
-  error?: string
+/** A contributed section with its entries for this workspace */
+export interface OverviewSection {
+  id: string
+  title: string
+  icon: string
+  emptyText: string
+  entries: OverviewEntry[]
+  /** What can be done with an entry; empty for a previewed workspace */
+  actions(entry: OverviewEntry): WorkspaceSectionAction[]
 }
 
 export interface OverviewInput {
   /** Declarations of the `.wsp` (EObjects or plain objects) */
   modelSources: unknown[]
   instanceSources: unknown[]
-  atlasConnections: unknown[]
   resolvers: unknown[]
+  /** The workspace configuration, handed to the contributed sections */
+  config?: unknown
+  /** Sections plugins contribute (`gene.workspace.sections`) */
+  sections?: readonly WorkspaceSection[]
+  /** Whether this is the open workspace - otherwise it is only previewed */
+  live?: boolean
+  /**
+   * Resolver kinds that can be shown. A resolver of any other kind belongs to
+   * a plugin that is not loaded and is left out. Without this, all are shown.
+   */
+  resolverKinds?: ReadonlySet<string>
+  /** A note on a model location no file stands behind, e.g. 'aus dem Atlas' */
+  describeLocation?(location: string): string | undefined
   /** Source file of every loaded metamodel -> its package name */
   loadedModels: Map<string, string>
   /** Instance files open in a tab */
@@ -62,8 +74,6 @@ export interface OverviewInput {
   /** Constraint files beside the workspace, and which of them loaded */
   constraintFiles: string[]
   loadedConstraints: Set<string>
-  /** Connections the Atlas browser holds right now */
-  liveAtlas: LiveAtlasConnection[]
   /** Whether a declared file can be found in the source */
   fileExists(location: string, kind: 'model' | 'instance'): boolean
 }
@@ -106,8 +116,11 @@ function modelEntry(source: unknown, index: number, input: OverviewInput): Overv
   else if (packageName !== undefined) {
     entry.status = 'loaded'
     entry.detail = packageName
-  } else if (location.startsWith('atlas://')) entry.detail = 'aus dem Atlas'
-  else if (!input.fileExists(location, 'model')) entry.status = 'missing'
+  } else {
+    const note = input.describeLocation?.(location)
+    if (note) entry.detail = note
+    else if (!input.fileExists(location, 'model')) entry.status = 'missing'
+  }
   return entry
 }
 
@@ -126,26 +139,6 @@ function instanceEntry(source: unknown, index: number, input: OverviewInput): Ov
   return entry
 }
 
-function atlasEntry(source: unknown, index: number, input: OverviewInput): OverviewEntry {
-  const baseUrl = text(source, 'baseUrl')
-  const scopeName = text(source, 'scopeName')
-  const entry: OverviewEntry = {
-    key: `atlas:${index}:${baseUrl}:${scopeName}`,
-    label: text(source, 'name') || `${scopeName}@${baseUrl}`,
-    location: baseUrl,
-    status: 'disconnected',
-    detail: scopeName,
-    source,
-  }
-  const live = input.liveAtlas.find((c) => c.baseUrl === baseUrl && c.scopeName === scopeName)
-  if (!isEnabled(source)) entry.status = 'disabled'
-  else if (live) {
-    entry.status = live.status
-    if (live.status === 'error' && live.error) entry.detail = live.error
-  }
-  return entry
-}
-
 function resolverEntry(source: unknown, index: number): OverviewEntry {
   const kind = text(source, 'kind')
   const scopeName = text(source, 'scopeName')
@@ -159,6 +152,23 @@ function resolverEntry(source: unknown, index: number): OverviewEntry {
   }
 }
 
+function sectionOf(section: WorkspaceSection, input: OverviewInput): OverviewSection {
+  let entries: OverviewEntry[] = []
+  try {
+    entries = section.entries(input.config, input.live ?? false)
+  } catch (e) {
+    console.warn(`[Workspace] Section ${section.id} failed:`, e)
+  }
+  return {
+    id: section.id,
+    title: section.title,
+    icon: section.icon,
+    emptyText: section.emptyText,
+    entries,
+    actions: (entry) => (input.live && section.actions ? section.actions(entry) : []),
+  }
+}
+
 export function buildWorkspaceOverview(input: OverviewInput): WorkspaceOverview {
   return {
     models: input.modelSources.map((s, i) => modelEntry(s, i, input)),
@@ -169,8 +179,12 @@ export function buildWorkspaceOverview(input: OverviewInput): WorkspaceOverview 
       location: path,
       status: input.loadedConstraints.has(path) ? 'loaded' : 'not-loaded',
     })),
-    atlas: input.atlasConnections.map((s, i) => atlasEntry(s, i, input)),
-    resolvers: input.resolvers.map((s, i) => resolverEntry(s, i)),
+    resolvers: input.resolvers
+      .map((s, i) => resolverEntry(s, i))
+      .filter((e) => !input.resolverKinds || input.resolverKinds.has(text(e.source, 'kind') || 'LOCAL')),
+    sections: [...(input.sections ?? [])]
+      .sort((a, b) => (a.order ?? 100) - (b.order ?? 100))
+      .map((section) => sectionOf(section, input)),
   }
 }
 

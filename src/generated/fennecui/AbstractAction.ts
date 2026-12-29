@@ -5,14 +5,14 @@
  * @generated
  */
 
-import type { EObject } from '@emfts/core';
-import type { IconSpec } from './IconSpec';
-import type { ActionType } from './ActionType';
-import type { ActionScope } from './ActionScope';
-import type { MappingScope } from './MappingScope';
-import type { InputSpecification } from './InputSpecification';
-import type { ActionParameter } from './ActionParameter';
-import type { ReturnType } from './ReturnType';
+import type { EObject, EList, BasicEObject, EClass, EStructuralFeature } from '@emfts/core';
+import type { IconSpec } from './IconSpec.js';
+import type { ActionType } from './ActionType.js';
+import type { ActionScope } from './ActionScope.js';
+import type { MappingScope } from './MappingScope.js';
+import type { InputSpecification } from './InputSpecification.js';
+import type { ActionParameter } from './ActionParameter.js';
+import type { ReturnType } from './ReturnType.js';
 
 /**
  * AbstractAction
@@ -27,14 +27,14 @@ export interface AbstractAction extends EObject {
   actionScope?: ActionScope;
   targetTypeUri?: string;
   targetScope?: MappingScope;
-  perspectiveIds: string[];
+  perspectiveIds: EList<string>;
   availableWhen?: string;
   enabledWhen?: string;
   order?: number;
   enabled?: boolean;
   inputSpec?: InputSpecification;
-  parameters: ActionParameter[];
-  returnTypes: ReturnType[];
+  parameters: EList<ActionParameter>;
+  returnTypes: EList<ReturnType>;
   menuGroup?: string;
   menuOrder?: number;
   keybinding?: string;

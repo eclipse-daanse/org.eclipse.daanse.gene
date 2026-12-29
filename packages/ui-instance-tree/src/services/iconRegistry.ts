@@ -171,6 +171,31 @@ const iconVersion = ref(0)
 const iconChangeListeners: Array<() => void> = []
 
 /**
+ * Icon resolvers of plugins: given an EClass, an icon CSS class or null. They
+ * stand for a whole icon set (e.g. one icon per CWM class) where a mapping per
+ * class would be thousands of entries. A resolver has a priority like a
+ * mapping; the best of mappings and resolvers wins.
+ */
+export interface ClassIconResolver {
+  id: string
+  priority: number
+  resolve: (eClass: EClass) => string | null
+}
+
+const resolvers = ref<ClassIconResolver[]>([])
+
+/** Registers (or replaces, by id) a class icon resolver */
+export function registerClassIconResolver(resolver: ClassIconResolver): void {
+  resolvers.value = [...resolvers.value.filter(r => r.id !== resolver.id), resolver]
+  notifyIconChange()
+}
+
+export function unregisterClassIconResolver(id: string): void {
+  resolvers.value = resolvers.value.filter(r => r.id !== id)
+  notifyIconChange()
+}
+
+/**
  * All mappings (defaults + editorConfig + custom)
  */
 const allMappings = computed(() => [...DEFAULT_MAPPINGS, ...editorConfigMappings.value, ...customMappings.value])
@@ -269,6 +294,15 @@ export function getIconForClass(eClass: EClass): string {
     }
   }
 
+  // A resolver above the best mapping's priority (e.g. a plugin's icon set over the generic default)
+  for (const r of [...resolvers.value].sort((a, b) => b.priority - a.priority)) {
+    if (r.priority <= bestPriority) break
+    try {
+      const cls = r.resolve(eClass)
+      if (cls) return cls
+    } catch { /* a faulty resolver must not break the tree */ }
+  }
+
   if (bestMatch) {
     return resolveIconClass(bestMatch.icon)
   }
@@ -360,6 +394,8 @@ export function getIconRegistryService() {
   return {
     getIconForClass,
     iconVersion,
-    onIconsChanged
+    onIconsChanged,
+    registerClassIconResolver,
+    unregisterClassIconResolver
   }
 }

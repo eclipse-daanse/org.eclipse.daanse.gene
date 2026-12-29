@@ -1,0 +1,532 @@
+{
+  "sources": [
+    {
+      "repository": "https://github.com/eclipse-daanse/org.eclipse.daanse.cwm",
+      "commit": "f56936410395fd89b12c25efa7215967d298912b"
+    },
+    {
+      "repository": "https://github.com/eclipse-daanse/org.eclipse.daanse.rolap.mapping",
+      "commit": "9f3c2be983b6525323f7b63a4d942e048272c988"
+    }
+  ],
+  "models": [
+    {
+      "name": "core",
+      "nsURI": "http://www.omg.org/spec/CWM/1.1/objectmodel/core",
+      "file": "cwm/objectmodel.core/core.ecore",
+      "dependsOn": []
+    },
+    {
+      "name": "businessnomenclature",
+      "nsURI": "http://www.omg.org/spec/CWM/1.1/analysis/businessnomenclature",
+      "file": "cwm/analysis.businessnomenclature/businessnomenclature.ecore",
+      "dependsOn": [
+        "http://www.omg.org/spec/CWM/1.1/objectmodel/core"
+      ]
+    },
+    {
+      "name": "expressions",
+      "nsURI": "http://www.omg.org/spec/CWM/1.1/foundation/expressions",
+      "file": "cwm/foundation.expressions/expressions.ecore",
+      "dependsOn": [
+        "http://www.omg.org/spec/CWM/1.1/objectmodel/core"
+      ]
+    },
+    {
+      "name": "businessinformation",
+      "nsURI": "http://www.omg.org/spec/CWM/1.1/foundation/businessinformation",
+      "file": "cwm/foundation.businessinformation/businessinformation.ecore",
+      "dependsOn": [
+        "http://www.omg.org/spec/CWM/1.1/objectmodel/core"
+      ]
+    },
+    {
+      "name": "typemapping",
+      "nsURI": "http://www.omg.org/spec/CWM/1.1/foundation/typemapping",
+      "file": "cwm/foundation.typemapping/typemapping.ecore",
+      "dependsOn": [
+        "http://www.omg.org/spec/CWM/1.1/objectmodel/core"
+      ]
+    },
+    {
+      "name": "softwaredeployment",
+      "nsURI": "http://www.omg.org/spec/CWM/1.1/foundation/softwaredeployment",
+      "file": "cwm/foundation.softwaredeployment/softwaredeployment.ecore",
+      "dependsOn": [
+        "http://www.omg.org/spec/CWM/1.1/foundation/businessinformation",
+        "http://www.omg.org/spec/CWM/1.1/foundation/typemapping",
+        "http://www.omg.org/spec/CWM/1.1/objectmodel/core"
+      ]
+    },
+    {
+      "name": "transformation",
+      "nsURI": "http://www.omg.org/spec/CWM/1.1/analysis/transformation",
+      "file": "cwm/analysis.transformation/transformation.ecore",
+      "dependsOn": [
+        "http://www.omg.org/spec/CWM/1.1/foundation/expressions",
+        "http://www.omg.org/spec/CWM/1.1/foundation/softwaredeployment",
+        "http://www.omg.org/spec/CWM/1.1/objectmodel/core"
+      ]
+    },
+    {
+      "name": "datamining",
+      "nsURI": "http://www.omg.org/spec/CWM/1.1/analysis/datamining",
+      "subNsURIs": [
+        "http://www.omg.org/spec/CWM/1.1/analysis/datamining/miningcore",
+        "http://www.omg.org/spec/CWM/1.1/analysis/datamining/miningcore/miningdata",
+        "http://www.omg.org/spec/CWM/1.1/analysis/datamining/miningcore/miningfunctionsettings",
+        "http://www.omg.org/spec/CWM/1.1/analysis/datamining/miningcore/miningmodel",
+        "http://www.omg.org/spec/CWM/1.1/analysis/datamining/miningcore/miningresult",
+        "http://www.omg.org/spec/CWM/1.1/analysis/datamining/miningcore/miningtask",
+        "http://www.omg.org/spec/CWM/1.1/analysis/datamining/miningcore/entrypoint",
+        "http://www.omg.org/spec/CWM/1.1/analysis/datamining/clustering",
+        "http://www.omg.org/spec/CWM/1.1/analysis/datamining/associationrules",
+        "http://www.omg.org/spec/CWM/1.1/analysis/datamining/supervised",
+        "http://www.omg.org/spec/CWM/1.1/analysis/datamining/classification",
+        "http://www.omg.org/spec/CWM/1.1/analysis/datamining/approximation",
+        "http://www.omg.org/spec/CWM/1.1/analysis/datamining/attributeimportance"
+      ],
+      "file": "cwm/analysis.datamining/datamining.ecore",
+      "dependsOn": [
+        "http://www.omg.org/spec/CWM/1.1/analysis/transformation",
+        "http://www.omg.org/spec/CWM/1.1/objectmodel/core"
+      ]
+    },
+    {
+      "name": "informationvisualization",
+      "nsURI": "http://www.omg.org/spec/CWM/1.1/analysis/informationvisualization",
+      "file": "cwm/analysis.informationvisualization/informationvisualization.ecore",
+      "dependsOn": [
+        "http://www.omg.org/spec/CWM/1.1/foundation/expressions",
+        "http://www.omg.org/spec/CWM/1.1/objectmodel/core"
+      ]
+    },
+    {
+      "name": "olap",
+      "nsURI": "http://www.omg.org/spec/CWM/1.1/analysis/olap",
+      "file": "cwm/analysis.olap/olap.ecore",
+      "dependsOn": [
+        "http://www.omg.org/spec/CWM/1.1/analysis/transformation",
+        "http://www.omg.org/spec/CWM/1.1/foundation/expressions",
+        "http://www.omg.org/spec/CWM/1.1/objectmodel/core"
+      ]
+    },
+    {
+      "name": "datatypes",
+      "nsURI": "http://www.omg.org/spec/CWM/1.1/foundation/datatypes",
+      "file": "cwm/foundation.datatypes/datatypes.ecore",
+      "dependsOn": [
+        "http://www.omg.org/spec/CWM/1.1/objectmodel/core"
+      ]
+    },
+    {
+      "name": "keysindexes",
+      "nsURI": "http://www.omg.org/spec/CWM/1.1/foundation/keysindexes",
+      "file": "cwm/foundation.keysindexes/keysindexes.ecore",
+      "dependsOn": [
+        "http://www.omg.org/spec/CWM/1.1/objectmodel/core"
+      ]
+    },
+    {
+      "name": "behavioral",
+      "nsURI": "http://www.omg.org/spec/CWM/1.1/objectmodel/behavioral",
+      "file": "cwm/objectmodel.behavioral/behavioral.ecore",
+      "dependsOn": [
+        "http://www.omg.org/spec/CWM/1.1/objectmodel/core"
+      ]
+    },
+    {
+      "name": "warehouseoperation",
+      "nsURI": "http://www.omg.org/spec/CWM/1.1/management/warehouseoperation",
+      "file": "cwm/management.warehouseoperation/warehouseoperation.ecore",
+      "dependsOn": [
+        "http://www.omg.org/spec/CWM/1.1/analysis/transformation",
+        "http://www.omg.org/spec/CWM/1.1/objectmodel/behavioral",
+        "http://www.omg.org/spec/CWM/1.1/objectmodel/core"
+      ]
+    },
+    {
+      "name": "warehouseprocess",
+      "nsURI": "http://www.omg.org/spec/CWM/1.1/management/warehouseprocess",
+      "subNsURIs": [
+        "http://www.omg.org/spec/CWM/1.1/management/warehouseprocess/datatype",
+        "http://www.omg.org/spec/CWM/1.1/management/warehouseprocess/events"
+      ],
+      "file": "cwm/management.warehouseprocess/warehouseprocess.ecore",
+      "dependsOn": [
+        "http://www.omg.org/spec/CWM/1.1/analysis/transformation",
+        "http://www.omg.org/spec/CWM/1.1/objectmodel/behavioral",
+        "http://www.omg.org/spec/CWM/1.1/objectmodel/core"
+      ]
+    },
+    {
+      "name": "instance",
+      "nsURI": "http://www.omg.org/spec/CWM/1.1/objectmodel/instance",
+      "file": "cwm/objectmodel.instance/instance.ecore",
+      "dependsOn": [
+        "http://www.omg.org/spec/CWM/1.1/objectmodel/core"
+      ]
+    },
+    {
+      "name": "relationships",
+      "nsURI": "http://www.omg.org/spec/CWM/1.1/objectmodel/relationships",
+      "file": "cwm/objectmodel.relationships/relationships.ecore",
+      "dependsOn": [
+        "http://www.omg.org/spec/CWM/1.1/objectmodel/core"
+      ]
+    },
+    {
+      "name": "multidimensional",
+      "nsURI": "http://www.omg.org/spec/CWM/1.1/resource/multidimensional",
+      "file": "cwm/resource.multidimensional/multidimensional.ecore",
+      "dependsOn": [
+        "http://www.omg.org/spec/CWM/1.1/objectmodel/core",
+        "http://www.omg.org/spec/CWM/1.1/objectmodel/instance"
+      ]
+    },
+    {
+      "name": "record",
+      "nsURI": "http://www.omg.org/spec/CWM/1.1/resource/record",
+      "file": "cwm/resource.record/record.ecore",
+      "dependsOn": [
+        "http://www.omg.org/spec/CWM/1.1/objectmodel/core",
+        "http://www.omg.org/spec/CWM/1.1/objectmodel/instance"
+      ]
+    },
+    {
+      "name": "relational",
+      "nsURI": "http://www.omg.org/spec/CWM/1.1/resource/relational",
+      "subNsURIs": [
+        "http://www.omg.org/spec/CWM/1.1/resource/relational/enumerations"
+      ],
+      "file": "cwm/resource.relational/relational.ecore",
+      "dependsOn": [
+        "http://www.omg.org/spec/CWM/1.1/foundation/datatypes",
+        "http://www.omg.org/spec/CWM/1.1/foundation/keysindexes",
+        "http://www.omg.org/spec/CWM/1.1/objectmodel/behavioral",
+        "http://www.omg.org/spec/CWM/1.1/objectmodel/core",
+        "http://www.omg.org/spec/CWM/1.1/objectmodel/instance"
+      ]
+    },
+    {
+      "name": "xml",
+      "nsURI": "http://www.omg.org/spec/CWM/1.1/resource/xml",
+      "file": "cwm/resource.xml/xml.ecore",
+      "dependsOn": [
+        "http://www.omg.org/spec/CWM/1.1/objectmodel/core",
+        "http://www.omg.org/spec/CWM/1.1/objectmodel/instance"
+      ]
+    },
+    {
+      "name": "informationreporting",
+      "nsURI": "http://www.omg.org/spec/CWMX/1.1/analysis/informationreporting",
+      "file": "cwmx/analysis.informationreporting/informationreporting.ecore",
+      "dependsOn": [
+        "http://www.omg.org/spec/CWM/1.1/analysis/informationvisualization",
+        "http://www.omg.org/spec/CWM/1.1/analysis/transformation",
+        "http://www.omg.org/spec/CWM/1.1/foundation/datatypes",
+        "http://www.omg.org/spec/CWM/1.1/objectmodel/core"
+      ]
+    },
+    {
+      "name": "informationset",
+      "nsURI": "http://www.omg.org/spec/CWMX/1.1/analysis/informationset",
+      "file": "cwmx/analysis.informationset/informationset.ecore",
+      "dependsOn": [
+        "http://www.omg.org/spec/CWM/1.1/analysis/olap",
+        "http://www.omg.org/spec/CWM/1.1/foundation/expressions",
+        "http://www.omg.org/spec/CWM/1.1/objectmodel/core"
+      ]
+    },
+    {
+      "name": "er",
+      "nsURI": "http://www.omg.org/spec/CWMX/1.1/foundation/er",
+      "file": "cwmx/foundation.er/er.ecore",
+      "dependsOn": [
+        "http://www.omg.org/spec/CWM/1.1/foundation/expressions",
+        "http://www.omg.org/spec/CWM/1.1/foundation/keysindexes",
+        "http://www.omg.org/spec/CWM/1.1/objectmodel/core",
+        "http://www.omg.org/spec/CWM/1.1/objectmodel/relationships"
+      ]
+    },
+    {
+      "name": "cobol",
+      "nsURI": "http://www.omg.org/spec/CWMX/1.1/resource/cobol",
+      "file": "cwmx/resource.cobol/cobol.ecore",
+      "dependsOn": [
+        "http://www.omg.org/spec/CWM/1.1/foundation/keysindexes",
+        "http://www.omg.org/spec/CWM/1.1/objectmodel/core",
+        "http://www.omg.org/spec/CWM/1.1/resource/record"
+      ]
+    },
+    {
+      "name": "dmsii",
+      "nsURI": "http://www.omg.org/spec/CWMX/1.1/resource/dmsii",
+      "file": "cwmx/resource.dmsii/dmsii.ecore",
+      "dependsOn": [
+        "http://www.omg.org/spec/CWM/1.1/foundation/businessinformation",
+        "http://www.omg.org/spec/CWM/1.1/foundation/expressions",
+        "http://www.omg.org/spec/CWM/1.1/foundation/keysindexes",
+        "http://www.omg.org/spec/CWM/1.1/objectmodel/core",
+        "http://www.omg.org/spec/CWM/1.1/resource/record"
+      ]
+    },
+    {
+      "name": "essbase",
+      "nsURI": "http://www.omg.org/spec/CWMX/1.1/resource/essbase",
+      "file": "cwmx/resource.essbase/essbase.ecore",
+      "dependsOn": [
+        "http://www.omg.org/spec/CWM/1.1/analysis/olap",
+        "http://www.omg.org/spec/CWM/1.1/foundation/expressions",
+        "http://www.omg.org/spec/CWM/1.1/foundation/softwaredeployment",
+        "http://www.omg.org/spec/CWM/1.1/objectmodel/core",
+        "http://www.omg.org/spec/CWM/1.1/resource/multidimensional"
+      ]
+    },
+    {
+      "name": "express",
+      "nsURI": "http://www.omg.org/spec/CWMX/1.1/resource/express",
+      "file": "cwmx/resource.express/express.ecore",
+      "dependsOn": [
+        "http://www.omg.org/spec/CWM/1.1/foundation/softwaredeployment",
+        "http://www.omg.org/spec/CWM/1.1/objectmodel/core",
+        "http://www.omg.org/spec/CWM/1.1/resource/multidimensional"
+      ]
+    },
+    {
+      "name": "ims",
+      "nsURI": "http://www.omg.org/spec/CWMX/1.1/resource/ims",
+      "subNsURIs": [
+        "http://www.omg.org/spec/CWMX/1.1/resource/ims/imstypes"
+      ],
+      "file": "cwmx/resource.ims/ims.ecore",
+      "dependsOn": [
+        "http://www.omg.org/spec/CWM/1.1/objectmodel/core",
+        "http://www.omg.org/spec/CWM/1.1/resource/record"
+      ]
+    },
+    {
+      "name": "dcat",
+      "nsURI": "https://www.daanse.org/spec/org.eclipse.daanse.cwm.model.daanse.dcat",
+      "file": "daanse/dcat/dcat.ecore",
+      "dependsOn": [
+        "http://www.omg.org/spec/CWM/1.1/analysis/businessnomenclature",
+        "http://www.omg.org/spec/CWM/1.1/foundation/businessinformation",
+        "http://www.omg.org/spec/CWM/1.1/foundation/softwaredeployment",
+        "http://www.omg.org/spec/CWM/1.1/objectmodel/core"
+      ]
+    },
+    {
+      "name": "criticality",
+      "nsURI": "https://www.daanse.org/spec/org.eclipse.daanse.cwm.model.daanse.governance.criticality",
+      "file": "daanse/governance/criticality/criticality.ecore",
+      "dependsOn": [
+        "http://www.omg.org/spec/CWM/1.1/management/warehouseoperation",
+        "http://www.omg.org/spec/CWM/1.1/objectmodel/core"
+      ]
+    },
+    {
+      "name": "lifecycle",
+      "nsURI": "https://www.daanse.org/spec/org.eclipse.daanse.cwm.model.daanse.governance.lifecycle",
+      "file": "daanse/governance/lifecycle/lifecycle.ecore",
+      "dependsOn": [
+        "http://www.omg.org/spec/CWM/1.1/foundation/businessinformation",
+        "http://www.omg.org/spec/CWM/1.1/objectmodel/behavioral",
+        "http://www.omg.org/spec/CWM/1.1/objectmodel/core"
+      ]
+    },
+    {
+      "name": "deidentification",
+      "nsURI": "https://www.daanse.org/spec/org.eclipse.daanse.cwm.model.daanse.governance.deidentification",
+      "file": "daanse/governance/deidentification/deidentification.ecore",
+      "dependsOn": [
+        "http://www.omg.org/spec/CWM/1.1/foundation/businessinformation",
+        "http://www.omg.org/spec/CWM/1.1/objectmodel/core",
+        "https://www.daanse.org/spec/org.eclipse.daanse.cwm.model.daanse.governance.lifecycle"
+      ]
+    },
+    {
+      "name": "obligations",
+      "nsURI": "https://www.daanse.org/spec/org.eclipse.daanse.cwm.model.daanse.governance.obligations",
+      "file": "daanse/governance/obligations/obligations.ecore",
+      "dependsOn": [
+        "http://www.omg.org/spec/CWM/1.1/foundation/businessinformation",
+        "http://www.omg.org/spec/CWM/1.1/objectmodel/core",
+        "https://www.daanse.org/spec/org.eclipse.daanse.cwm.model.daanse.governance.lifecycle"
+      ]
+    },
+    {
+      "name": "gdpr",
+      "nsURI": "https://www.daanse.org/spec/org.eclipse.daanse.cwm.model.daanse.gdpr",
+      "subNsURIs": [
+        "https://www.daanse.org/spec/org.eclipse.daanse.cwm.model.daanse.gdpr/processing",
+        "https://www.daanse.org/spec/org.eclipse.daanse.cwm.model.daanse.gdpr/assessment"
+      ],
+      "file": "daanse/governance/gdpr/gdpr.ecore",
+      "dependsOn": [
+        "http://www.omg.org/spec/CWM/1.1/foundation/businessinformation",
+        "http://www.omg.org/spec/CWM/1.1/foundation/softwaredeployment",
+        "http://www.omg.org/spec/CWM/1.1/management/warehouseoperation",
+        "http://www.omg.org/spec/CWM/1.1/objectmodel/core",
+        "https://www.daanse.org/spec/org.eclipse.daanse.cwm.model.daanse.governance.deidentification",
+        "https://www.daanse.org/spec/org.eclipse.daanse.cwm.model.daanse.governance.obligations"
+      ]
+    },
+    {
+      "name": "recording",
+      "nsURI": "https://www.daanse.org/spec/org.eclipse.daanse.cwm.model.daanse.governance.recording",
+      "file": "daanse/governance/recording/recording.ecore",
+      "dependsOn": [
+        "http://www.omg.org/spec/CWM/1.1/objectmodel/core",
+        "https://www.daanse.org/spec/org.eclipse.daanse.cwm.model.daanse.governance.lifecycle"
+      ]
+    },
+    {
+      "name": "transparency",
+      "nsURI": "https://www.daanse.org/spec/org.eclipse.daanse.cwm.model.daanse.governance.transparency",
+      "file": "daanse/governance/transparency/transparency.ecore",
+      "dependsOn": [
+        "http://www.omg.org/spec/CWM/1.1/foundation/businessinformation",
+        "http://www.omg.org/spec/CWM/1.1/objectmodel/core",
+        "https://www.daanse.org/spec/org.eclipse.daanse.cwm.model.daanse.governance.deidentification"
+      ]
+    },
+    {
+      "name": "relational",
+      "nsURI": "https://www.daanse.org/spec/org.eclipse.daanse.cwm.model.daanse.mapping.relational",
+      "file": "daanse/mapping.relational/orm.ecore",
+      "dependsOn": [
+        "http://www.omg.org/spec/CWM/1.1/objectmodel/behavioral",
+        "http://www.omg.org/spec/CWM/1.1/objectmodel/core",
+        "http://www.omg.org/spec/CWM/1.1/objectmodel/relationships",
+        "http://www.omg.org/spec/CWM/1.1/resource/relational"
+      ]
+    },
+    {
+      "name": "sensinact",
+      "nsURI": "https://www.daanse.org/spec/org.eclipse.daanse.cwm.model.daanse.resource.sensinact",
+      "file": "daanse/resource.sensinact/sensinact.ecore",
+      "dependsOn": [
+        "http://www.omg.org/spec/CWM/1.1/objectmodel/core"
+      ]
+    },
+    {
+      "name": "sensinact",
+      "nsURI": "https://www.daanse.org/spec/org.eclipse.daanse.cwm.model.daanse.mapping.sensinact",
+      "file": "daanse/mapping.sensinact/sensinactmapping.ecore",
+      "dependsOn": [
+        "http://www.omg.org/spec/CWM/1.1/objectmodel/core",
+        "https://www.daanse.org/spec/org.eclipse.daanse.cwm.model.daanse.resource.sensinact"
+      ]
+    },
+    {
+      "name": "units",
+      "nsURI": "https://www.daanse.org/spec/org.eclipse.daanse.cwm.model.daanse.units",
+      "file": "daanse/units/units.ecore",
+      "dependsOn": [
+        "http://www.omg.org/spec/CWM/1.1/objectmodel/core"
+      ]
+    },
+    {
+      "name": "notation",
+      "nsURI": "https://www.daanse.org/spec/org.eclipse.daanse.cwm.model.daanse.notation",
+      "file": "daanse/notation/notation.ecore",
+      "dependsOn": [
+        "http://www.omg.org/spec/CWM/1.1/objectmodel/core",
+        "https://www.daanse.org/spec/org.eclipse.daanse.cwm.model.daanse.units"
+      ]
+    },
+    {
+      "name": "calc",
+      "nsURI": "https://www.daanse.org/spec/org.eclipse.daanse.cwm.model.daanse.resource.calc",
+      "file": "daanse/resource.calc/calc.ecore",
+      "dependsOn": [
+        "http://www.omg.org/spec/CWM/1.1/objectmodel/core",
+        "http://www.omg.org/spec/CWM/1.1/objectmodel/instance"
+      ]
+    },
+    {
+      "name": "json",
+      "nsURI": "https://www.daanse.org/spec/org.eclipse.daanse.cwm.model.daanse.resource.json",
+      "file": "daanse/resource.json/json.ecore",
+      "dependsOn": [
+        "http://www.omg.org/spec/CWM/1.1/objectmodel/core",
+        "http://www.omg.org/spec/CWM/1.1/objectmodel/instance"
+      ]
+    },
+    {
+      "name": "r",
+      "nsURI": "https://www.daanse.org/spec/org.eclipse.daanse.cwm.model.daanse.resource.r",
+      "file": "daanse/resource.r/r.ecore",
+      "dependsOn": [
+        "http://www.omg.org/spec/CWM/1.1/foundation/datatypes",
+        "http://www.omg.org/spec/CWM/1.1/objectmodel/core",
+        "http://www.omg.org/spec/CWM/1.1/objectmodel/instance"
+      ]
+    },
+    {
+      "name": "privilege",
+      "nsURI": "https://www.daanse.org/spec/org.eclipse.daanse.cwm.model.daanse.resource.relational.privilege",
+      "file": "daanse/resource.relational.privilege/privilege.ecore",
+      "dependsOn": [
+        "http://www.omg.org/spec/CWM/1.1/foundation/businessinformation",
+        "http://www.omg.org/spec/CWM/1.1/objectmodel/core",
+        "http://www.omg.org/spec/CWM/1.1/resource/relational"
+      ]
+    },
+    {
+      "name": "spatial",
+      "nsURI": "https://www.daanse.org/spec/org.eclipse.daanse.cwm.model.daanse.spatial",
+      "file": "daanse/spatial/spatial.ecore",
+      "dependsOn": [
+        "http://www.omg.org/spec/CWM/1.1/objectmodel/core"
+      ]
+    },
+    {
+      "name": "feature",
+      "nsURI": "https://www.daanse.org/spec/org.eclipse.daanse.cwm.model.daanse.resource.spatial.feature",
+      "file": "daanse/resource.spatial.feature/feature.ecore",
+      "dependsOn": [
+        "http://www.omg.org/spec/CWM/1.1/objectmodel/core",
+        "https://www.daanse.org/spec/org.eclipse.daanse.cwm.model.daanse.spatial"
+      ]
+    },
+    {
+      "name": "model",
+      "nsURI": "https://www.daanse.org/spec/org.eclipse.daanse.rolap.mapping",
+      "subNsURIs": [
+        "https://www.daanse.org/spec/org.eclipse.daanse.rolap.mapping/access",
+        "https://www.daanse.org/spec/org.eclipse.daanse.rolap.mapping/access/common",
+        "https://www.daanse.org/spec/org.eclipse.daanse.rolap.mapping/access/database",
+        "https://www.daanse.org/spec/org.eclipse.daanse.rolap.mapping/access/olap",
+        "https://www.daanse.org/spec/org.eclipse.daanse.rolap.mapping/catalog",
+        "https://www.daanse.org/spec/org.eclipse.daanse.rolap.mapping/database",
+        "https://www.daanse.org/spec/org.eclipse.daanse.rolap.mapping/database/aggregation",
+        "https://www.daanse.org/spec/org.eclipse.daanse.rolap.mapping/database/relational",
+        "https://www.daanse.org/spec/org.eclipse.daanse.rolap.mapping/database/source",
+        "https://www.daanse.org/spec/org.eclipse.daanse.rolap.mapping/database/writeback",
+        "https://www.daanse.org/spec/org.eclipse.daanse.rolap.mapping/olap",
+        "https://www.daanse.org/spec/org.eclipse.daanse.rolap.mapping/olap/cube",
+        "https://www.daanse.org/spec/org.eclipse.daanse.rolap.mapping/olap/cube/action",
+        "https://www.daanse.org/spec/org.eclipse.daanse.rolap.mapping/olap/cube/measure",
+        "https://www.daanse.org/spec/org.eclipse.daanse.rolap.mapping/olap/dimension",
+        "https://www.daanse.org/spec/org.eclipse.daanse.rolap.mapping/olap/dimension/hierarchy",
+        "https://www.daanse.org/spec/org.eclipse.daanse.rolap.mapping/olap/dimension/hierarchy/level",
+        "https://www.daanse.org/spec/org.eclipse.daanse.rolap.mapping/olap/format"
+      ],
+      "file": "daanse/rolap.mapping/rolap.mapping.ecore",
+      "dependsOn": [
+        "http://www.omg.org/spec/CWM/1.1/objectmodel/core",
+        "http://www.omg.org/spec/CWM/1.1/resource/relational"
+      ]
+    },
+    {
+      "name": "base",
+      "nsURI": "https://www.daanse.org/spec/org.eclipse.daanse.cwm.model.daanse.semantictype.base",
+      "file": "daanse/semantictype.base/semantictype.ecore",
+      "dependsOn": [
+        "http://www.omg.org/spec/CWM/1.1/objectmodel/core"
+      ]
+    }
+  ]
+}

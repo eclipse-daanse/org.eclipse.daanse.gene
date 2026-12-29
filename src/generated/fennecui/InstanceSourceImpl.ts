@@ -7,9 +7,9 @@
 
 import { BasicEObject } from '@emfts/core';
 import type { EClass, EStructuralFeature } from '@emfts/core';
-import { ResolutionStrategy } from './ResolutionStrategy';
-import type { InstanceSource } from './InstanceSource';
-import { FennecuiPackage } from './FennecuiPackage';
+import { ResolutionStrategy } from './ResolutionStrategy.js';
+import type { InstanceSource } from './InstanceSource.js';
+import { FennecuiPackage } from './FennecuiPackage.js';
 
 /**
  * Implementation of InstanceSource

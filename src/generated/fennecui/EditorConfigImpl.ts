@@ -6,33 +6,35 @@
  */
 
 import { BasicEObject } from '@emfts/core';
-import type { EClass, EStructuralFeature } from '@emfts/core';
-import type { ModelSource } from './ModelSource';
-import type { ModelRepository } from './ModelRepository';
-import type { InstanceSource } from './InstanceSource';
-import type { ImportRule } from './ImportRule';
-import type { LoadProfile } from './LoadProfile';
-import type { EditorBinding } from './EditorBinding';
-import type { IconMapping } from './IconMapping';
-import type { LabelRule } from './LabelRule';
-import type { HighlightRule } from './HighlightRule';
-import type { DecoratorRule } from './DecoratorRule';
-import type { SortRule } from './SortRule';
-import type { FeatureRule } from './FeatureRule';
-import type { QuickAction } from './QuickAction';
-import type { AbstractAction } from './AbstractAction';
-import type { EventActionMapping } from './EventActionMapping';
-import type { ReferenceSelectionRule } from './ReferenceSelectionRule';
-import type { StorageLocationRule } from './StorageLocationRule';
-import type { NamespaceMapping } from './NamespaceMapping';
-import type { UiDefaults } from './UiDefaults';
-import type { LayoutConfig } from './LayoutConfig';
-import type { TreeView } from './TreeView';
-import type { PackageResolverChain } from './PackageResolverChain';
-import type { AtlasConnection } from './AtlasConnection';
-import type { CustomIconDefinition } from './CustomIconDefinition';
-import type { EditorConfig } from './EditorConfig';
-import { FennecuiPackage } from './FennecuiPackage';
+import { createContainmentEList, createBasicEList } from '@emfts/core';
+import type { EClass, EStructuralFeature, EList, EReference } from '@emfts/core';
+import type { ModelSource } from './ModelSource.js';
+import type { ModelRepository } from './ModelRepository.js';
+import type { InstanceSource } from './InstanceSource.js';
+import type { ImportRule } from './ImportRule.js';
+import type { LoadProfile } from './LoadProfile.js';
+import type { EditorBinding } from './EditorBinding.js';
+import type { IconMapping } from './IconMapping.js';
+import type { LabelRule } from './LabelRule.js';
+import type { HighlightRule } from './HighlightRule.js';
+import type { DecoratorRule } from './DecoratorRule.js';
+import type { SortRule } from './SortRule.js';
+import type { FeatureRule } from './FeatureRule.js';
+import type { QuickAction } from './QuickAction.js';
+import type { AbstractAction } from './AbstractAction.js';
+import type { EventActionMapping } from './EventActionMapping.js';
+import type { ReferenceSelectionRule } from './ReferenceSelectionRule.js';
+import type { StorageLocationRule } from './StorageLocationRule.js';
+import type { NamespaceMapping } from './NamespaceMapping.js';
+import type { UiDefaults } from './UiDefaults.js';
+import type { LayoutConfig } from './LayoutConfig.js';
+import type { TreeView } from './TreeView.js';
+import type { PackageResolverChain } from './PackageResolverChain.js';
+import type { AtlasConnection } from './AtlasConnection.js';
+import type { CustomIconDefinition } from './CustomIconDefinition.js';
+import type { FieldRule } from './FieldRule.js';
+import type { EditorConfig } from './EditorConfig.js';
+import { FennecuiPackage } from './FennecuiPackage.js';
 
 /**
  * Implementation of EditorConfig
@@ -70,38 +72,40 @@ export class EditorConfigImpl extends BasicEObject implements EditorConfig {
   static readonly PACKAGE_RESOLVER_CHAIN: number = 27;
   static readonly ATLAS_CONNECTIONS: number = 28;
   static readonly CUSTOM_ICON_LIBRARIES: number = 29;
+  static readonly FIELD_RULES: number = 30;
 
   // Private fields
   private _id?: string;
   private _name?: string;
   private _description?: string;
-  private _configFileExtensions: string[] = [];
+  private _configFileExtensions!: EList<string>;
   private _enabled: boolean = true;
-  private _modelSources: ModelSource[] = [];
-  private _modelRepositories: ModelRepository[] = [];
-  private _instanceSources: InstanceSource[] = [];
-  private _importRules: ImportRule[] = [];
-  private _loadProfiles: LoadProfile[] = [];
-  private _editorBindings: EditorBinding[] = [];
-  private _iconMappings: IconMapping[] = [];
-  private _labelRules: LabelRule[] = [];
-  private _highlightRules: HighlightRule[] = [];
-  private _decoratorRules: DecoratorRule[] = [];
-  private _sortRules: SortRule[] = [];
-  private _featureRules: FeatureRule[] = [];
-  private _quickActions: QuickAction[] = [];
-  private _actions: AbstractAction[] = [];
-  private _eventMappings: EventActionMapping[] = [];
-  private _referenceSelectionRules: ReferenceSelectionRule[] = [];
-  private _storageLocationRules: StorageLocationRule[] = [];
-  private _namespaceMappings: NamespaceMapping[] = [];
+  private _modelSources!: EList<ModelSource>;
+  private _modelRepositories!: EList<ModelRepository>;
+  private _instanceSources!: EList<InstanceSource>;
+  private _importRules!: EList<ImportRule>;
+  private _loadProfiles!: EList<LoadProfile>;
+  private _editorBindings!: EList<EditorBinding>;
+  private _iconMappings!: EList<IconMapping>;
+  private _labelRules!: EList<LabelRule>;
+  private _highlightRules!: EList<HighlightRule>;
+  private _decoratorRules!: EList<DecoratorRule>;
+  private _sortRules!: EList<SortRule>;
+  private _featureRules!: EList<FeatureRule>;
+  private _quickActions!: EList<QuickAction>;
+  private _actions!: EList<AbstractAction>;
+  private _eventMappings!: EList<EventActionMapping>;
+  private _referenceSelectionRules!: EList<ReferenceSelectionRule>;
+  private _storageLocationRules!: EList<StorageLocationRule>;
+  private _namespaceMappings!: EList<NamespaceMapping>;
   private _uiDefaults?: UiDefaults;
   private _layoutConfig?: LayoutConfig;
-  private _treeViews: TreeView[] = [];
+  private _treeViews!: EList<TreeView>;
   private _activeViewId?: string;
   private _packageResolverChain?: PackageResolverChain;
-  private _atlasConnections: AtlasConnection[] = [];
-  private _customIconLibraries: CustomIconDefinition[] = [];
+  private _atlasConnections!: EList<AtlasConnection>;
+  private _customIconLibraries!: EList<CustomIconDefinition>;
+  private _fieldRules!: EList<FieldRule>;
 
   /**
    * Returns the EClass of this object
@@ -183,28 +187,11 @@ export class EditorConfigImpl extends BasicEObject implements EditorConfig {
     }
   }
 
-  get configFileExtensions(): string[] {
-    return this._configFileExtensions;
-  }
-
-  set configFileExtensions(value: string[]) {
-    const oldValue = this._configFileExtensions;
-    this._configFileExtensions = value;
-    if (this.eDeliver()) {
-      this.eNotify({
-        getNotifier: () => this,
-        getEventType: () => 1, // SET
-        getFeature: () => this.eClass().getEStructuralFeature(EditorConfigImpl.CONFIG_FILE_EXTENSIONS),
-        getOldValue: () => oldValue,
-        getNewValue: () => value,
-        getPosition: () => -1,
-        wasSet: () => true,
-        isTouch: () => false,
-        isReset: () => false,
-        getFeatureID: () => EditorConfigImpl.CONFIG_FILE_EXTENSIONS,
-        merge: () => false
-      });
+  get configFileExtensions(): EList<string> {
+    if (!this._configFileExtensions) {
+      this._configFileExtensions = createBasicEList<any>(this, this.eClass().getEStructuralFeature('configFileExtensions')!);
     }
+    return this._configFileExtensions;
   }
 
   get enabled(): boolean {
@@ -231,436 +218,130 @@ export class EditorConfigImpl extends BasicEObject implements EditorConfig {
     }
   }
 
-  get modelSources(): ModelSource[] {
+  get modelSources(): EList<ModelSource> {
+    if (!this._modelSources) {
+      this._modelSources = createContainmentEList<any>(this, this.eClass().getEStructuralFeature('modelSources') as EReference);
+    }
     return this._modelSources;
   }
 
-  set modelSources(value: ModelSource[]) {
-    const oldValue = this._modelSources;
-    this._modelSources = value;
-    if (this.eDeliver()) {
-      this.eNotify({
-        getNotifier: () => this,
-        getEventType: () => 1, // SET
-        getFeature: () => this.eClass().getEStructuralFeature(EditorConfigImpl.MODEL_SOURCES),
-        getOldValue: () => oldValue,
-        getNewValue: () => value,
-        getPosition: () => -1,
-        wasSet: () => true,
-        isTouch: () => false,
-        isReset: () => false,
-        getFeatureID: () => EditorConfigImpl.MODEL_SOURCES,
-        merge: () => false
-      });
+  get modelRepositories(): EList<ModelRepository> {
+    if (!this._modelRepositories) {
+      this._modelRepositories = createContainmentEList<any>(this, this.eClass().getEStructuralFeature('modelRepositories') as EReference);
     }
-  }
-
-  get modelRepositories(): ModelRepository[] {
     return this._modelRepositories;
   }
 
-  set modelRepositories(value: ModelRepository[]) {
-    const oldValue = this._modelRepositories;
-    this._modelRepositories = value;
-    if (this.eDeliver()) {
-      this.eNotify({
-        getNotifier: () => this,
-        getEventType: () => 1, // SET
-        getFeature: () => this.eClass().getEStructuralFeature(EditorConfigImpl.MODEL_REPOSITORIES),
-        getOldValue: () => oldValue,
-        getNewValue: () => value,
-        getPosition: () => -1,
-        wasSet: () => true,
-        isTouch: () => false,
-        isReset: () => false,
-        getFeatureID: () => EditorConfigImpl.MODEL_REPOSITORIES,
-        merge: () => false
-      });
+  get instanceSources(): EList<InstanceSource> {
+    if (!this._instanceSources) {
+      this._instanceSources = createContainmentEList<any>(this, this.eClass().getEStructuralFeature('instanceSources') as EReference);
     }
-  }
-
-  get instanceSources(): InstanceSource[] {
     return this._instanceSources;
   }
 
-  set instanceSources(value: InstanceSource[]) {
-    const oldValue = this._instanceSources;
-    this._instanceSources = value;
-    if (this.eDeliver()) {
-      this.eNotify({
-        getNotifier: () => this,
-        getEventType: () => 1, // SET
-        getFeature: () => this.eClass().getEStructuralFeature(EditorConfigImpl.INSTANCE_SOURCES),
-        getOldValue: () => oldValue,
-        getNewValue: () => value,
-        getPosition: () => -1,
-        wasSet: () => true,
-        isTouch: () => false,
-        isReset: () => false,
-        getFeatureID: () => EditorConfigImpl.INSTANCE_SOURCES,
-        merge: () => false
-      });
+  get importRules(): EList<ImportRule> {
+    if (!this._importRules) {
+      this._importRules = createContainmentEList<any>(this, this.eClass().getEStructuralFeature('importRules') as EReference);
     }
-  }
-
-  get importRules(): ImportRule[] {
     return this._importRules;
   }
 
-  set importRules(value: ImportRule[]) {
-    const oldValue = this._importRules;
-    this._importRules = value;
-    if (this.eDeliver()) {
-      this.eNotify({
-        getNotifier: () => this,
-        getEventType: () => 1, // SET
-        getFeature: () => this.eClass().getEStructuralFeature(EditorConfigImpl.IMPORT_RULES),
-        getOldValue: () => oldValue,
-        getNewValue: () => value,
-        getPosition: () => -1,
-        wasSet: () => true,
-        isTouch: () => false,
-        isReset: () => false,
-        getFeatureID: () => EditorConfigImpl.IMPORT_RULES,
-        merge: () => false
-      });
+  get loadProfiles(): EList<LoadProfile> {
+    if (!this._loadProfiles) {
+      this._loadProfiles = createContainmentEList<any>(this, this.eClass().getEStructuralFeature('loadProfiles') as EReference);
     }
-  }
-
-  get loadProfiles(): LoadProfile[] {
     return this._loadProfiles;
   }
 
-  set loadProfiles(value: LoadProfile[]) {
-    const oldValue = this._loadProfiles;
-    this._loadProfiles = value;
-    if (this.eDeliver()) {
-      this.eNotify({
-        getNotifier: () => this,
-        getEventType: () => 1, // SET
-        getFeature: () => this.eClass().getEStructuralFeature(EditorConfigImpl.LOAD_PROFILES),
-        getOldValue: () => oldValue,
-        getNewValue: () => value,
-        getPosition: () => -1,
-        wasSet: () => true,
-        isTouch: () => false,
-        isReset: () => false,
-        getFeatureID: () => EditorConfigImpl.LOAD_PROFILES,
-        merge: () => false
-      });
+  get editorBindings(): EList<EditorBinding> {
+    if (!this._editorBindings) {
+      this._editorBindings = createContainmentEList<any>(this, this.eClass().getEStructuralFeature('editorBindings') as EReference);
     }
-  }
-
-  get editorBindings(): EditorBinding[] {
     return this._editorBindings;
   }
 
-  set editorBindings(value: EditorBinding[]) {
-    const oldValue = this._editorBindings;
-    this._editorBindings = value;
-    if (this.eDeliver()) {
-      this.eNotify({
-        getNotifier: () => this,
-        getEventType: () => 1, // SET
-        getFeature: () => this.eClass().getEStructuralFeature(EditorConfigImpl.EDITOR_BINDINGS),
-        getOldValue: () => oldValue,
-        getNewValue: () => value,
-        getPosition: () => -1,
-        wasSet: () => true,
-        isTouch: () => false,
-        isReset: () => false,
-        getFeatureID: () => EditorConfigImpl.EDITOR_BINDINGS,
-        merge: () => false
-      });
+  get iconMappings(): EList<IconMapping> {
+    if (!this._iconMappings) {
+      this._iconMappings = createContainmentEList<any>(this, this.eClass().getEStructuralFeature('iconMappings') as EReference);
     }
-  }
-
-  get iconMappings(): IconMapping[] {
     return this._iconMappings;
   }
 
-  set iconMappings(value: IconMapping[]) {
-    const oldValue = this._iconMappings;
-    this._iconMappings = value;
-    if (this.eDeliver()) {
-      this.eNotify({
-        getNotifier: () => this,
-        getEventType: () => 1, // SET
-        getFeature: () => this.eClass().getEStructuralFeature(EditorConfigImpl.ICON_MAPPINGS),
-        getOldValue: () => oldValue,
-        getNewValue: () => value,
-        getPosition: () => -1,
-        wasSet: () => true,
-        isTouch: () => false,
-        isReset: () => false,
-        getFeatureID: () => EditorConfigImpl.ICON_MAPPINGS,
-        merge: () => false
-      });
+  get labelRules(): EList<LabelRule> {
+    if (!this._labelRules) {
+      this._labelRules = createContainmentEList<any>(this, this.eClass().getEStructuralFeature('labelRules') as EReference);
     }
-  }
-
-  get labelRules(): LabelRule[] {
     return this._labelRules;
   }
 
-  set labelRules(value: LabelRule[]) {
-    const oldValue = this._labelRules;
-    this._labelRules = value;
-    if (this.eDeliver()) {
-      this.eNotify({
-        getNotifier: () => this,
-        getEventType: () => 1, // SET
-        getFeature: () => this.eClass().getEStructuralFeature(EditorConfigImpl.LABEL_RULES),
-        getOldValue: () => oldValue,
-        getNewValue: () => value,
-        getPosition: () => -1,
-        wasSet: () => true,
-        isTouch: () => false,
-        isReset: () => false,
-        getFeatureID: () => EditorConfigImpl.LABEL_RULES,
-        merge: () => false
-      });
+  get highlightRules(): EList<HighlightRule> {
+    if (!this._highlightRules) {
+      this._highlightRules = createContainmentEList<any>(this, this.eClass().getEStructuralFeature('highlightRules') as EReference);
     }
-  }
-
-  get highlightRules(): HighlightRule[] {
     return this._highlightRules;
   }
 
-  set highlightRules(value: HighlightRule[]) {
-    const oldValue = this._highlightRules;
-    this._highlightRules = value;
-    if (this.eDeliver()) {
-      this.eNotify({
-        getNotifier: () => this,
-        getEventType: () => 1, // SET
-        getFeature: () => this.eClass().getEStructuralFeature(EditorConfigImpl.HIGHLIGHT_RULES),
-        getOldValue: () => oldValue,
-        getNewValue: () => value,
-        getPosition: () => -1,
-        wasSet: () => true,
-        isTouch: () => false,
-        isReset: () => false,
-        getFeatureID: () => EditorConfigImpl.HIGHLIGHT_RULES,
-        merge: () => false
-      });
+  get decoratorRules(): EList<DecoratorRule> {
+    if (!this._decoratorRules) {
+      this._decoratorRules = createContainmentEList<any>(this, this.eClass().getEStructuralFeature('decoratorRules') as EReference);
     }
-  }
-
-  get decoratorRules(): DecoratorRule[] {
     return this._decoratorRules;
   }
 
-  set decoratorRules(value: DecoratorRule[]) {
-    const oldValue = this._decoratorRules;
-    this._decoratorRules = value;
-    if (this.eDeliver()) {
-      this.eNotify({
-        getNotifier: () => this,
-        getEventType: () => 1, // SET
-        getFeature: () => this.eClass().getEStructuralFeature(EditorConfigImpl.DECORATOR_RULES),
-        getOldValue: () => oldValue,
-        getNewValue: () => value,
-        getPosition: () => -1,
-        wasSet: () => true,
-        isTouch: () => false,
-        isReset: () => false,
-        getFeatureID: () => EditorConfigImpl.DECORATOR_RULES,
-        merge: () => false
-      });
+  get sortRules(): EList<SortRule> {
+    if (!this._sortRules) {
+      this._sortRules = createContainmentEList<any>(this, this.eClass().getEStructuralFeature('sortRules') as EReference);
     }
-  }
-
-  get sortRules(): SortRule[] {
     return this._sortRules;
   }
 
-  set sortRules(value: SortRule[]) {
-    const oldValue = this._sortRules;
-    this._sortRules = value;
-    if (this.eDeliver()) {
-      this.eNotify({
-        getNotifier: () => this,
-        getEventType: () => 1, // SET
-        getFeature: () => this.eClass().getEStructuralFeature(EditorConfigImpl.SORT_RULES),
-        getOldValue: () => oldValue,
-        getNewValue: () => value,
-        getPosition: () => -1,
-        wasSet: () => true,
-        isTouch: () => false,
-        isReset: () => false,
-        getFeatureID: () => EditorConfigImpl.SORT_RULES,
-        merge: () => false
-      });
+  get featureRules(): EList<FeatureRule> {
+    if (!this._featureRules) {
+      this._featureRules = createContainmentEList<any>(this, this.eClass().getEStructuralFeature('featureRules') as EReference);
     }
-  }
-
-  get featureRules(): FeatureRule[] {
     return this._featureRules;
   }
 
-  set featureRules(value: FeatureRule[]) {
-    const oldValue = this._featureRules;
-    this._featureRules = value;
-    if (this.eDeliver()) {
-      this.eNotify({
-        getNotifier: () => this,
-        getEventType: () => 1, // SET
-        getFeature: () => this.eClass().getEStructuralFeature(EditorConfigImpl.FEATURE_RULES),
-        getOldValue: () => oldValue,
-        getNewValue: () => value,
-        getPosition: () => -1,
-        wasSet: () => true,
-        isTouch: () => false,
-        isReset: () => false,
-        getFeatureID: () => EditorConfigImpl.FEATURE_RULES,
-        merge: () => false
-      });
+  get quickActions(): EList<QuickAction> {
+    if (!this._quickActions) {
+      this._quickActions = createContainmentEList<any>(this, this.eClass().getEStructuralFeature('quickActions') as EReference);
     }
-  }
-
-  get quickActions(): QuickAction[] {
     return this._quickActions;
   }
 
-  set quickActions(value: QuickAction[]) {
-    const oldValue = this._quickActions;
-    this._quickActions = value;
-    if (this.eDeliver()) {
-      this.eNotify({
-        getNotifier: () => this,
-        getEventType: () => 1, // SET
-        getFeature: () => this.eClass().getEStructuralFeature(EditorConfigImpl.QUICK_ACTIONS),
-        getOldValue: () => oldValue,
-        getNewValue: () => value,
-        getPosition: () => -1,
-        wasSet: () => true,
-        isTouch: () => false,
-        isReset: () => false,
-        getFeatureID: () => EditorConfigImpl.QUICK_ACTIONS,
-        merge: () => false
-      });
+  get actions(): EList<AbstractAction> {
+    if (!this._actions) {
+      this._actions = createContainmentEList<any>(this, this.eClass().getEStructuralFeature('actions') as EReference);
     }
-  }
-
-  get actions(): AbstractAction[] {
     return this._actions;
   }
 
-  set actions(value: AbstractAction[]) {
-    const oldValue = this._actions;
-    this._actions = value;
-    if (this.eDeliver()) {
-      this.eNotify({
-        getNotifier: () => this,
-        getEventType: () => 1, // SET
-        getFeature: () => this.eClass().getEStructuralFeature(EditorConfigImpl.ACTIONS),
-        getOldValue: () => oldValue,
-        getNewValue: () => value,
-        getPosition: () => -1,
-        wasSet: () => true,
-        isTouch: () => false,
-        isReset: () => false,
-        getFeatureID: () => EditorConfigImpl.ACTIONS,
-        merge: () => false
-      });
+  get eventMappings(): EList<EventActionMapping> {
+    if (!this._eventMappings) {
+      this._eventMappings = createContainmentEList<any>(this, this.eClass().getEStructuralFeature('eventMappings') as EReference);
     }
-  }
-
-  get eventMappings(): EventActionMapping[] {
     return this._eventMappings;
   }
 
-  set eventMappings(value: EventActionMapping[]) {
-    const oldValue = this._eventMappings;
-    this._eventMappings = value;
-    if (this.eDeliver()) {
-      this.eNotify({
-        getNotifier: () => this,
-        getEventType: () => 1, // SET
-        getFeature: () => this.eClass().getEStructuralFeature(EditorConfigImpl.EVENT_MAPPINGS),
-        getOldValue: () => oldValue,
-        getNewValue: () => value,
-        getPosition: () => -1,
-        wasSet: () => true,
-        isTouch: () => false,
-        isReset: () => false,
-        getFeatureID: () => EditorConfigImpl.EVENT_MAPPINGS,
-        merge: () => false
-      });
+  get referenceSelectionRules(): EList<ReferenceSelectionRule> {
+    if (!this._referenceSelectionRules) {
+      this._referenceSelectionRules = createContainmentEList<any>(this, this.eClass().getEStructuralFeature('referenceSelectionRules') as EReference);
     }
-  }
-
-  get referenceSelectionRules(): ReferenceSelectionRule[] {
     return this._referenceSelectionRules;
   }
 
-  set referenceSelectionRules(value: ReferenceSelectionRule[]) {
-    const oldValue = this._referenceSelectionRules;
-    this._referenceSelectionRules = value;
-    if (this.eDeliver()) {
-      this.eNotify({
-        getNotifier: () => this,
-        getEventType: () => 1, // SET
-        getFeature: () => this.eClass().getEStructuralFeature(EditorConfigImpl.REFERENCE_SELECTION_RULES),
-        getOldValue: () => oldValue,
-        getNewValue: () => value,
-        getPosition: () => -1,
-        wasSet: () => true,
-        isTouch: () => false,
-        isReset: () => false,
-        getFeatureID: () => EditorConfigImpl.REFERENCE_SELECTION_RULES,
-        merge: () => false
-      });
+  get storageLocationRules(): EList<StorageLocationRule> {
+    if (!this._storageLocationRules) {
+      this._storageLocationRules = createContainmentEList<any>(this, this.eClass().getEStructuralFeature('storageLocationRules') as EReference);
     }
-  }
-
-  get storageLocationRules(): StorageLocationRule[] {
     return this._storageLocationRules;
   }
 
-  set storageLocationRules(value: StorageLocationRule[]) {
-    const oldValue = this._storageLocationRules;
-    this._storageLocationRules = value;
-    if (this.eDeliver()) {
-      this.eNotify({
-        getNotifier: () => this,
-        getEventType: () => 1, // SET
-        getFeature: () => this.eClass().getEStructuralFeature(EditorConfigImpl.STORAGE_LOCATION_RULES),
-        getOldValue: () => oldValue,
-        getNewValue: () => value,
-        getPosition: () => -1,
-        wasSet: () => true,
-        isTouch: () => false,
-        isReset: () => false,
-        getFeatureID: () => EditorConfigImpl.STORAGE_LOCATION_RULES,
-        merge: () => false
-      });
+  get namespaceMappings(): EList<NamespaceMapping> {
+    if (!this._namespaceMappings) {
+      this._namespaceMappings = createContainmentEList<any>(this, this.eClass().getEStructuralFeature('namespaceMappings') as EReference);
     }
-  }
-
-  get namespaceMappings(): NamespaceMapping[] {
     return this._namespaceMappings;
-  }
-
-  set namespaceMappings(value: NamespaceMapping[]) {
-    const oldValue = this._namespaceMappings;
-    this._namespaceMappings = value;
-    if (this.eDeliver()) {
-      this.eNotify({
-        getNotifier: () => this,
-        getEventType: () => 1, // SET
-        getFeature: () => this.eClass().getEStructuralFeature(EditorConfigImpl.NAMESPACE_MAPPINGS),
-        getOldValue: () => oldValue,
-        getNewValue: () => value,
-        getPosition: () => -1,
-        wasSet: () => true,
-        isTouch: () => false,
-        isReset: () => false,
-        getFeatureID: () => EditorConfigImpl.NAMESPACE_MAPPINGS,
-        merge: () => false
-      });
-    }
   }
 
   get uiDefaults(): UiDefaults {
@@ -711,28 +392,11 @@ export class EditorConfigImpl extends BasicEObject implements EditorConfig {
     }
   }
 
-  get treeViews(): TreeView[] {
-    return this._treeViews;
-  }
-
-  set treeViews(value: TreeView[]) {
-    const oldValue = this._treeViews;
-    this._treeViews = value;
-    if (this.eDeliver()) {
-      this.eNotify({
-        getNotifier: () => this,
-        getEventType: () => 1, // SET
-        getFeature: () => this.eClass().getEStructuralFeature(EditorConfigImpl.TREE_VIEWS),
-        getOldValue: () => oldValue,
-        getNewValue: () => value,
-        getPosition: () => -1,
-        wasSet: () => true,
-        isTouch: () => false,
-        isReset: () => false,
-        getFeatureID: () => EditorConfigImpl.TREE_VIEWS,
-        merge: () => false
-      });
+  get treeViews(): EList<TreeView> {
+    if (!this._treeViews) {
+      this._treeViews = createContainmentEList<any>(this, this.eClass().getEStructuralFeature('treeViews') as EReference);
     }
+    return this._treeViews;
   }
 
   get activeViewId(): string {
@@ -783,52 +447,25 @@ export class EditorConfigImpl extends BasicEObject implements EditorConfig {
     }
   }
 
-  get atlasConnections(): AtlasConnection[] {
+  get atlasConnections(): EList<AtlasConnection> {
+    if (!this._atlasConnections) {
+      this._atlasConnections = createContainmentEList<any>(this, this.eClass().getEStructuralFeature('atlasConnections') as EReference);
+    }
     return this._atlasConnections;
   }
 
-  set atlasConnections(value: AtlasConnection[]) {
-    const oldValue = this._atlasConnections;
-    this._atlasConnections = value;
-    if (this.eDeliver()) {
-      this.eNotify({
-        getNotifier: () => this,
-        getEventType: () => 1, // SET
-        getFeature: () => this.eClass().getEStructuralFeature(EditorConfigImpl.ATLAS_CONNECTIONS),
-        getOldValue: () => oldValue,
-        getNewValue: () => value,
-        getPosition: () => -1,
-        wasSet: () => true,
-        isTouch: () => false,
-        isReset: () => false,
-        getFeatureID: () => EditorConfigImpl.ATLAS_CONNECTIONS,
-        merge: () => false
-      });
+  get customIconLibraries(): EList<CustomIconDefinition> {
+    if (!this._customIconLibraries) {
+      this._customIconLibraries = createContainmentEList<any>(this, this.eClass().getEStructuralFeature('customIconLibraries') as EReference);
     }
-  }
-
-  get customIconLibraries(): CustomIconDefinition[] {
     return this._customIconLibraries;
   }
 
-  set customIconLibraries(value: CustomIconDefinition[]) {
-    const oldValue = this._customIconLibraries;
-    this._customIconLibraries = value;
-    if (this.eDeliver()) {
-      this.eNotify({
-        getNotifier: () => this,
-        getEventType: () => 1, // SET
-        getFeature: () => this.eClass().getEStructuralFeature(EditorConfigImpl.CUSTOM_ICON_LIBRARIES),
-        getOldValue: () => oldValue,
-        getNewValue: () => value,
-        getPosition: () => -1,
-        wasSet: () => true,
-        isTouch: () => false,
-        isReset: () => false,
-        getFeatureID: () => EditorConfigImpl.CUSTOM_ICON_LIBRARIES,
-        merge: () => false
-      });
+  get fieldRules(): EList<FieldRule> {
+    if (!this._fieldRules) {
+      this._fieldRules = createContainmentEList<any>(this, this.eClass().getEStructuralFeature('fieldRules') as EReference);
     }
+    return this._fieldRules;
   }
 
   // Reflective API
@@ -899,6 +536,8 @@ export class EditorConfigImpl extends BasicEObject implements EditorConfig {
         return this.atlasConnections;
       case EditorConfigImpl.CUSTOM_ICON_LIBRARIES:
         return this.customIconLibraries;
+      case EditorConfigImpl.FIELD_RULES:
+        return this.fieldRules;
       default:
         return super.eGet(feature);
     }
@@ -923,7 +562,8 @@ export class EditorConfigImpl extends BasicEObject implements EditorConfig {
         super.eSet(feature, newValue);
         break;
       case EditorConfigImpl.CONFIG_FILE_EXTENSIONS:
-        this.configFileExtensions = newValue as string[];
+        this.configFileExtensions.clear();
+        this.configFileExtensions.addAll(newValue as any[]);
         super.eSet(feature, newValue);
         break;
       case EditorConfigImpl.ENABLED:
@@ -931,75 +571,93 @@ export class EditorConfigImpl extends BasicEObject implements EditorConfig {
         super.eSet(feature, newValue);
         break;
       case EditorConfigImpl.MODEL_SOURCES:
-        this.modelSources = newValue as ModelSource[];
+        this.modelSources.clear();
+        this.modelSources.addAll(newValue as any[]);
         super.eSet(feature, newValue);
         break;
       case EditorConfigImpl.MODEL_REPOSITORIES:
-        this.modelRepositories = newValue as ModelRepository[];
+        this.modelRepositories.clear();
+        this.modelRepositories.addAll(newValue as any[]);
         super.eSet(feature, newValue);
         break;
       case EditorConfigImpl.INSTANCE_SOURCES:
-        this.instanceSources = newValue as InstanceSource[];
+        this.instanceSources.clear();
+        this.instanceSources.addAll(newValue as any[]);
         super.eSet(feature, newValue);
         break;
       case EditorConfigImpl.IMPORT_RULES:
-        this.importRules = newValue as ImportRule[];
+        this.importRules.clear();
+        this.importRules.addAll(newValue as any[]);
         super.eSet(feature, newValue);
         break;
       case EditorConfigImpl.LOAD_PROFILES:
-        this.loadProfiles = newValue as LoadProfile[];
+        this.loadProfiles.clear();
+        this.loadProfiles.addAll(newValue as any[]);
         super.eSet(feature, newValue);
         break;
       case EditorConfigImpl.EDITOR_BINDINGS:
-        this.editorBindings = newValue as EditorBinding[];
+        this.editorBindings.clear();
+        this.editorBindings.addAll(newValue as any[]);
         super.eSet(feature, newValue);
         break;
       case EditorConfigImpl.ICON_MAPPINGS:
-        this.iconMappings = newValue as IconMapping[];
+        this.iconMappings.clear();
+        this.iconMappings.addAll(newValue as any[]);
         super.eSet(feature, newValue);
         break;
       case EditorConfigImpl.LABEL_RULES:
-        this.labelRules = newValue as LabelRule[];
+        this.labelRules.clear();
+        this.labelRules.addAll(newValue as any[]);
         super.eSet(feature, newValue);
         break;
       case EditorConfigImpl.HIGHLIGHT_RULES:
-        this.highlightRules = newValue as HighlightRule[];
+        this.highlightRules.clear();
+        this.highlightRules.addAll(newValue as any[]);
         super.eSet(feature, newValue);
         break;
       case EditorConfigImpl.DECORATOR_RULES:
-        this.decoratorRules = newValue as DecoratorRule[];
+        this.decoratorRules.clear();
+        this.decoratorRules.addAll(newValue as any[]);
         super.eSet(feature, newValue);
         break;
       case EditorConfigImpl.SORT_RULES:
-        this.sortRules = newValue as SortRule[];
+        this.sortRules.clear();
+        this.sortRules.addAll(newValue as any[]);
         super.eSet(feature, newValue);
         break;
       case EditorConfigImpl.FEATURE_RULES:
-        this.featureRules = newValue as FeatureRule[];
+        this.featureRules.clear();
+        this.featureRules.addAll(newValue as any[]);
         super.eSet(feature, newValue);
         break;
       case EditorConfigImpl.QUICK_ACTIONS:
-        this.quickActions = newValue as QuickAction[];
+        this.quickActions.clear();
+        this.quickActions.addAll(newValue as any[]);
         super.eSet(feature, newValue);
         break;
       case EditorConfigImpl.ACTIONS:
-        this.actions = newValue as AbstractAction[];
+        this.actions.clear();
+        this.actions.addAll(newValue as any[]);
         super.eSet(feature, newValue);
         break;
       case EditorConfigImpl.EVENT_MAPPINGS:
-        this.eventMappings = newValue as EventActionMapping[];
+        this.eventMappings.clear();
+        this.eventMappings.addAll(newValue as any[]);
         super.eSet(feature, newValue);
         break;
       case EditorConfigImpl.REFERENCE_SELECTION_RULES:
-        this.referenceSelectionRules = newValue as ReferenceSelectionRule[];
+        this.referenceSelectionRules.clear();
+        this.referenceSelectionRules.addAll(newValue as any[]);
         super.eSet(feature, newValue);
         break;
       case EditorConfigImpl.STORAGE_LOCATION_RULES:
-        this.storageLocationRules = newValue as StorageLocationRule[];
+        this.storageLocationRules.clear();
+        this.storageLocationRules.addAll(newValue as any[]);
         super.eSet(feature, newValue);
         break;
       case EditorConfigImpl.NAMESPACE_MAPPINGS:
-        this.namespaceMappings = newValue as NamespaceMapping[];
+        this.namespaceMappings.clear();
+        this.namespaceMappings.addAll(newValue as any[]);
         super.eSet(feature, newValue);
         break;
       case EditorConfigImpl.UI_DEFAULTS:
@@ -1011,7 +669,8 @@ export class EditorConfigImpl extends BasicEObject implements EditorConfig {
         super.eSet(feature, newValue);
         break;
       case EditorConfigImpl.TREE_VIEWS:
-        this.treeViews = newValue as TreeView[];
+        this.treeViews.clear();
+        this.treeViews.addAll(newValue as any[]);
         super.eSet(feature, newValue);
         break;
       case EditorConfigImpl.ACTIVE_VIEW_ID:
@@ -1023,11 +682,18 @@ export class EditorConfigImpl extends BasicEObject implements EditorConfig {
         super.eSet(feature, newValue);
         break;
       case EditorConfigImpl.ATLAS_CONNECTIONS:
-        this.atlasConnections = newValue as AtlasConnection[];
+        this.atlasConnections.clear();
+        this.atlasConnections.addAll(newValue as any[]);
         super.eSet(feature, newValue);
         break;
       case EditorConfigImpl.CUSTOM_ICON_LIBRARIES:
-        this.customIconLibraries = newValue as CustomIconDefinition[];
+        this.customIconLibraries.clear();
+        this.customIconLibraries.addAll(newValue as any[]);
+        super.eSet(feature, newValue);
+        break;
+      case EditorConfigImpl.FIELD_RULES:
+        this.fieldRules.clear();
+        this.fieldRules.addAll(newValue as any[]);
         super.eSet(feature, newValue);
         break;
       default:
@@ -1048,59 +714,61 @@ export class EditorConfigImpl extends BasicEObject implements EditorConfig {
       case EditorConfigImpl.DESCRIPTION:
         return this._description !== undefined;
       case EditorConfigImpl.CONFIG_FILE_EXTENSIONS:
-        return this._configFileExtensions !== undefined && this._configFileExtensions.length > 0;
+        return this._configFileExtensions !== undefined && !this._configFileExtensions.isEmpty();
       case EditorConfigImpl.ENABLED:
         return this._enabled !== true;
       case EditorConfigImpl.MODEL_SOURCES:
-        return this._modelSources !== undefined && this._modelSources.length > 0;
+        return this._modelSources !== undefined && !this._modelSources.isEmpty();
       case EditorConfigImpl.MODEL_REPOSITORIES:
-        return this._modelRepositories !== undefined && this._modelRepositories.length > 0;
+        return this._modelRepositories !== undefined && !this._modelRepositories.isEmpty();
       case EditorConfigImpl.INSTANCE_SOURCES:
-        return this._instanceSources !== undefined && this._instanceSources.length > 0;
+        return this._instanceSources !== undefined && !this._instanceSources.isEmpty();
       case EditorConfigImpl.IMPORT_RULES:
-        return this._importRules !== undefined && this._importRules.length > 0;
+        return this._importRules !== undefined && !this._importRules.isEmpty();
       case EditorConfigImpl.LOAD_PROFILES:
-        return this._loadProfiles !== undefined && this._loadProfiles.length > 0;
+        return this._loadProfiles !== undefined && !this._loadProfiles.isEmpty();
       case EditorConfigImpl.EDITOR_BINDINGS:
-        return this._editorBindings !== undefined && this._editorBindings.length > 0;
+        return this._editorBindings !== undefined && !this._editorBindings.isEmpty();
       case EditorConfigImpl.ICON_MAPPINGS:
-        return this._iconMappings !== undefined && this._iconMappings.length > 0;
+        return this._iconMappings !== undefined && !this._iconMappings.isEmpty();
       case EditorConfigImpl.LABEL_RULES:
-        return this._labelRules !== undefined && this._labelRules.length > 0;
+        return this._labelRules !== undefined && !this._labelRules.isEmpty();
       case EditorConfigImpl.HIGHLIGHT_RULES:
-        return this._highlightRules !== undefined && this._highlightRules.length > 0;
+        return this._highlightRules !== undefined && !this._highlightRules.isEmpty();
       case EditorConfigImpl.DECORATOR_RULES:
-        return this._decoratorRules !== undefined && this._decoratorRules.length > 0;
+        return this._decoratorRules !== undefined && !this._decoratorRules.isEmpty();
       case EditorConfigImpl.SORT_RULES:
-        return this._sortRules !== undefined && this._sortRules.length > 0;
+        return this._sortRules !== undefined && !this._sortRules.isEmpty();
       case EditorConfigImpl.FEATURE_RULES:
-        return this._featureRules !== undefined && this._featureRules.length > 0;
+        return this._featureRules !== undefined && !this._featureRules.isEmpty();
       case EditorConfigImpl.QUICK_ACTIONS:
-        return this._quickActions !== undefined && this._quickActions.length > 0;
+        return this._quickActions !== undefined && !this._quickActions.isEmpty();
       case EditorConfigImpl.ACTIONS:
-        return this._actions !== undefined && this._actions.length > 0;
+        return this._actions !== undefined && !this._actions.isEmpty();
       case EditorConfigImpl.EVENT_MAPPINGS:
-        return this._eventMappings !== undefined && this._eventMappings.length > 0;
+        return this._eventMappings !== undefined && !this._eventMappings.isEmpty();
       case EditorConfigImpl.REFERENCE_SELECTION_RULES:
-        return this._referenceSelectionRules !== undefined && this._referenceSelectionRules.length > 0;
+        return this._referenceSelectionRules !== undefined && !this._referenceSelectionRules.isEmpty();
       case EditorConfigImpl.STORAGE_LOCATION_RULES:
-        return this._storageLocationRules !== undefined && this._storageLocationRules.length > 0;
+        return this._storageLocationRules !== undefined && !this._storageLocationRules.isEmpty();
       case EditorConfigImpl.NAMESPACE_MAPPINGS:
-        return this._namespaceMappings !== undefined && this._namespaceMappings.length > 0;
+        return this._namespaceMappings !== undefined && !this._namespaceMappings.isEmpty();
       case EditorConfigImpl.UI_DEFAULTS:
         return this._uiDefaults !== undefined;
       case EditorConfigImpl.LAYOUT_CONFIG:
         return this._layoutConfig !== undefined;
       case EditorConfigImpl.TREE_VIEWS:
-        return this._treeViews !== undefined && this._treeViews.length > 0;
+        return this._treeViews !== undefined && !this._treeViews.isEmpty();
       case EditorConfigImpl.ACTIVE_VIEW_ID:
         return this._activeViewId !== undefined;
       case EditorConfigImpl.PACKAGE_RESOLVER_CHAIN:
         return this._packageResolverChain !== undefined;
       case EditorConfigImpl.ATLAS_CONNECTIONS:
-        return this._atlasConnections !== undefined && this._atlasConnections.length > 0;
+        return this._atlasConnections !== undefined && !this._atlasConnections.isEmpty();
       case EditorConfigImpl.CUSTOM_ICON_LIBRARIES:
-        return this._customIconLibraries !== undefined && this._customIconLibraries.length > 0;
+        return this._customIconLibraries !== undefined && !this._customIconLibraries.isEmpty();
+      case EditorConfigImpl.FIELD_RULES:
+        return this._fieldRules !== undefined && !this._fieldRules.isEmpty();
       default:
         return super.eIsSet(feature);
     }
@@ -1122,64 +790,64 @@ export class EditorConfigImpl extends BasicEObject implements EditorConfig {
         this._description = undefined;
         return;
       case EditorConfigImpl.CONFIG_FILE_EXTENSIONS:
-        this._configFileExtensions = [];
+        if (this._configFileExtensions) this._configFileExtensions.clear();
         return;
       case EditorConfigImpl.ENABLED:
         this._enabled = true;
         return;
       case EditorConfigImpl.MODEL_SOURCES:
-        this._modelSources = [];
+        if (this._modelSources) this._modelSources.clear();
         return;
       case EditorConfigImpl.MODEL_REPOSITORIES:
-        this._modelRepositories = [];
+        if (this._modelRepositories) this._modelRepositories.clear();
         return;
       case EditorConfigImpl.INSTANCE_SOURCES:
-        this._instanceSources = [];
+        if (this._instanceSources) this._instanceSources.clear();
         return;
       case EditorConfigImpl.IMPORT_RULES:
-        this._importRules = [];
+        if (this._importRules) this._importRules.clear();
         return;
       case EditorConfigImpl.LOAD_PROFILES:
-        this._loadProfiles = [];
+        if (this._loadProfiles) this._loadProfiles.clear();
         return;
       case EditorConfigImpl.EDITOR_BINDINGS:
-        this._editorBindings = [];
+        if (this._editorBindings) this._editorBindings.clear();
         return;
       case EditorConfigImpl.ICON_MAPPINGS:
-        this._iconMappings = [];
+        if (this._iconMappings) this._iconMappings.clear();
         return;
       case EditorConfigImpl.LABEL_RULES:
-        this._labelRules = [];
+        if (this._labelRules) this._labelRules.clear();
         return;
       case EditorConfigImpl.HIGHLIGHT_RULES:
-        this._highlightRules = [];
+        if (this._highlightRules) this._highlightRules.clear();
         return;
       case EditorConfigImpl.DECORATOR_RULES:
-        this._decoratorRules = [];
+        if (this._decoratorRules) this._decoratorRules.clear();
         return;
       case EditorConfigImpl.SORT_RULES:
-        this._sortRules = [];
+        if (this._sortRules) this._sortRules.clear();
         return;
       case EditorConfigImpl.FEATURE_RULES:
-        this._featureRules = [];
+        if (this._featureRules) this._featureRules.clear();
         return;
       case EditorConfigImpl.QUICK_ACTIONS:
-        this._quickActions = [];
+        if (this._quickActions) this._quickActions.clear();
         return;
       case EditorConfigImpl.ACTIONS:
-        this._actions = [];
+        if (this._actions) this._actions.clear();
         return;
       case EditorConfigImpl.EVENT_MAPPINGS:
-        this._eventMappings = [];
+        if (this._eventMappings) this._eventMappings.clear();
         return;
       case EditorConfigImpl.REFERENCE_SELECTION_RULES:
-        this._referenceSelectionRules = [];
+        if (this._referenceSelectionRules) this._referenceSelectionRules.clear();
         return;
       case EditorConfigImpl.STORAGE_LOCATION_RULES:
-        this._storageLocationRules = [];
+        if (this._storageLocationRules) this._storageLocationRules.clear();
         return;
       case EditorConfigImpl.NAMESPACE_MAPPINGS:
-        this._namespaceMappings = [];
+        if (this._namespaceMappings) this._namespaceMappings.clear();
         return;
       case EditorConfigImpl.UI_DEFAULTS:
         this._uiDefaults = undefined;
@@ -1188,7 +856,7 @@ export class EditorConfigImpl extends BasicEObject implements EditorConfig {
         this._layoutConfig = undefined;
         return;
       case EditorConfigImpl.TREE_VIEWS:
-        this._treeViews = [];
+        if (this._treeViews) this._treeViews.clear();
         return;
       case EditorConfigImpl.ACTIVE_VIEW_ID:
         this._activeViewId = undefined;
@@ -1197,10 +865,13 @@ export class EditorConfigImpl extends BasicEObject implements EditorConfig {
         this._packageResolverChain = undefined;
         return;
       case EditorConfigImpl.ATLAS_CONNECTIONS:
-        this._atlasConnections = [];
+        if (this._atlasConnections) this._atlasConnections.clear();
         return;
       case EditorConfigImpl.CUSTOM_ICON_LIBRARIES:
-        this._customIconLibraries = [];
+        if (this._customIconLibraries) this._customIconLibraries.clear();
+        return;
+      case EditorConfigImpl.FIELD_RULES:
+        if (this._fieldRules) this._fieldRules.clear();
         return;
       default:
         super.eUnset(feature);

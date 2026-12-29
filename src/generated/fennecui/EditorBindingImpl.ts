@@ -7,8 +7,8 @@
 
 import { BasicEObject } from '@emfts/core';
 import type { EClass, EStructuralFeature } from '@emfts/core';
-import type { EditorBinding } from './EditorBinding';
-import { FennecuiPackage } from './FennecuiPackage';
+import type { EditorBinding } from './EditorBinding.js';
+import { FennecuiPackage } from './FennecuiPackage.js';
 
 /**
  * Implementation of EditorBinding
@@ -24,7 +24,7 @@ export class EditorBindingImpl extends BasicEObject implements EditorBinding {
   // Private fields
   private _pattern?: string;
   private _nsURI?: string;
-  private _editorId: string = "";
+  private _editorId?: string;
   private _enabled: boolean = true;
 
   /**
@@ -190,7 +190,7 @@ export class EditorBindingImpl extends BasicEObject implements EditorBinding {
       case EditorBindingImpl.NS_U_R_I:
         return this._nsURI !== undefined;
       case EditorBindingImpl.EDITOR_ID:
-        return this._editorId !== "";
+        return this._editorId !== undefined;
       case EditorBindingImpl.ENABLED:
         return this._enabled !== true;
       default:
@@ -211,7 +211,7 @@ export class EditorBindingImpl extends BasicEObject implements EditorBinding {
         this._nsURI = undefined;
         return;
       case EditorBindingImpl.EDITOR_ID:
-        this._editorId = "";
+        this._editorId = undefined;
         return;
       case EditorBindingImpl.ENABLED:
         this._enabled = true;

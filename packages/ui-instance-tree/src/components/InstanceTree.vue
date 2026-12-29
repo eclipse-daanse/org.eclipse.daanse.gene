@@ -10,7 +10,7 @@
  * - Metamodeler: shows .ecore elements as instances of Ecore.ecore
  */
 
-import { ref, computed, watch, inject, nextTick, toRaw, onBeforeUnmount } from 'tsm:vue'
+import { ref, shallowRef, computed, watch, inject, nextTick, toRaw, onBeforeUnmount } from 'tsm:vue'
 import { Tree } from 'tsm:primevue'
 import { Button } from 'tsm:primevue'
 import { ContextMenu } from 'tsm:primevue'
@@ -22,13 +22,69 @@ import { EDITOR_CONTEXT_KEY, type EditorContext } from '../context/editorContext
 import { createInstanceContext } from '../context/instanceContext'
 import { useSharedViews, getTypeUri, getElementUri } from '../composables/useViews'
 import type { InstanceTreeNode } from '../types'
+import { getClassIconInfo } from '../types'
+import { captionOf, documentationOf, intendedChildClassNames, isOfNamedKind } from '../composables/childHints'
+import AddChildDialog from './AddChildDialog.vue'
+import type { ChildOption, ClassInfo } from '../composables/childHints'
 import type { EObject, EClass, EReference } from '@emfts/core'
 import ViewsEditorDialog from './ViewsEditorDialog.vue'
+import { originTooltip } from '../composables/resourceOrigin'
+import { inProject, projectMetamodelsOf } from '../composables/projectMetamodels'
 
 // Props - context can be provided by parent (for different perspectives)
 const props = defineProps<{
   context?: EditorContext
+  /** Test id per object entry; entries then also carry data-depth (containment depth) */
+  nodeTestId?: (object: EObject) => string | undefined
+  /**
+   * An object to mark without selecting it - e.g. what another view is
+   * showing. Its entry (or, if filtered out, its nearest shown ancestor's)
+   * gets aria-current, its ancestors are expanded and it is scrolled into view.
+   */
+  currentObject?: EObject | null
+  /**
+   * Extra entries at the top of an object's context menu, from the view that
+   * hosts the tree - e.g. "set as context object" in the CWM editor.
+   */
+  contextMenuExtras?: (object: EObject) => { label: string; icon?: string; disabled?: boolean; command: () => void }[]
+  /**
+   * The type as a tag behind the name instead of "Type: name" - for views
+   * where the icon already says what an entry is.
+   */
+  typeAsTag?: boolean
+  /** With typeAsTag: entries whose type needs no tag (the view's own kind, clear from its icon) */
+  hideTypeTag?: (object: EObject) => boolean
+  /** Entries the hosting view is not about - shown paler */
+  nodeDimmed?: (object: EObject) => boolean
+  /** Resources the hosting view filters out - shown paler */
+  resourceDimmed?: (resource: any) => boolean
+  /** Classes the hosting view is about - offered first under "Add Child", the rest by model */
+  preferredClass?: (eClass: EClass) => boolean
+  /**
+   * An entry whose children lie in more than one containment feature shows
+   * them under one group entry per feature (`feature`, `ownedElement` …), so
+   * it is clear where each child hangs. Entries with one feature stay as they are.
+   */
+  groupByFeature?: boolean
+  /**
+   * A rule of the hosting view on where an object may live, beyond what the
+   * metamodel's types allow: the reason it may not go into `container`
+   * (null: the resource's top level), or null when it may. Moving and
+   * pasting honour it - the object then stays where it was.
+   */
+  placementRule?: (object: EObject, container: EObject | null) => string | null
 }>()
+
+/** "Type: name" without the type, when the type goes into a tag */
+function nameOf(node: any): string {
+  const label = String(node.label ?? '')
+  const type = typeOf(node)
+  return type && label.startsWith(`${type}: `) ? label.slice(type.length + 2) : label
+}
+
+function typeOf(node: any): string {
+  try { return String(toRaw(node.data)?.eClass?.()?.getName?.() ?? '') } catch { return '' }
+}
 
 const emit = defineEmits<{
   'object-select': [object: EObject | null]
@@ -58,6 +114,7 @@ const eventBus = tsm?.getService('gene.eventbus') as any
  */
 // "Create Instance": with a class name it is created right away, else the dialog asks
 function onNewInstanceRequest(payload?: { className?: string }) {
+  loadProjectMetamodels()
   const wanted = payload?.className
   if (wanted) {
     const match = availableClasses.value.find((cls: any) => cls.qualifiedName === wanted)
@@ -67,10 +124,11 @@ function onNewInstanceRequest(payload?: { className?: string }) {
       return
     }
   }
-  showNewInstanceDialog.value = true
+  openNewInstance()
 }
 // The header "+" opens a menu: New Instance / New Resource
 function onAddMenuRequest(e: any) {
+  loadProjectMetamodels()
   addMenu.value?.show?.(e)
 }
 eventBus?.on?.('show-new-instance-dialog', onNewInstanceRequest)
@@ -121,8 +179,158 @@ const ctxExpandedKeys = computed({
   set: (v) => { ctx.expandedKeys.value = v }
 })
 const ctxSelectedObject = computed(() => ctx.selectedObject.value)
+
+/*
+ * Search: keeps the entries whose label matches, with the entries above
+ * them; while searching, everything shown is expanded (as in the model browser).
+ */
+const search = ref('')
+const searchQuery = computed(() => search.value.trim().toLowerCase())
+
+function matchingNodes(nodes: any[], q: string): any[] {
+  const out: any[] = []
+  for (const n of nodes) {
+    if (String(n.label ?? '').toLowerCase().includes(q)) {
+      out.push(n)
+      continue
+    }
+    const children = matchingNodes(n.children ?? [], q)
+    if (children.length) out.push({ ...n, children })
+  }
+  return out
+}
+
+const filteredNodes = computed(() => (searchQuery.value ? matchingNodes(ctxTreeNodes.value, searchQuery.value) : ctxTreeNodes.value))
+
+/* ── groups by containment feature (groupByFeature) ───────────────── */
+
+/** The keys of the group entries shown now - open unless closed by hand */
+const featureGroupKeys = new Set<string>()
+const closedFeatureGroups = ref(new Set<string>())
+
+/** The children of an entry, under one group entry per feature when they lie in several */
+function groupByFeatureIn(nodes: any[]): any[] {
+  return nodes.map(node => {
+    if (!node.children?.length) return node
+    const children = groupByFeatureIn(node.children)
+    if (node.kind === 'resource') return { ...node, children }
+    const byRef = new Map<any, any[]>()
+    for (const child of children) {
+      const ref = child.containmentRef ?? null
+      if (!byRef.has(ref)) byRef.set(ref, [])
+      byRef.get(ref)!.push(child)
+    }
+    if (byRef.size < 2) return { ...node, children }
+    const groups = [...byRef].map(([ref, items]) => {
+      const name = String(ref?.getName?.() ?? '')
+      const key = `${node.key}::${name}`
+      featureGroupKeys.add(key)
+      return {
+        kind: 'feature',
+        key,
+        label: name,
+        ref,
+        owner: node.data,
+        count: items.length,
+        children: items,
+        leaf: false,
+        selectable: false,
+        draggable: false
+      }
+    })
+    return { ...node, children: groups }
+  })
+}
+
+const shownNodes = computed(() => {
+  if (!props.groupByFeature) return filteredNodes.value
+  featureGroupKeys.clear()
+  return groupByFeatureIn(filteredNodes.value)
+})
+
+/** Expansion while searching: every entry above a hit */
+const searchExpandedKeys = computed(() => {
+  const keys: Record<string, boolean> = {}
+  const walk = (nodes: any[]) => {
+    for (const n of nodes) {
+      if (n.children?.length && !String(n.label ?? '').toLowerCase().includes(searchQuery.value)) {
+        keys[n.key] = true
+        walk(n.children)
+      }
+    }
+  }
+  walk(shownNodes.value)
+  return keys
+})
+
+const treeExpandedKeys = computed({
+  get: () => {
+    const base = searchQuery.value ? searchExpandedKeys.value : ctxExpandedKeys.value
+    if (!props.groupByFeature) return base
+    void shownNodes.value
+    const open: Record<string, boolean> = { ...base }
+    for (const key of featureGroupKeys) if (!closedFeatureGroups.value.has(key)) open[key] = true
+    return open
+  },
+  set: (v: Record<string, boolean>) => {
+    if (props.groupByFeature) {
+      // Group entries keep their own open state; the rest goes to the tree
+      const closed = new Set(closedFeatureGroups.value)
+      const rest: Record<string, boolean> = {}
+      for (const [k, on] of Object.entries(v ?? {})) if (!featureGroupKeys.has(k)) rest[k] = on as boolean
+      for (const key of featureGroupKeys) { if (v?.[key]) closed.delete(key); else closed.add(key) }
+      closedFeatureGroups.value = closed
+      if (!searchQuery.value) ctxExpandedKeys.value = rest
+      return
+    }
+    if (!searchQuery.value) ctxExpandedKeys.value = v
+  }
+})
 const ctxSelectedNode = computed(() => ctx.selectedNode.value)
 const ctxAllPackages = computed(() => ctx.allPackages.value)
+
+/** Containment depth of an object: 0 for a root */
+function depthOf(object: EObject): number {
+  let depth = 0
+  for (let c = toRaw(object).eContainer?.(); c; c = c.eContainer?.()) depth++
+  return depth
+}
+
+function findNode(nodes: InstanceTreeNode[], object: EObject): InstanceTreeNode | null {
+  for (const node of nodes) {
+    if (node.data === object) return node
+    const hit = node.children ? findNode(node.children as InstanceTreeNode[], object) : null
+    if (hit) return hit
+  }
+  return null
+}
+
+/** The entry of the object - or, when a view filter hides it, of its nearest shown ancestor */
+function entryFor(object: EObject | null | undefined): InstanceTreeNode | null {
+  for (let o = object ? toRaw(object) : null; o; o = o.eContainer?.() ?? null) {
+    const node = findNode(ctxTreeNodes.value as InstanceTreeNode[], o)
+    if (node) return node
+  }
+  return null
+}
+
+const currentKey = computed(() => entryFor(props.currentObject)?.key ?? null)
+
+// Mark the current object: expand its ancestors, scroll its entry into view
+watch(() => props.currentObject, async (object) => {
+  const node = entryFor(object)
+  if (!node) return
+  const expanded = { ...ctxExpandedKeys.value }
+  let changed = false
+  for (let p = node.parent; p; p = p.parent) {
+    if (!expanded[p.key]) { expanded[p.key] = true; changed = true }
+  }
+  if (changed) ctxExpandedKeys.value = expanded
+  await nextTick()
+  treeContainerRef.value
+    ?.querySelector(`[data-node-key="${CSS.escape(String(node.key))}"]`)
+    ?.scrollIntoView({ block: 'nearest' })
+})
 
 // Context menu ref
 const contextMenu = ref<InstanceType<typeof ContextMenu> | null>(null)
@@ -131,6 +339,8 @@ const contextMenu = ref<InstanceType<typeof ContextMenu> | null>(null)
 const ctxMenuNode = ref<any>(null)
 
 function onNodeContextMenu(node: any, event: MouseEvent) {
+  if (node?.kind === 'feature') return
+  loadProjectMetamodels()
   ctxMenuNode.value = node
   ctx.selectNode(node)
   handleContextMenu(event)
@@ -253,14 +463,36 @@ function resolveDraggingObject(): any {
 // beside it NOR into it is possible (a fully invalid target).
 function onNodeDragEnter(e: any) {
   const target = e?.node
+  if (target?.kind === 'feature') {
+    // A group entry takes what its owner takes in that feature
+    const dragged = resolveDraggingObject()
+    const ok = !!dragged && !refusal(dragged, target.owner) && ((ctx as any).canDropInto?.(dragged, target.owner)?.refs ?? []).some((r: any) => toRaw(r) === toRaw(target.ref))
+    invalidDropKey.value = ok ? null : target.key
+    return
+  }
   if (!target || target.kind === 'resource' || !target.data) { invalidDropKey.value = null; return }
   const dragged = resolveDraggingObject()
   if (!dragged) { invalidDropKey.value = null; return }
-  const beside = (ctx as any).canMoveBeside?.(dragged, target.data)?.ok ?? true
-  const into = (ctx as any).canDropInto?.(dragged, target.data)?.ok ?? false
+  const beside = ((ctx as any).canMoveBeside?.(dragged, target.data)?.ok ?? true) && !refusal(dragged, containerBeside(target.data))
+  const into = ((ctx as any).canDropInto?.(dragged, target.data)?.ok ?? false) && !refusal(dragged, target.data)
   invalidDropKey.value = (beside || into) ? null : target.key
 }
 function clearDragFeedback() { invalidDropKey.value = null }
+
+/** The view's reason the object may not go into the container - or null */
+function refusal(object: any, container: any): string | null {
+  return props.placementRule ? props.placementRule(toRaw(object), container ? toRaw(container) : null) : null
+}
+
+/** The container an object would get placed beside `target` */
+function containerBeside(target: any): any {
+  return toRaw(target)?.eContainer?.() ?? null
+}
+
+/** The object on the clipboard, for the view's rule */
+function clipboardObject(): any {
+  return (ctx as any).clipboard?.value?.element ?? null
+}
 
 /** Perform a move + FLIP animation (snapshots positions just before the change). */
 function performMove(fn: () => boolean) {
@@ -273,12 +505,25 @@ function onTreeNodeDrop(event: any) {
   const dragNode = event?.dragNode
   const dropNode = event?.dropNode
   const draggedObj = dragNode?.data
-  // Only object nodes are moved; resource nodes are not draggable
-  if (!draggedObj || dragNode?.kind === 'resource') return
+  // Only object nodes are moved; resource and group nodes are not draggable
+  if (!draggedObj || dragNode?.kind === 'resource' || dragNode?.kind === 'feature') return
   if (!dropNode || dropNode === dragNode) return
+
+  // Dropped onto a feature group → into its owner, in that feature
+  if (dropNode.kind === 'feature') {
+    const no = refusal(draggedObj, dropNode.owner)
+    if (no) { showDropMessage(no); return }
+    const res = (ctx as any).canDropInto?.(draggedObj, dropNode.owner) ?? { ok: false, refs: [] }
+    const ref = (res.refs ?? []).find((r: any) => toRaw(r) === toRaw(dropNode.ref))
+    if (!ref) { showDropMessage(res.reason ?? `Passt nicht in „${dropNode.label}“.`); return }
+    performMove(() => !!(ctx as any).moveInto?.(draggedObj, dropNode.owner, ref))
+    return
+  }
 
   // Dropped onto a resource → make it a root of that resource (any type allowed)
   if (dropNode.kind === 'resource') {
+    const no = refusal(draggedObj, null)
+    if (no) { showDropMessage(no); return }
     performMove(() => !!(ctx as any).moveToResource?.(draggedObj, dropNode.resource))
     return
   }
@@ -287,6 +532,8 @@ function onTreeNodeDrop(event: any) {
   const zone = getDropZone(event)
   if (zone === 'into') {
     // Drop INTO the target as a child — resolve the containment reference.
+    const no = refusal(draggedObj, dropNode.data)
+    if (no) { showDropMessage(no); return }
     const res = (ctx as any).canDropInto?.(draggedObj, dropNode.data) ?? { ok: false, refs: [] }
     if (!res.ok) { showDropMessage(res.reason); return }
     if (res.refs.length === 1) {
@@ -300,6 +547,8 @@ function onTreeNodeDrop(event: any) {
   // Dropped next to the target → reorder/move to that side (before/after)
   const check = (ctx as any).canMoveBeside?.(draggedObj, dropNode.data) ?? { ok: true }
   if (!check.ok) { showDropMessage(check.reason); return }
+  const no = refusal(draggedObj, containerBeside(dropNode.data))
+  if (no) { showDropMessage(no); return }
   performMove(() => !!(ctx as any).moveObjectBeside?.(draggedObj, dropNode.data, zone === 'after'))
 }
 
@@ -347,6 +596,8 @@ function handleClipboardShortcut(event: KeyboardEvent): void {
   } else if (taste === 'v') {
     if (resource) {
       if (!((ctx as any).canPasteIntoResource?.(resource)?.ok)) return
+      const no = clipboardObject() ? refusal(clipboardObject(), null) : null
+      if (no) { showDropMessage(no); event.preventDefault(); return }
       (ctx as any).pasteIntoResource?.(resource)
     } else {
       if (!objekt) return
@@ -403,6 +654,8 @@ function chooseIntoRef(ref: any) {
  * Einfügen stillschweigend die erste, und das war in CWM die falsche.
  */
 function pasteIntoObject(target: any): boolean {
+  const no = clipboardObject() ? refusal(clipboardObject(), target) : null
+  if (no) { showDropMessage(no); return false }
   const check = (ctx as any).canPasteInto?.(target) ?? { ok: false, refs: [] }
   if (!check.ok) { showDropMessage(check.reason); return false }
   if (check.refs.length > 1 && !check.origin) {
@@ -494,49 +747,6 @@ function renameResourcePrompt(res: any) {
 // Drag state
 const isDragOver = ref(false)
 
-// New root instance dialog
-const showNewInstanceDialog = ref(false)
-const selectedClass = ref<any>(null)
-const classDropdown = ref<any>(null)
-const classDropdownOpen = ref(false)
-
-/**
- * Opens the class list right away, so typing starts filtering without a click
- * first. On the dropdown itself the keys would go to PrimeVue's typeahead,
- * which keeps only the last character (#161).
- */
-async function openClassDropdown(): Promise<void> {
-  await nextTick()
-  classDropdown.value?.show?.()
-}
-
-/**
- * Puts the caret into the filter field.
- *
- * `autoFilterFocus` does that on its own, but the dialog focuses its close
- * button while opening and takes it back - hence once more here, after the
- * overlay is up.
- */
-function focusClassFilter(): void {
-  classDropdownOpen.value = true
-  requestAnimationFrame(() => {
-    classDropdown.value?.$refs?.filterInput?.$el?.focus?.()
-  })
-}
-
-/**
- * Enter creates once a class is chosen, so the dialog needs no mouse at all.
- *
- * Caught while capturing: the dropdown answers Enter by opening its list again,
- * and by the time the event bubbled up here the list would count as open.
- */
-function createOnEnter(event: KeyboardEvent): void {
-  if (classDropdownOpen.value || !selectedClass.value) return
-  event.preventDefault()
-  event.stopPropagation()
-  handleCreateRootInstance()
-}
-
 // Views editor dialog
 const showViewsEditor = ref(false)
 
@@ -572,7 +782,7 @@ function toggleViewFilterMenu(event: Event) {
 const addMenu = ref<any>(null)
 const addMenuItems = computed(() => {
   const items: any[] = [
-    { label: 'New Instance', icon: 'pi pi-plus', command: () => { showNewInstanceDialog.value = true } }
+    { label: 'New Instance', icon: 'pi pi-plus', command: () => openNewInstance() }
   ]
   if (canManageResources.value) {
     items.push({ label: 'New Resource…', icon: 'pi pi-box', command: () => createResourcePrompt() })
@@ -581,19 +791,48 @@ const addMenuItems = computed(() => {
 })
 
 // Available classes for creating instances (filtered by active view)
-const views = useSharedViews()
+// The view filter of this tree's editor; the instance editor's when the context has none
+const views = ctx.views ?? useSharedViews()
+/**
+ * The packages whose classes can be created: in an instance editor the
+ * project's metamodels (in a CWM project the CWM ones). Only the topmost of
+ * them - the registry lists a subpackage with an nsURI of its own beside its
+ * parent, and the classes are collected down through the subpackages, so
+ * listing both would offer each of its classes twice.
+ */
+const offeredPackages = computed(() => {
+  const projectNsURIs = ctx.mode === 'instance' ? projectMetamodelsOf(tsm)?.nsURIs() ?? null : null
+  const chosen = ctxAllPackages.value.filter((pkg) => {
+    if (projectNsURIs) return inProject(pkg.ePackage as any, projectNsURIs)
+    // No project to ask: at least not Ecore, XMLType or gene's own built-in packages
+    return !(ctx.mode === 'instance' && pkg.isBuiltIn)
+  })
+  const listed = new Set(chosen.map((pkg) => toRaw(pkg.ePackage)))
+  const below = (ePackage: any): boolean => {
+    for (let p = ePackage?.getESuperPackage?.(); p; p = p.getESuperPackage?.()) if (listed.has(toRaw(p))) return true
+    return false
+  }
+  return chosen.filter((pkg) => !below(toRaw(pkg.ePackage)))
+})
+
+/** Whether the active view leaves a class to create */
+function classOffered(eClass: any): boolean {
+  return !views.activeView.value || !views.isTypeHidden(eClass)
+}
+
 const availableClasses = computed(() => {
   const classes: any[] = []
-  for (const pkg of ctxAllPackages.value) {
-    const concreteClasses = ctx.getConcreteClasses(pkg)
-    classes.push(...concreteClasses)
-  }
-  // Apply view filter if active
-  if (views.activeView.value) {
-    return classes.filter(cls => !views.isTypeHidden(cls.eClass))
-  }
-  return classes
+  for (const pkg of offeredPackages.value) classes.push(...ctx.getConcreteClasses(pkg))
+  return views.activeView.value ? classes.filter(cls => classOffered(cls.eClass)) : classes
 })
+
+
+// The project's metamodels come along (in a CWM project the bundled ones), so their classes are there to create
+function loadProjectMetamodels(): void {
+  if (ctx.mode !== 'instance') return
+  void projectMetamodelsOf(tsm)?.ensureLoaded().catch((e) => console.warn('[InstanceTree] Loading the project metamodels failed:', e))
+}
+loadProjectMetamodels()
 
 // Check if we have any models loaded
 const hasModels = computed(() => ctxAllPackages.value.length > 0)
@@ -740,42 +979,99 @@ function packagePathOf(eClass: any): string {
   return modelBrowser()?.packagePathOf?.(eClass) ?? ''
 }
 
-/** Alphabetisch, damit die Reihenfolge nicht von der Ladereihenfolge abhaengt. */
-function sortiereKlassen(klassen: EClass[]): EClass[] {
-  return [...klassen].sort((a, b) =>
-    classLabelWithPackage(a).localeCompare(classLabelWithPackage(b), 'de')
-  )
+/** The model a class comes from, for grouping: the first segment of its package path (gdpr for gdpr.assessment) */
+function modelOf(eClass: any): string {
+  const path = packagePathOf(eClass) || String(eClass?.getEPackage?.()?.getName?.() ?? '')
+  return path.split('.')[0] ?? path
 }
 
-// Auswahl-Dialog fuer lange Klassenlisten (#104)
-const zeigeKlassenauswahl = ref(false)
-const klassenauswahlRef = ref<EReference | null>(null)
-const klassenauswahlKlassen = ref<EClass[]>([])
 
-function oeffneKlassenauswahl(ref: EReference, klassen: EClass[]): void {
-  klassenauswahlRef.value = ref
-  klassenauswahlKlassen.value = sortiereKlassen(klassen)
-  klassenSuche.value = ''
+/*
+ * "Add Child" as a dialog (#104): on the left the fields that take a child
+ * (ownedElement, taggedValue …), on the right the classes of the chosen
+ * field grouped by model. The models of the hosting view come first and
+ * open, the others folded; a search covers all of them. A cascade of
+ * submenus misplaces itself once a list scrolls, and hides which model a
+ * class comes from.
+ */
+const zeigeKlassenauswahl = ref(false)
+const klassenauswahlOptionen = shallowRef<ChildOption[]>([])
+const klassenauswahlStart = shallowRef<EReference | null>(null)
+const klassenauswahlZiel = ref('')
+
+/** What the dialog shows of a class - read once when it opens, not on every keystroke */
+function classInfo(eClass: EClass): ClassInfo {
+  const name = String(eClass.getName?.() ?? '')
+  const caption = captionOf(eClass)
+  const path = packagePathOf(eClass)
+  return {
+    eClass,
+    name,
+    title: caption ?? name,
+    caption,
+    doc: documentationOf(eClass),
+    path,
+    model: modelOf(eClass),
+    haystack: `${name} ${caption ?? ''} ${path}`.toLowerCase(),
+    preferred: !!props.preferredClass?.(eClass),
+    icon: getClassIconInfo(eClass)
+  }
+}
+
+/** Opens the dialog for the selected object; `only` limits it to one field */
+function oeffneKlassenauswahl(only?: EReference): void {
+  const refs: EReference[] = only ? [only] : ctx.getAvailableContainmentRefs()
+  const container = (toRaw(ctxSelectedObject.value) as any)?.eClass?.() ?? null
+  const infos = new Map<EClass, ClassInfo>()
+  const infoOf = (c: EClass) => infos.get(c) ?? infos.set(c, classInfo(c)).get(c)!
+  const options: ChildOption[] = refs
+    .map(ref => {
+      const classes = getValidClassesForRef(ref)
+      const names = intendedChildClassNames(container, String(ref.getName?.()))
+      return {
+        ref,
+        name: getElementName(ref),
+        classes: classes.map(infoOf),
+        intended: new Set(names ? classes.filter(c => isOfNamedKind(c, names)) : [])
+      }
+    })
+    .filter(o => o.classes.length > 0)
+  if (!options.length) return
+  klassenauswahlOptionen.value = options
+  // The field the model means children for, else the one the view's classes go into, else the largest
+  klassenauswahlStart.value = (options.find(o => o.intended.size)
+    ?? options.find(o => o.classes.some(i => i.preferred))
+    ?? [...options].sort((a, b) => b.classes.length - a.classes.length)[0]!).ref
+  klassenauswahlZiel.value = String(ctxSelectedNode.value?.label ?? '')
   zeigeKlassenauswahl.value = true
 }
 
-const klassenSuche = ref('')
-
-/** Filtert über Klassenname und Paketpfad — beides ist zum Finden nützlich. */
-const gefilterteKlassen = computed<EClass[]>(() => {
-  const suche = klassenSuche.value.trim().toLowerCase()
-  if (!suche) return klassenauswahlKlassen.value
-  return klassenauswahlKlassen.value.filter(c =>
-    classLabelWithPackage(c).toLowerCase().includes(suche)
-  )
-})
-
-function waehleKlasse(eClass: EClass): void {
-  const ref = klassenauswahlRef.value
+function waehleKlasse(eClass: EClass, ref: EReference | null): void {
   zeigeKlassenauswahl.value = false
-  if (ref && eClass) handleAddChild(eClass, ref)
-  klassenauswahlRef.value = null
-  klassenauswahlKlassen.value = []
+  if (ref) handleAddChild(eClass, ref)
+  klassenauswahlOptionen.value = []
+}
+
+/*
+ * "New Instance": a new root element, chosen in the same dialog - one option
+ * without a field, the classes of the project's metamodels grouped by model.
+ */
+const showNewInstance = ref(false)
+const newInstanceOptions = shallowRef<ChildOption[]>([])
+const newInstanceTarget = ref('')
+
+function openNewInstance(): void {
+  loadProjectMetamodels()
+  newInstanceOptions.value = [{ ref: null, name: '', classes: availableClasses.value.map((c: any) => classInfo(c.eClass)), intended: new Set() }]
+  const res: any = toRaw(ctxSelectedNode.value?.kind === 'resource' ? ctxSelectedNode.value?.data : null)
+  newInstanceTarget.value = String(res?.getURI?.()?.toString?.()?.split('/').pop() ?? ctxSelectedNode.value?.label ?? 'die Ressource')
+  showNewInstance.value = true
+}
+
+function chooseRootClass(eClass: EClass): void {
+  showNewInstance.value = false
+  createRootOf({ eClass })
+  newInstanceOptions.value = []
 }
 
 function getValidClassesForRef(ref: EReference): EClass[] {
@@ -866,7 +1162,11 @@ const contextMenuItems = computed(() => {
         label: paste.ok ? 'Paste' : `Paste (${paste.reason ?? 'nicht möglich'})`,
         icon: 'pi pi-clipboard',
         disabled: !paste.ok,
-        command: () => { (ctx as any).pasteIntoResource?.(res) }
+        command: () => {
+          const no = clipboardObject() ? refusal(clipboardObject(), null) : null
+          if (no) { showDropMessage(no); return }
+          (ctx as any).pasteIntoResource?.(res)
+        }
       },
       { separator: true },
       { label: 'Save…', icon: 'pi pi-save', command: () => eventBus?.emit('save-instances-request') },
@@ -886,52 +1186,24 @@ const contextMenuItems = computed(() => {
 
   const items = []
 
-  // Add child submenu
+  // Entries of the hosting view first
+  const selectedObject = ctxSelectedObject.value
+  const extras = selectedObject && props.contextMenuExtras ? props.contextMenuExtras(toRaw(selectedObject)) : []
+  if (extras.length > 0) {
+    items.push(...extras)
+    items.push({ separator: true })
+  }
+
+  // Add child: one class in one field is created at once, everything else goes to the dialog
   const containmentRefs = ctx.getAvailableContainmentRefs()
-
   if (containmentRefs.length > 0) {
+    const options = containmentRefs.map(ref => ({ ref, classes: getValidClassesForRef(ref) })).filter(o => o.classes.length)
+    const only = options.length === 1 && options[0]!.classes.length === 1 ? options[0]! : null
     items.push({
-      label: 'Add Child',
+      label: only ? `Add ${only.classes[0]!.getName?.()}` : 'Add Child…',
       icon: 'pi pi-plus',
-      items: containmentRefs.map(ref => {
-        const validClasses = getValidClassesForRef(ref)
-
-        // If only one class, create directly on click
-        if (validClasses.length === 1) {
-          return {
-            label: getElementName(ref),
-            icon: 'pi pi-arrow-right',
-            command: () => handleAddChild(validClasses[0], ref)
-          }
-        }
-
-        /*
-         * Die vollstaendige Liste bleibt im Menue — der kurze Weg soll kurz
-         * bleiben. Ganz oben steht zusaetzlich der Suchdialog, der ueber Name
-         * und Paketpfad filtert; bei vielen gleichnamigen Klassen aus
-         * verschiedenen Modellen ist er der schnellere Weg (#104).
-         */
-        return {
-          label: getElementName(ref),
-          icon: 'pi pi-arrow-right',
-          items: [
-            {
-              label: `Suchen… (${validClasses.length})`,
-              icon: 'pi pi-search',
-              command: () => oeffneKlassenauswahl(ref, validClasses)
-            },
-            { separator: true },
-            ...sortiereKlassen(validClasses).map(eClass => ({
-              label: eClass.getName?.() ?? 'unknown',
-              // Der Paketpfad reist getrennt mit: Das Item-Template stellt ihn
-              // gedaempft daneben, statt ihn in den Namen zu mischen (#104).
-              paketPfad: packagePathOf(eClass),
-              icon: 'pi pi-file',
-              command: () => handleAddChild(eClass, ref)
-            }))
-          ]
-        }
-      })
+      disabled: options.length === 0,
+      command: () => (only ? handleAddChild(only.classes[0]!, only.ref) : oeffneKlassenauswahl())
     })
   }
 
@@ -1054,7 +1326,6 @@ const contextMenuItems = computed(() => {
   }
 
   // View/Filter options
-  const views = useSharedViews()
   if (views.activeView.value) {
     items.push({ separator: true })
 
@@ -1130,6 +1401,7 @@ function handleActionArtifact(artifact: any) {
  * Handle tree node selection
  */
 function handleNodeSelect(node: any) {
+  if (node?.kind === 'feature') return
   ctx.selectNode(node as any)
   // Resource nodes have no EObject payload — clear the object selection
   emit('object-select', node?.kind === 'resource' ? null : node.data)
@@ -1229,15 +1501,6 @@ function createRootOf(classInfo: any): void {
   emit('object-create', newObj)
 }
 
-/**
- * Create a new root instance from selected class
- */
-function handleCreateRootInstance() {
-  if (!selectedClass.value) return
-  createRootOf(selectedClass.value)
-  showNewInstanceDialog.value = false
-  selectedClass.value = null
-}
 
 /*
  * "New Instance" on a resource row. With few classes to choose from - a view
@@ -1263,7 +1526,7 @@ function newInstanceItem(): any {
     label: 'New Instance…',
     icon: 'pi pi-plus',
     disabled: classes.length === 0,
-    command: () => { showNewInstanceDialog.value = true }
+    command: () => openNewInstance()
   }
 }
 
@@ -1298,7 +1561,7 @@ watch(ctxSelectedObject, (obj) => {
         label="New Instance"
         icon="pi pi-plus"
         size="small"
-        @click="showNewInstanceDialog = true"
+        @click="openNewInstance()"
       />
       <Button
         v-if="canManageResources"
@@ -1323,10 +1586,23 @@ watch(ctxSelectedObject, (obj) => {
       @keydown="handleClipboardShortcut"
       @dragend.capture="clearDragFeedback"
     >
+      <div class="tree-search">
+        <i class="pi pi-search"></i>
+        <input
+          v-model="search"
+          type="search"
+          placeholder="Objekt suchen …"
+          aria-label="Objekte durchsuchen"
+          data-testid="InstanceTree.Search"
+          @keydown.escape="search = ''"
+          @keydown.stop
+        />
+      </div>
+      <div v-if="searchQuery && shownNodes.length === 0" class="no-match">Nichts gefunden für „{{ search.trim() }}“</div>
       <Tree
-        :value="ctxTreeNodes"
+        :value="shownNodes"
         v-model:selectionKeys="ctxSelectedKeys"
-        v-model:expandedKeys="ctxExpandedKeys"
+        v-model:expandedKeys="treeExpandedKeys"
         selectionMode="single"
         :draggableNodes="true"
         :droppableNodes="true"
@@ -1341,23 +1617,48 @@ watch(ctxSelectedObject, (obj) => {
             class="tree-node"
             :class="{
               'tree-node--resource': node.kind === 'resource',
-              'tree-node--invalid-drop': node.key === invalidDropKey
+              'tree-node--invalid-drop': node.key === invalidDropKey,
+              'tree-node--current': node.key === currentKey,
+              'tree-node--feature': node.kind === 'feature',
+              'tree-node--dimmed': node.kind === 'resource'
+                ? !!resourceDimmed && resourceDimmed(node.resource)
+                : node.kind !== 'feature' && !!nodeDimmed && nodeDimmed(node.data)
             }"
             :data-node-key="node.key"
+            :data-testid="node.kind === 'feature' ? `gene.InstanceTree.Feature@${node.label}` : node.kind !== 'resource' && nodeTestId ? nodeTestId(node.data) : undefined"
+            :data-depth="!node.kind && nodeTestId ? depthOf(node.data) : undefined"
+            :aria-current="node.key === currentKey ? 'true' : undefined"
             @contextmenu.prevent="onNodeContextMenu(node, $event)"
           >
-            <template v-if="node.kind === 'resource'">
-              <i class="node-icon node-icon--resource pi pi-box"></i>
-              <span class="node-label node-label--resource" :title="node.uri">{{ node.label }}</span>
+            <template v-if="node.kind === 'feature'">
+              <i class="node-icon node-icon--feature pi pi-folder"></i>
+              <span class="node-label node-label--feature" :title="`Feld „${node.label}“ von ${typeOf({ data: node.owner, label: '' }) || 'Element'}`">{{ node.label }}</span>
+              <span class="node-feature-count">{{ node.count }}</span>
+            </template>
+            <template v-else-if="node.kind === 'resource'">
+              <i
+                class="node-icon node-icon--resource pi"
+                :class="node.loadedBecauseOf ? 'pi-link' : 'pi-box'"
+                :data-testid="node.loadedBecauseOf ? 'gene.InstanceTree.resource.LoadedAlong' : undefined"
+              ></i>
+              <span
+                class="node-label node-label--resource"
+                :class="{ 'node-label--loaded-along': !!node.loadedBecauseOf }"
+                :title="node.loadedBecauseOf ? `${originTooltip(node.loadedBecauseOf)}\n${node.uri}` : node.uri"
+              >{{ node.label }}</span>
               <span v-if="node.dirty" class="resource-dirty" title="Ungespeicherte Änderungen">●</span>
             </template>
             <template v-else>
               <img v-if="node.iconDataUrl" :src="node.iconDataUrl" class="node-icon node-icon--img" alt="" />
               <i v-else-if="node.iconClass" :class="node.iconClass" class="node-icon" />
-              <span class="node-label" :title="node.xmiId ? `XMI-ID: ${node.xmiId}` : undefined">{{ node.label }}</span>
+              <template v-if="typeAsTag">
+                <span class="node-label node-label--tagged" :title="node.xmiId ? `XMI-ID: ${node.xmiId}` : undefined">{{ nameOf(node) }}</span>
+                <span v-if="!hideTypeTag || !hideTypeTag(node.data)" class="node-type-tag">{{ typeOf(node) }}</span>
+              </template>
+              <span v-else class="node-label" :title="node.xmiId ? `XMI-ID: ${node.xmiId}` : undefined">{{ node.label }}</span>
             </template>
             <!-- The row's menu: right click, or the "more" button shown on hover -->
-            <span class="node-actions" @click.stop @dblclick.stop @mousedown.stop>
+            <span v-if="node.kind !== 'feature'" class="node-actions" @click.stop @dblclick.stop @mousedown.stop>
               <button class="node-action" title="Mehr" @click="onNodeContextMenu(node, $event)">
                 <i class="pi pi-ellipsis-h"></i>
               </button>
@@ -1398,90 +1699,28 @@ watch(ctxSelectedObject, (obj) => {
       </template>
     </ContextMenu>
 
-    <!-- Auswahl-Dialog für lange Klassenlisten (#104) -->
-    <Dialog
+    <!-- "Add Child": fields on the left, classes by model on the right (#104) -->
+    <AddChildDialog
       v-model:visible="zeigeKlassenauswahl"
-      modal
-      header="Klasse auswählen"
-      :style="{ width: '32rem' }"
-    >
-      <div class="klassenauswahl">
-        <InputText
-          v-model="klassenSuche"
-          placeholder="Suchen…"
-          class="klassenauswahl__suche"
-          autofocus
-        />
-        <div class="klassenauswahl__liste">
-          <button
-            v-for="eClass in gefilterteKlassen"
-            :key="classLabelWithPackage(eClass)"
-            type="button"
-            class="klassenauswahl__eintrag"
-            @click="waehleKlasse(eClass)"
-          >
-            <i class="pi pi-file"></i>
-            <span class="klassenauswahl__name">{{ eClass.getName() }}</span>
-            <span class="klassenauswahl__paket">{{ packagePathOf(eClass) }}</span>
-          </button>
-          <div v-if="gefilterteKlassen.length === 0" class="klassenauswahl__leer">
-            Keine Klasse passt zu „{{ klassenSuche }}"
-          </div>
-        </div>
-        <div class="klassenauswahl__zaehler">
-          {{ gefilterteKlassen.length }} von {{ klassenauswahlKlassen.length }}
-        </div>
-      </div>
-    </Dialog>
+      :options="klassenauswahlOptionen"
+      :start="klassenauswahlStart"
+      :target="klassenauswahlZiel"
+      @choose="waehleKlasse"
+    />
 
     <!-- "+" add menu (New Instance / New Resource) -->
     <Menu ref="addMenu" :model="addMenuItems" :popup="true" />
 
-    <!-- New Instance Dialog -->
-    <Dialog
-      v-model:visible="showNewInstanceDialog"
-      header="Create New Instance"
-      :modal="true"
-      :style="{ width: '400px' }"
-      @show="openClassDropdown"
-    >
-      <div class="dialog-content" @keydown.enter.capture="createOnEnter">
-        <div class="field">
-          <label>Select Class</label>
-          <Dropdown
-            ref="classDropdown"
-            v-model="selectedClass"
-            :options="availableClasses"
-            optionLabel="name"
-            placeholder="Select a class"
-            filter
-            autoFilterFocus
-            :filterFields="['name', 'qualifiedName', 'packageInfo.name', 'packageInfo.nsURI']"
-            class="w-full"
-            @show="focusClassFilter"
-            @hide="classDropdownOpen = false"
-          >
-            <template #option="{ option }">
-              <div class="class-option">
-                <span class="class-name">{{ option.name }}</span>
-                <span class="class-uri">{{ option.packageInfo?.nsURI }}</span>
-              </div>
-            </template>
-            <template #value="{ value }">
-              <div v-if="value" class="class-option">
-                <span class="class-name">{{ value.name }}</span>
-                <span class="class-uri">{{ value.packageInfo?.nsURI }}</span>
-              </div>
-              <span v-else>Select a class</span>
-            </template>
-          </Dropdown>
-        </div>
-      </div>
-      <template #footer>
-        <Button label="Cancel" severity="secondary" @click="showNewInstanceDialog = false" />
-        <Button label="Create" @click="handleCreateRootInstance" :disabled="!selectedClass" />
-      </template>
-    </Dialog>
+    <!-- New Instance: the same dialog as "Element hinzufügen", without fields -->
+    <AddChildDialog
+      v-model:visible="showNewInstance"
+      :options="newInstanceOptions"
+      :start="null"
+      :target="newInstanceTarget"
+      header="New Instance"
+      target-prefix="in"
+      @choose="chooseRootClass"
+    />
 
     <!-- Insert-into dialog: target has several matching containment references -->
     <Dialog
@@ -1633,6 +1872,11 @@ watch(ctxSelectedObject, (obj) => {
   min-width: 0;
 }
 
+.tree-node--current {
+  box-shadow: inset 2px 0 0 var(--primary-color);
+  background: color-mix(in srgb, var(--primary-color) 8%, transparent);
+}
+
 .node-actions {
   display: inline-flex;
   margin-left: auto;
@@ -1681,6 +1925,53 @@ watch(ctxSelectedObject, (obj) => {
   filter: invert(0.85);
 }
 
+.tree-node--dimmed {
+  opacity: 0.5;
+}
+
+.tree-node--dimmed:hover,
+.tree-node--current {
+  opacity: 1;
+}
+
+/* A feature group (groupByFeature): quiet, it only says where the children below hang */
+.tree-node--feature .node-icon--feature {
+  font-size: 0.75rem;
+  opacity: 0.6;
+}
+
+.node-label--feature {
+  font-size: 0.8rem;
+  font-style: italic;
+  color: var(--text-color-secondary);
+}
+
+.node-feature-count {
+  margin-left: 0.35rem;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  color: var(--text-color-secondary);
+  background: var(--surface-ground, #f1f3f5);
+}
+
+/* The type as a tag right behind the name (typeAsTag) */
+.node-label.node-label--tagged {
+  flex: 0 1 auto;
+}
+
+.node-type-tag {
+  flex: 0 0 auto;
+  font-size: 0.65rem;
+  font-weight: 600;
+  line-height: 1;
+  padding: 0.15rem 0.35rem;
+  border-radius: 3px;
+  color: var(--text-color-secondary);
+  background: color-mix(in srgb, var(--text-color) 7%, transparent);
+  white-space: nowrap;
+}
+
 .node-label {
   font-size: 0.875rem;
   flex: 1 1 auto;
@@ -1706,6 +1997,10 @@ watch(ctxSelectedObject, (obj) => {
 
 .node-icon--resource {
   color: var(--primary-color, #6366f1);
+}
+
+.node-label--loaded-along {
+  opacity: 0.6;
 }
 
 .resource-dirty {
@@ -1754,6 +2049,43 @@ watch(ctxSelectedObject, (obj) => {
   font-size: 1rem;
   font-weight: 600;
   color: var(--primary-700);
+}
+
+/* Search above the tree, stays in view while it scrolls */
+.tree-search {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0.5rem 0.5rem 0;
+  padding: 0.2rem 0.5rem;
+  border: 1px solid var(--surface-border);
+  border-radius: var(--border-radius, 4px);
+  background: var(--surface-ground);
+  color: var(--text-color-secondary);
+  font-size: 0.8rem;
+}
+
+.tree-search input {
+  flex: 1 1 auto;
+  min-width: 0;
+  font: inherit;
+  color: var(--text-color);
+  background: transparent;
+  border: none;
+  outline: none;
+}
+
+.tree-search:focus-within {
+  border-color: var(--primary-color);
+}
+
+.no-match {
+  padding: 0.75rem 1rem;
+  font-size: 0.8rem;
+  color: var(--text-color-secondary);
 }
 
 /* PrimeVue 4 Tree Styles */
@@ -1977,6 +2309,7 @@ watch(ctxSelectedObject, (obj) => {
   text-overflow: ellipsis;
 }
 
+
 .header-actions {
   display: flex;
   gap: 0.25rem;
@@ -2039,65 +2372,6 @@ watch(ctxSelectedObject, (obj) => {
   display: none !important;
 }
 
-/* Auswahl-Dialog für lange Klassenlisten (#104) */
-.klassenauswahl {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.klassenauswahl__suche {
-  width: 100%;
-}
-
-.klassenauswahl__liste {
-  display: flex;
-  flex-direction: column;
-  max-height: 22rem;
-  overflow-y: auto;
-  border: 1px solid var(--surface-border, #dee2e6);
-  border-radius: 6px;
-}
-
-.klassenauswahl__eintrag {
-  display: flex;
-  align-items: baseline;
-  gap: 0.5rem;
-  padding: 0.45rem 0.7rem;
-  background: none;
-  border: none;
-  border-bottom: 1px solid var(--surface-border, #dee2e6);
-  text-align: left;
-  cursor: pointer;
-  font: inherit;
-  color: inherit;
-}
-
-.klassenauswahl__eintrag:last-child { border-bottom: none; }
-
-.klassenauswahl__eintrag:hover,
-.klassenauswahl__eintrag:focus-visible {
-  background: var(--surface-hover, rgba(0, 0, 0, 0.04));
-}
-
-.klassenauswahl__name { font-weight: 600; }
-
-/* Der Paketpfad steht gedämpft daneben: Er unterscheidet gleichnamige
-   Klassen, soll den Namen aber nicht überlagern. */
-.klassenauswahl__paket {
-  margin-left: auto;
-  font-size: 0.8rem;
-  color: var(--text-color-secondary, #6c757d);
-}
-
-.klassenauswahl__leer,
-.klassenauswahl__zaehler {
-  padding: 0.5rem 0.7rem;
-  font-size: 0.8rem;
-  color: var(--text-color-secondary, #6c757d);
-}
-
-.klassenauswahl__zaehler { padding: 0; text-align: right; }
 
 
 /* Klassen-Eintraege im Kontextmenue (#104) */

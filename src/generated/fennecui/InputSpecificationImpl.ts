@@ -6,10 +6,11 @@
  */
 
 import { BasicEObject } from '@emfts/core';
-import type { EClass, EStructuralFeature } from '@emfts/core';
-import type { OclFilter } from './OclFilter';
-import type { InputSpecification } from './InputSpecification';
-import { FennecuiPackage } from './FennecuiPackage';
+import { createContainmentEList } from '@emfts/core';
+import type { EClass, EStructuralFeature, EList, EReference } from '@emfts/core';
+import type { OclFilter } from './OclFilter.js';
+import type { InputSpecification } from './InputSpecification.js';
+import { FennecuiPackage } from './FennecuiPackage.js';
 
 /**
  * Implementation of InputSpecification
@@ -26,7 +27,7 @@ export class InputSpecificationImpl extends BasicEObject implements InputSpecifi
   private _includeSelection: boolean = true;
   private _includeSchema: boolean = false;
   private _schemaScope: string = "REFERENCED";
-  private _oclFilters: OclFilter[] = [];
+  private _oclFilters!: EList<OclFilter>;
 
   /**
    * Returns the EClass of this object
@@ -108,28 +109,11 @@ export class InputSpecificationImpl extends BasicEObject implements InputSpecifi
     }
   }
 
-  get oclFilters(): OclFilter[] {
-    return this._oclFilters;
-  }
-
-  set oclFilters(value: OclFilter[]) {
-    const oldValue = this._oclFilters;
-    this._oclFilters = value;
-    if (this.eDeliver()) {
-      this.eNotify({
-        getNotifier: () => this,
-        getEventType: () => 1, // SET
-        getFeature: () => this.eClass().getEStructuralFeature(InputSpecificationImpl.OCL_FILTERS),
-        getOldValue: () => oldValue,
-        getNewValue: () => value,
-        getPosition: () => -1,
-        wasSet: () => true,
-        isTouch: () => false,
-        isReset: () => false,
-        getFeatureID: () => InputSpecificationImpl.OCL_FILTERS,
-        merge: () => false
-      });
+  get oclFilters(): EList<OclFilter> {
+    if (!this._oclFilters) {
+      this._oclFilters = createContainmentEList<any>(this, this.eClass().getEStructuralFeature('oclFilters') as EReference);
     }
+    return this._oclFilters;
   }
 
   // Reflective API
@@ -172,7 +156,8 @@ export class InputSpecificationImpl extends BasicEObject implements InputSpecifi
         super.eSet(feature, newValue);
         break;
       case InputSpecificationImpl.OCL_FILTERS:
-        this.oclFilters = newValue as OclFilter[];
+        this.oclFilters.clear();
+        this.oclFilters.addAll(newValue as any[]);
         super.eSet(feature, newValue);
         break;
       default:
@@ -193,7 +178,7 @@ export class InputSpecificationImpl extends BasicEObject implements InputSpecifi
       case InputSpecificationImpl.SCHEMA_SCOPE:
         return this._schemaScope !== "REFERENCED";
       case InputSpecificationImpl.OCL_FILTERS:
-        return this._oclFilters !== undefined && this._oclFilters.length > 0;
+        return this._oclFilters !== undefined && !this._oclFilters.isEmpty();
       default:
         return super.eIsSet(feature);
     }
@@ -215,7 +200,7 @@ export class InputSpecificationImpl extends BasicEObject implements InputSpecifi
         this._schemaScope = "REFERENCED";
         return;
       case InputSpecificationImpl.OCL_FILTERS:
-        this._oclFilters = [];
+        if (this._oclFilters) this._oclFilters.clear();
         return;
       default:
         super.eUnset(feature);

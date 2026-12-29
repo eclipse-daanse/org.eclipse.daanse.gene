@@ -1,0 +1,43 @@
+name: CWM Models
+
+# The CWM metamodels in public/cwm-models are a copy of
+# eclipse-daanse/org.eclipse.daanse.cwm and of the ROLAP mapping model of
+# eclipse-daanse/org.eclipse.daanse.rolap.mapping. This fails when the copy is behind;
+# `npm run cwm-models:sync` brings it up to date.
+
+concurrency:
+  group: cwm-models-${{ github.ref }}
+  cancel-in-progress: true
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 5 * * 1'
+  push:
+    branches:
+      - 'main'
+  pull_request:
+    branches:
+      - 'main'
+
+jobs:
+  check:
+    name: CWM metamodels up to date
+    timeout-minutes: 5
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: eclipse-daanse/org.eclipse.daanse.cwm
+          path: .cwm-source
+      - uses: actions/checkout@v4
+        with:
+          repository: eclipse-daanse/org.eclipse.daanse.rolap.mapping
+          path: .rolap-source
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Compare with the source
+        run: node scripts/sync-cwm-models.js --source .cwm-source --rolap-source .rolap-source --check

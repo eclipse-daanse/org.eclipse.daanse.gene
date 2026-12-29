@@ -6,10 +6,11 @@
  */
 
 import { BasicEObject } from '@emfts/core';
-import type { EClass, EStructuralFeature } from '@emfts/core';
-import type { AttributeBinding } from './AttributeBinding';
-import type { LabelTemplate } from './LabelTemplate';
-import { FennecuiPackage } from './FennecuiPackage';
+import { createContainmentEList } from '@emfts/core';
+import type { EClass, EStructuralFeature, EList, EReference } from '@emfts/core';
+import type { AttributeBinding } from './AttributeBinding.js';
+import type { LabelTemplate } from './LabelTemplate.js';
+import { FennecuiPackage } from './FennecuiPackage.js';
 
 /**
  * Implementation of LabelTemplate
@@ -22,7 +23,7 @@ export class LabelTemplateImpl extends BasicEObject implements LabelTemplate {
 
   // Private fields
   private _pattern?: string;
-  private _bindings: AttributeBinding[] = [];
+  private _bindings!: EList<AttributeBinding>;
 
   /**
    * Returns the EClass of this object
@@ -56,28 +57,11 @@ export class LabelTemplateImpl extends BasicEObject implements LabelTemplate {
     }
   }
 
-  get bindings(): AttributeBinding[] {
-    return this._bindings;
-  }
-
-  set bindings(value: AttributeBinding[]) {
-    const oldValue = this._bindings;
-    this._bindings = value;
-    if (this.eDeliver()) {
-      this.eNotify({
-        getNotifier: () => this,
-        getEventType: () => 1, // SET
-        getFeature: () => this.eClass().getEStructuralFeature(LabelTemplateImpl.BINDINGS),
-        getOldValue: () => oldValue,
-        getNewValue: () => value,
-        getPosition: () => -1,
-        wasSet: () => true,
-        isTouch: () => false,
-        isReset: () => false,
-        getFeatureID: () => LabelTemplateImpl.BINDINGS,
-        merge: () => false
-      });
+  get bindings(): EList<AttributeBinding> {
+    if (!this._bindings) {
+      this._bindings = createContainmentEList<any>(this, this.eClass().getEStructuralFeature('bindings') as EReference);
     }
+    return this._bindings;
   }
 
   // Reflective API
@@ -108,7 +92,8 @@ export class LabelTemplateImpl extends BasicEObject implements LabelTemplate {
         super.eSet(feature, newValue);
         break;
       case LabelTemplateImpl.BINDINGS:
-        this.bindings = newValue as AttributeBinding[];
+        this.bindings.clear();
+        this.bindings.addAll(newValue as any[]);
         super.eSet(feature, newValue);
         break;
       default:
@@ -125,7 +110,7 @@ export class LabelTemplateImpl extends BasicEObject implements LabelTemplate {
       case LabelTemplateImpl.PATTERN:
         return this._pattern !== undefined;
       case LabelTemplateImpl.BINDINGS:
-        return this._bindings !== undefined && this._bindings.length > 0;
+        return this._bindings !== undefined && !this._bindings.isEmpty();
       default:
         return super.eIsSet(feature);
     }
@@ -141,7 +126,7 @@ export class LabelTemplateImpl extends BasicEObject implements LabelTemplate {
         this._pattern = undefined;
         return;
       case LabelTemplateImpl.BINDINGS:
-        this._bindings = [];
+        if (this._bindings) this._bindings.clear();
         return;
       default:
         super.eUnset(feature);

@@ -7,8 +7,8 @@
 
 import { BasicEObject } from '@emfts/core';
 import type { EClass, EStructuralFeature } from '@emfts/core';
-import type { CustomIconDefinition } from './CustomIconDefinition';
-import { FennecuiPackage } from './FennecuiPackage';
+import type { CustomIconDefinition } from './CustomIconDefinition.js';
+import { FennecuiPackage } from './FennecuiPackage.js';
 
 /**
  * Implementation of CustomIconDefinition
@@ -23,7 +23,7 @@ export class CustomIconDefinitionImpl extends BasicEObject implements CustomIcon
   static readonly KEYWORDS: number = 4;
 
   // Private fields
-  private _id: string = "";
+  private _id?: string;
   private _label?: string;
   private _category?: string;
   private _dataUrl?: string;
@@ -218,7 +218,7 @@ export class CustomIconDefinitionImpl extends BasicEObject implements CustomIcon
     const featureID = this.eClass().getFeatureID(feature);
     switch (featureID) {
       case CustomIconDefinitionImpl.ID:
-        return this._id !== "";
+        return this._id !== undefined;
       case CustomIconDefinitionImpl.LABEL:
         return this._label !== undefined;
       case CustomIconDefinitionImpl.CATEGORY:
@@ -239,7 +239,7 @@ export class CustomIconDefinitionImpl extends BasicEObject implements CustomIcon
     const featureID = this.eClass().getFeatureID(feature);
     switch (featureID) {
       case CustomIconDefinitionImpl.ID:
-        this._id = "";
+        this._id = undefined;
         return;
       case CustomIconDefinitionImpl.LABEL:
         this._label = undefined;

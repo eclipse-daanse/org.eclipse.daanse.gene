@@ -21,6 +21,7 @@ export { FileExplorer, WorkspacePreview } from './components'
 // Import for service registration
 import * as components from './components'
 import { useFileSystem, useSharedFileSystem } from './composables/useFileSystem'
+import { workspaceOpen as startViewWorkspaceOpen } from './startView'
 
 /**
  * TSM lifecycle: activate
@@ -40,6 +41,11 @@ export async function activate(context: ModuleContext): Promise<void> {
   // (e.g. "open this mapping XMI in the mapping wizard").
   const { fileActionRegistry } = await import('./fileActions')
   context.services.register('gene.file.actions', fileActionRegistry)
+
+  // Contribution point: source types beyond local, IndexedDB and Git
+  const { fileSourceProviders } = await import('./sourceProviders')
+  const { FILE_SOURCE_PROVIDERS } = await import('gene-contracts')
+  context.services.register(FILE_SOURCE_PROVIDERS, fileSourceProviders)
 
   // Note: restoreLocalSources() requires a user gesture for requestPermission().
   // It is called from the Recent Workspaces list on click, not automatically.
@@ -84,7 +90,13 @@ export async function activate(context: ModuleContext): Promise<void> {
       defaultLocation: 'left',
       defaultOrder: 0,
       headerActions: [
-        { icon: 'pi pi-plus', tooltip: 'Add Source', onClick: (e: Event) => eventBus?.emit('explorer:add-source', e) },
+        {
+          icon: 'pi pi-plus',
+          tooltip: 'Add Source',
+          // Adding a storage location belongs to the start view, without a workspace
+          visible: () => !startViewWorkspaceOpen.value,
+          onClick: (e: Event) => eventBus?.emit('explorer:add-source', e),
+        },
         { icon: 'pi pi-refresh', tooltip: 'Refresh All', onClick: () => eventBus?.emit('explorer:refresh-all') }
       ]
     } as any)
@@ -152,6 +164,7 @@ export async function deactivate(context: ModuleContext): Promise<void> {
 
   context.services.unregister('gene.filesystem')
   context.services.unregister('gene.file.actions')
+  context.services.unregister('gene.filesystem.providers')
   context.services.unregister('ui.file-explorer.components')
   context.services.unregister('ui.file-explorer.composables')
 

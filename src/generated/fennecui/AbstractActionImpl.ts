@@ -6,16 +6,17 @@
  */
 
 import { BasicEObject } from '@emfts/core';
-import type { EClass, EStructuralFeature } from '@emfts/core';
-import type { IconSpec } from './IconSpec';
-import type { InputSpecification } from './InputSpecification';
-import type { ActionParameter } from './ActionParameter';
-import type { ReturnType } from './ReturnType';
-import { ActionType } from './ActionType';
-import { ActionScope } from './ActionScope';
-import { MappingScope } from './MappingScope';
-import type { AbstractAction } from './AbstractAction';
-import { FennecuiPackage } from './FennecuiPackage';
+import { createContainmentEList, createBasicEList } from '@emfts/core';
+import type { EClass, EStructuralFeature, EList, EReference } from '@emfts/core';
+import type { IconSpec } from './IconSpec.js';
+import type { InputSpecification } from './InputSpecification.js';
+import type { ActionParameter } from './ActionParameter.js';
+import type { ReturnType } from './ReturnType.js';
+import { ActionType } from './ActionType.js';
+import { ActionScope } from './ActionScope.js';
+import { MappingScope } from './MappingScope.js';
+import type { AbstractAction } from './AbstractAction.js';
+import { FennecuiPackage } from './FennecuiPackage.js';
 
 /**
  * Implementation of AbstractAction
@@ -52,14 +53,14 @@ export abstract class AbstractActionImpl extends BasicEObject implements Abstrac
   private _actionScope: ActionScope = ActionScope.OBJECT;
   private _targetTypeUri?: string;
   private _targetScope: MappingScope = MappingScope.TYPE_AND_SUBTYPES;
-  private _perspectiveIds: string[] = [];
+  private _perspectiveIds!: EList<string>;
   private _availableWhen?: string;
   private _enabledWhen?: string;
   private _order: number = 0;
   private _enabled: boolean = true;
   private _inputSpec?: InputSpecification;
-  private _parameters: ActionParameter[] = [];
-  private _returnTypes: ReturnType[] = [];
+  private _parameters!: EList<ActionParameter>;
+  private _returnTypes!: EList<ReturnType>;
   private _menuGroup?: string;
   private _menuOrder: number = 0;
   private _keybinding?: string;
@@ -264,28 +265,11 @@ export abstract class AbstractActionImpl extends BasicEObject implements Abstrac
     }
   }
 
-  get perspectiveIds(): string[] {
-    return this._perspectiveIds;
-  }
-
-  set perspectiveIds(value: string[]) {
-    const oldValue = this._perspectiveIds;
-    this._perspectiveIds = value;
-    if (this.eDeliver()) {
-      this.eNotify({
-        getNotifier: () => this,
-        getEventType: () => 1, // SET
-        getFeature: () => this.eClass().getEStructuralFeature(AbstractActionImpl.PERSPECTIVE_IDS),
-        getOldValue: () => oldValue,
-        getNewValue: () => value,
-        getPosition: () => -1,
-        wasSet: () => true,
-        isTouch: () => false,
-        isReset: () => false,
-        getFeatureID: () => AbstractActionImpl.PERSPECTIVE_IDS,
-        merge: () => false
-      });
+  get perspectiveIds(): EList<string> {
+    if (!this._perspectiveIds) {
+      this._perspectiveIds = createBasicEList<any>(this, this.eClass().getEStructuralFeature('perspectiveIds')!);
     }
+    return this._perspectiveIds;
   }
 
   get availableWhen(): string {
@@ -408,52 +392,18 @@ export abstract class AbstractActionImpl extends BasicEObject implements Abstrac
     }
   }
 
-  get parameters(): ActionParameter[] {
+  get parameters(): EList<ActionParameter> {
+    if (!this._parameters) {
+      this._parameters = createContainmentEList<any>(this, this.eClass().getEStructuralFeature('parameters') as EReference);
+    }
     return this._parameters;
   }
 
-  set parameters(value: ActionParameter[]) {
-    const oldValue = this._parameters;
-    this._parameters = value;
-    if (this.eDeliver()) {
-      this.eNotify({
-        getNotifier: () => this,
-        getEventType: () => 1, // SET
-        getFeature: () => this.eClass().getEStructuralFeature(AbstractActionImpl.PARAMETERS),
-        getOldValue: () => oldValue,
-        getNewValue: () => value,
-        getPosition: () => -1,
-        wasSet: () => true,
-        isTouch: () => false,
-        isReset: () => false,
-        getFeatureID: () => AbstractActionImpl.PARAMETERS,
-        merge: () => false
-      });
+  get returnTypes(): EList<ReturnType> {
+    if (!this._returnTypes) {
+      this._returnTypes = createBasicEList<any>(this, this.eClass().getEStructuralFeature('returnTypes')!);
     }
-  }
-
-  get returnTypes(): ReturnType[] {
     return this._returnTypes;
-  }
-
-  set returnTypes(value: ReturnType[]) {
-    const oldValue = this._returnTypes;
-    this._returnTypes = value;
-    if (this.eDeliver()) {
-      this.eNotify({
-        getNotifier: () => this,
-        getEventType: () => 1, // SET
-        getFeature: () => this.eClass().getEStructuralFeature(AbstractActionImpl.RETURN_TYPES),
-        getOldValue: () => oldValue,
-        getNewValue: () => value,
-        getPosition: () => -1,
-        wasSet: () => true,
-        isTouch: () => false,
-        isReset: () => false,
-        getFeatureID: () => AbstractActionImpl.RETURN_TYPES,
-        merge: () => false
-      });
-    }
   }
 
   get menuGroup(): string {
@@ -618,7 +568,8 @@ export abstract class AbstractActionImpl extends BasicEObject implements Abstrac
         super.eSet(feature, newValue);
         break;
       case AbstractActionImpl.PERSPECTIVE_IDS:
-        this.perspectiveIds = newValue as string[];
+        this.perspectiveIds.clear();
+        this.perspectiveIds.addAll(newValue as any[]);
         super.eSet(feature, newValue);
         break;
       case AbstractActionImpl.AVAILABLE_WHEN:
@@ -642,11 +593,13 @@ export abstract class AbstractActionImpl extends BasicEObject implements Abstrac
         super.eSet(feature, newValue);
         break;
       case AbstractActionImpl.PARAMETERS:
-        this.parameters = newValue as ActionParameter[];
+        this.parameters.clear();
+        this.parameters.addAll(newValue as any[]);
         super.eSet(feature, newValue);
         break;
       case AbstractActionImpl.RETURN_TYPES:
-        this.returnTypes = newValue as ReturnType[];
+        this.returnTypes.clear();
+        this.returnTypes.addAll(newValue as any[]);
         super.eSet(feature, newValue);
         break;
       case AbstractActionImpl.MENU_GROUP:
@@ -689,7 +642,7 @@ export abstract class AbstractActionImpl extends BasicEObject implements Abstrac
       case AbstractActionImpl.TARGET_SCOPE:
         return this._targetScope !== MappingScope.TYPE_AND_SUBTYPES;
       case AbstractActionImpl.PERSPECTIVE_IDS:
-        return this._perspectiveIds !== undefined && this._perspectiveIds.length > 0;
+        return this._perspectiveIds !== undefined && !this._perspectiveIds.isEmpty();
       case AbstractActionImpl.AVAILABLE_WHEN:
         return this._availableWhen !== undefined;
       case AbstractActionImpl.ENABLED_WHEN:
@@ -701,9 +654,9 @@ export abstract class AbstractActionImpl extends BasicEObject implements Abstrac
       case AbstractActionImpl.INPUT_SPEC:
         return this._inputSpec !== undefined;
       case AbstractActionImpl.PARAMETERS:
-        return this._parameters !== undefined && this._parameters.length > 0;
+        return this._parameters !== undefined && !this._parameters.isEmpty();
       case AbstractActionImpl.RETURN_TYPES:
-        return this._returnTypes !== undefined && this._returnTypes.length > 0;
+        return this._returnTypes !== undefined && !this._returnTypes.isEmpty();
       case AbstractActionImpl.MENU_GROUP:
         return this._menuGroup !== undefined;
       case AbstractActionImpl.MENU_ORDER:
@@ -746,7 +699,7 @@ export abstract class AbstractActionImpl extends BasicEObject implements Abstrac
         this._targetScope = MappingScope.TYPE_AND_SUBTYPES;
         return;
       case AbstractActionImpl.PERSPECTIVE_IDS:
-        this._perspectiveIds = [];
+        if (this._perspectiveIds) this._perspectiveIds.clear();
         return;
       case AbstractActionImpl.AVAILABLE_WHEN:
         this._availableWhen = undefined;
@@ -764,10 +717,10 @@ export abstract class AbstractActionImpl extends BasicEObject implements Abstrac
         this._inputSpec = undefined;
         return;
       case AbstractActionImpl.PARAMETERS:
-        this._parameters = [];
+        if (this._parameters) this._parameters.clear();
         return;
       case AbstractActionImpl.RETURN_TYPES:
-        this._returnTypes = [];
+        if (this._returnTypes) this._returnTypes.clear();
         return;
       case AbstractActionImpl.MENU_GROUP:
         this._menuGroup = undefined;

@@ -17,6 +17,15 @@ describe('workspace in the title bar', () => {
     expect(wrapper.find('.workspace-name').text()).toBe('uni')
   })
 
+  it('a tag for the kind: CWM for a .cws, EMF otherwise', () => {
+    const emf = mount(WorkspaceTitle, { props: { badge: uni, fallbackName: '' } })
+    expect(emf.find('[data-testid="gene.WorkspaceTitle.Kind"]').text()).toBe('EMF')
+    const cwm = mount(WorkspaceTitle, { props: { badge: workspaceBadge('uni/schule.cws', 'schule'), fallbackName: '' } })
+    expect(cwm.find('[data-testid="gene.WorkspaceTitle.Kind"]').text()).toBe('CWM')
+    const none = mount(WorkspaceTitle, { props: { badge: null, fallbackName: 'Gene' } })
+    expect(none.find('[data-testid="gene.WorkspaceTitle.Kind"]').exists()).toBe(false)
+  })
+
   it('no workspace loaded: the fallback name, no letter', () => {
     const wrapper = mount(WorkspaceTitle, { props: { badge: null, fallbackName: 'Gene Workspace' } })
     expect(wrapper.find('.workspace-initial').exists()).toBe(false)

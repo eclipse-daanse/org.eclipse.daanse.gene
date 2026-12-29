@@ -5,11 +5,11 @@
  * @generated
  */
 
-import type { EObject } from '@emfts/core';
-import type { MappingScope } from './MappingScope';
-import type { SelectionMode } from './SelectionMode';
-import type { CandidateFilter } from './CandidateFilter';
-import type { CandidatePresentation } from './CandidatePresentation';
+import type { EObject, BasicEObject, EClass, EStructuralFeature } from '@emfts/core';
+import type { MappingScope } from './MappingScope.js';
+import type { SelectionMode } from './SelectionMode.js';
+import type { CandidateFilter } from './CandidateFilter.js';
+import type { CandidatePresentation } from './CandidatePresentation.js';
 
 /**
  * ReferenceSelectionRule

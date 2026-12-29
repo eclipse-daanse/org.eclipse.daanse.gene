@@ -6,12 +6,16 @@
 
 import type { ModuleContext } from '@eclipse-daanse/tsm'
 import { markRaw } from 'tsm:vue'
+import { METAMODEL_SOURCES, type ContributionRegistry, type MetamodelCatalog, type MetamodelSource } from 'gene-contracts'
+import { setMetamodelCatalogReader, setMetamodelOriginLookup, setProblemsOpener } from './composables/resourceSetState'
+import ResourceSetStatus from './components/ResourceSetStatus.vue'
 import type { PanelRegistry, ActivityRegistry, PerspectiveManager } from 'ui-perspectives'
 import { setPerspectiveManager, setEditorConfigForViews } from './composables/useViews'
 import instanceCommandsEcore from '../model/instance-commands.ecore?raw'
 
 // Re-export types
 export * from './types'
+import { getObjectIconInfo } from './types'
 
 // Re-export editor context (for perspective switching)
 export {
@@ -41,7 +45,15 @@ export {
   instanzTabDokument,
   instanzTabIstGeladen,
   instanzTabGeschlossen,
-  offeneInstanzTabIds
+  instanzTabUngesichertReferenziert,
+  offeneInstanzTabIds,
+  geteiltesModellUebernehmen,
+  workspaceDokument,
+  heldResource,
+  setWorkspaceFile,
+  getWorkspaceFile,
+  isWorkspaceView,
+  WORKSPACE_DOCUMENT_ID
 } from './composables/tabDokumente'
 export { createMetamodelContext } from './context/metamodelContext'
 
@@ -173,7 +185,15 @@ import {
   instanzTabDokument,
   instanzTabIstGeladen,
   instanzTabGeschlossen,
+  instanzTabUngesichertReferenziert,
   offeneInstanzTabIds,
+  geteiltesModellUebernehmen,
+  workspaceDokument,
+  heldResource,
+  setWorkspaceFile,
+  getWorkspaceFile,
+  isWorkspaceView,
+  WORKSPACE_DOCUMENT_ID,
   setDocumentResourceWatcher
 } from './composables/tabDokumente'
 import { createMetamodelContext } from './context/metamodelContext'
@@ -308,7 +328,8 @@ export async function activate(context: ModuleContext): Promise<void> {
    */
   const frontDocument = () => {
     const tabId: string | undefined = context.services.get<any>('gene.editor.front')?.frontTabId?.()
-    return tabId && tabId.startsWith('instance:') ? instanzTabDokument(tabId) : null
+    // Any tab that holds an instance document - the instance editor's or the CWM editor's
+    return tabId && offeneInstanzTabIds().includes(tabId) ? instanzTabDokument(tabId) : null
   }
   context.services.register('gene.instance.tree.state', {
     get instance() { return frontDocument()?.instance ?? sharedTree }
@@ -352,6 +373,8 @@ export async function activate(context: ModuleContext): Promise<void> {
 
   // Register composables as service
   context.services.register('ui.instance-tree.composables', {
+    // Icon of an object as the tree shows it (class icon, custom mappings)
+    getObjectIconInfo,
     useInstanceTree,
     useSharedInstanceTree,
     setSharedResource,
@@ -367,7 +390,16 @@ export async function activate(context: ModuleContext): Promise<void> {
     instanzTabDokument,
     instanzTabIstGeladen,
     instanzTabGeschlossen,
+    instanzTabUngesichertReferenziert,
     offeneInstanzTabIds,
+    geteiltesModellUebernehmen,
+    // The document of a CWM workspace: all its instance files
+    workspaceDokument,
+    heldResource,
+    setWorkspaceFile,
+    getWorkspaceFile,
+    isWorkspaceView,
+    WORKSPACE_DOCUMENT_ID,
     createInstanceContext,
     getSharedResourceSet,
     getObjectSourcePath,
@@ -390,6 +422,43 @@ export async function activate(context: ModuleContext): Promise<void> {
    * into a metamodel is resolved against the same resources.
    */
   context.services.register('gene.resourceset', getSharedResourceSet())
+
+  // What the ResourceSet holds: summary in the status bar, a click shows it
+  /*
+   * Where a metamodel came from: the model browser knows its source file, the
+   * metamodel source that delivered it names that (e.g. „mitgeliefert“).
+   */
+  setMetamodelOriginLookup((nsURI) => {
+    const registry = context.services.get<any>('ui.model-browser.composables')?.useSharedModelRegistry?.()
+    const info = ((registry?.userPackages?.value ?? []) as any[]).find((p) => p.nsURI === nsURI)
+    const location: string = info?.sourceFile ?? ''
+    if (!location) return info?.isBuiltIn ? 'eingebaut' : ''
+    const sources = context.services.get<ContributionRegistry<MetamodelSource>>(METAMODEL_SOURCES)?.items.value ?? []
+    for (const source of sources) {
+      const described = source.describeLocation?.(location)
+      if (described) return described
+    }
+    return location
+  })
+  // What the metamodel sources bring along, loaded or not - e.g. the bundled CWM models
+  setMetamodelCatalogReader(async () => {
+    const sources = context.services.get<ContributionRegistry<MetamodelSource>>(METAMODEL_SOURCES)?.items.value ?? []
+    const catalogs = await Promise.all(sources.map((s) => s.catalog?.().catch(() => null) ?? Promise.resolve(null)))
+    return catalogs.filter((c): c is MetamodelCatalog => !!c)
+  })
+  void context.services.whenAvailable<any>('gene.layout.state').then((layoutState) => {
+    setProblemsOpener(() => {
+      if (!layoutState.state?.visibility?.panelArea) layoutState.togglePanelArea?.()
+      layoutState.selectPanelTab?.('ocl-problems')
+    })
+    layoutState?.registerStatusBarItem?.({
+      id: 'resourceset-summary',
+      content: markRaw(ResourceSetStatus),
+      alignment: 'left',
+      priority: 50,
+      tooltip: 'Was im ResourceSet liegt – Klick zeigt die Ressourcen',
+    })
+  })
 
   // Register icon registries as TSM services
   context.services.register('gene.icons.classRegistry', getIconRegistryService())
@@ -744,6 +813,10 @@ export async function deactivate(context: ModuleContext): Promise<void> {
   // Clear PerspectiveManager reference
   setPerspectiveManager(null)
 
+  setMetamodelOriginLookup(null)
+  setMetamodelCatalogReader(null)
+  setProblemsOpener(null)
+  context.services.get<any>('gene.layout.state')?.unregisterStatusBarItem?.('resourceset-summary')
   context.services.unregister('gene.editor.context')
   context.services.unregister('gene.views')
   context.services.unregister('ui.instance-tree.components')

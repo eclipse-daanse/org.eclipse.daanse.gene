@@ -17,7 +17,7 @@ export class XmlView implements EditorArt {
   readonly id = 'xml'
   readonly name = 'XML-Editor'
   readonly icon = 'pi pi-code'
-  readonly extensions = ['.xmi', '.ecore', '.xml', '.wsp', '.workspace']
+  readonly extensions = ['.xmi', '.ecore', '.xml', '.wsp', '.cws', '.workspace']
   readonly priority = -10
   readonly replacesPerspective = 'xml-editor'
 

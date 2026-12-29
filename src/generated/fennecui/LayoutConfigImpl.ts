@@ -6,11 +6,12 @@
  */
 
 import { BasicEObject } from '@emfts/core';
-import type { EClass, EStructuralFeature } from '@emfts/core';
-import type { PanelPosition } from './PanelPosition';
-import type { OpenEditor } from './OpenEditor';
-import type { LayoutConfig } from './LayoutConfig';
-import { FennecuiPackage } from './FennecuiPackage';
+import { createContainmentEList } from '@emfts/core';
+import type { EClass, EStructuralFeature, EList, EReference } from '@emfts/core';
+import type { PanelPosition } from './PanelPosition.js';
+import type { OpenEditor } from './OpenEditor.js';
+import type { LayoutConfig } from './LayoutConfig.js';
+import { FennecuiPackage } from './FennecuiPackage.js';
 
 /**
  * Implementation of LayoutConfig
@@ -40,8 +41,8 @@ export class LayoutConfigImpl extends BasicEObject implements LayoutConfig {
   private _activityBarVisible: boolean = true;
   private _statusBarVisible: boolean = true;
   private _activeActivityId?: string;
-  private _panelPositions: PanelPosition[] = [];
-  private _openEditors: OpenEditor[] = [];
+  private _panelPositions!: EList<PanelPosition>;
+  private _openEditors!: EList<OpenEditor>;
 
   /**
    * Returns the EClass of this object
@@ -267,52 +268,18 @@ export class LayoutConfigImpl extends BasicEObject implements LayoutConfig {
     }
   }
 
-  get panelPositions(): PanelPosition[] {
+  get panelPositions(): EList<PanelPosition> {
+    if (!this._panelPositions) {
+      this._panelPositions = createContainmentEList<any>(this, this.eClass().getEStructuralFeature('panelPositions') as EReference);
+    }
     return this._panelPositions;
   }
 
-  set panelPositions(value: PanelPosition[]) {
-    const oldValue = this._panelPositions;
-    this._panelPositions = value;
-    if (this.eDeliver()) {
-      this.eNotify({
-        getNotifier: () => this,
-        getEventType: () => 1, // SET
-        getFeature: () => this.eClass().getEStructuralFeature(LayoutConfigImpl.PANEL_POSITIONS),
-        getOldValue: () => oldValue,
-        getNewValue: () => value,
-        getPosition: () => -1,
-        wasSet: () => true,
-        isTouch: () => false,
-        isReset: () => false,
-        getFeatureID: () => LayoutConfigImpl.PANEL_POSITIONS,
-        merge: () => false
-      });
+  get openEditors(): EList<OpenEditor> {
+    if (!this._openEditors) {
+      this._openEditors = createContainmentEList<any>(this, this.eClass().getEStructuralFeature('openEditors') as EReference);
     }
-  }
-
-  get openEditors(): OpenEditor[] {
     return this._openEditors;
-  }
-
-  set openEditors(value: OpenEditor[]) {
-    const oldValue = this._openEditors;
-    this._openEditors = value;
-    if (this.eDeliver()) {
-      this.eNotify({
-        getNotifier: () => this,
-        getEventType: () => 1, // SET
-        getFeature: () => this.eClass().getEStructuralFeature(LayoutConfigImpl.OPEN_EDITORS),
-        getOldValue: () => oldValue,
-        getNewValue: () => value,
-        getPosition: () => -1,
-        wasSet: () => true,
-        isTouch: () => false,
-        isReset: () => false,
-        getFeatureID: () => LayoutConfigImpl.OPEN_EDITORS,
-        merge: () => false
-      });
-    }
   }
 
   // Reflective API
@@ -393,11 +360,13 @@ export class LayoutConfigImpl extends BasicEObject implements LayoutConfig {
         super.eSet(feature, newValue);
         break;
       case LayoutConfigImpl.PANEL_POSITIONS:
-        this.panelPositions = newValue as PanelPosition[];
+        this.panelPositions.clear();
+        this.panelPositions.addAll(newValue as any[]);
         super.eSet(feature, newValue);
         break;
       case LayoutConfigImpl.OPEN_EDITORS:
-        this.openEditors = newValue as OpenEditor[];
+        this.openEditors.clear();
+        this.openEditors.addAll(newValue as any[]);
         super.eSet(feature, newValue);
         break;
       default:
@@ -430,9 +399,9 @@ export class LayoutConfigImpl extends BasicEObject implements LayoutConfig {
       case LayoutConfigImpl.ACTIVE_ACTIVITY_ID:
         return this._activeActivityId !== undefined;
       case LayoutConfigImpl.PANEL_POSITIONS:
-        return this._panelPositions !== undefined && this._panelPositions.length > 0;
+        return this._panelPositions !== undefined && !this._panelPositions.isEmpty();
       case LayoutConfigImpl.OPEN_EDITORS:
-        return this._openEditors !== undefined && this._openEditors.length > 0;
+        return this._openEditors !== undefined && !this._openEditors.isEmpty();
       default:
         return super.eIsSet(feature);
     }
@@ -472,10 +441,10 @@ export class LayoutConfigImpl extends BasicEObject implements LayoutConfig {
         this._activeActivityId = undefined;
         return;
       case LayoutConfigImpl.PANEL_POSITIONS:
-        this._panelPositions = [];
+        if (this._panelPositions) this._panelPositions.clear();
         return;
       case LayoutConfigImpl.OPEN_EDITORS:
-        this._openEditors = [];
+        if (this._openEditors) this._openEditors.clear();
         return;
       default:
         super.eUnset(feature);

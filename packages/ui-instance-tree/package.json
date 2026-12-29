@@ -16,7 +16,8 @@
     "vue": "^3.5.26",
     "primevue": "^4.3.3",
     "primeicons": "^7.0.0",
-    "model-editing": "*"
+    "model-editing": "*",
+    "ui-diagram-preview": "*"
   },
   "devDependencies": {
     "typescript": "~5.9.3",

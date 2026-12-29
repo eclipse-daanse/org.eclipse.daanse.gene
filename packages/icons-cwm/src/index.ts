@@ -12,6 +12,10 @@ import { CwmIconsProvider } from './CwmIconsProvider'
 
 let provider: CwmIconsProvider | null = null
 
+/** Id and priority of the default icons per CWM class: above the generic default (0), below workspace mappings (20) */
+const RESOLVER_ID = 'cwm-icons.classes'
+const RESOLVER_PRIORITY = 10
+
 /**
  * TSM lifecycle: activate
  * Registers the CWM icon provider.
@@ -32,6 +36,17 @@ export async function activate(context: ModuleContext): Promise<void> {
 
   registry.register(provider)
   context.log.info('CWM icon provider registered')
+
+  // Every CWM class gets its icon by default; the instance tree may come up after this plugin
+  const own = provider
+  void context.services.whenAvailable<any>('gene.icons.classRegistry').then(classRegistry => {
+    if (provider !== own) return
+    classRegistry?.registerClassIconResolver?.({
+      id: RESOLVER_ID,
+      priority: RESOLVER_PRIORITY,
+      resolve: (eClass: any) => own.resolveClass(eClass)
+    })
+  })
 }
 
 /**
@@ -41,6 +56,7 @@ export async function activate(context: ModuleContext): Promise<void> {
 export async function deactivate(context: ModuleContext): Promise<void> {
   context.log.info('Deactivating CWM icon plugin...')
 
+  context.services.get<any>('gene.icons.classRegistry')?.unregisterClassIconResolver?.(RESOLVER_ID)
   const registry = context.services.get<any>('gene.icons.registry')
   if (registry && provider) {
     registry.unregister(provider.id)

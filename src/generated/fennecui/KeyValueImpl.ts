@@ -7,8 +7,8 @@
 
 import { BasicEObject } from '@emfts/core';
 import type { EClass, EStructuralFeature } from '@emfts/core';
-import type { KeyValue } from './KeyValue';
-import { FennecuiPackage } from './FennecuiPackage';
+import type { KeyValue } from './KeyValue.js';
+import { FennecuiPackage } from './FennecuiPackage.js';
 
 /**
  * Implementation of KeyValue

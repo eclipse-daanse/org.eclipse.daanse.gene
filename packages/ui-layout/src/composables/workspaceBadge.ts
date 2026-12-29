@@ -20,12 +20,14 @@ export interface WorkspaceBadge {
   color: string
   /** The workspace file, for the tooltip */
   path: string
+  /** The kind, told by the file extension: `.cws` is CWM, anything else EMF */
+  kind: 'cwm' | 'emf'
 }
 
 /** The file name without folder and `.wsp` */
 function fileBaseName(path: string): string {
   const file = path.split('/').pop() ?? path
-  return file.replace(/\.(wsp|workspace)$/i, '')
+  return file.replace(/\.(wsp|cws|workspace)$/i, '')
 }
 
 /** A hue from the name - stable, spread over the colour circle */
@@ -41,5 +43,6 @@ export function workspaceBadge(path: string | null | undefined, configName?: str
   const given = configName?.trim()
   const name = given && given !== DEFAULT_CONFIG_NAME ? given : fileBaseName(path)
   const initial = ([...name.trim()][0] ?? '?').toUpperCase()
-  return { name, initial, color: `hsl(${hueOf(name)} 55% 42%)`, path }
+  const kind: WorkspaceBadge['kind'] = /\.cws$/i.test(path) ? 'cwm' : 'emf'
+  return { name, initial, color: `hsl(${hueOf(name)} 55% 42%)`, path, kind }
 }

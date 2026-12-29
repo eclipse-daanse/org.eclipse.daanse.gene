@@ -7,8 +7,8 @@
 
 import { BasicEObject } from '@emfts/core';
 import type { EClass, EStructuralFeature } from '@emfts/core';
-import type { EventSpec } from './EventSpec';
-import { FennecuiPackage } from './FennecuiPackage';
+import type { EventSpec } from './EventSpec.js';
+import { FennecuiPackage } from './FennecuiPackage.js';
 
 /**
  * Implementation of EventSpec

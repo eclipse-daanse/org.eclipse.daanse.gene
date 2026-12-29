@@ -7,11 +7,11 @@
 
 import { BasicEObject } from '@emfts/core';
 import type { EClass, EStructuralFeature } from '@emfts/core';
-import type { IconSpec } from './IconSpec';
-import type { Style } from './Style';
-import { MappingScope } from './MappingScope';
-import type { DecoratorRule } from './DecoratorRule';
-import { FennecuiPackage } from './FennecuiPackage';
+import type { IconSpec } from './IconSpec.js';
+import type { Style } from './Style.js';
+import { MappingScope } from './MappingScope.js';
+import type { DecoratorRule } from './DecoratorRule.js';
+import { FennecuiPackage } from './FennecuiPackage.js';
 
 /**
  * Implementation of DecoratorRule

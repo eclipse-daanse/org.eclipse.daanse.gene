@@ -5,9 +5,9 @@
  * @generated
  */
 
-import type { EObject } from '@emfts/core';
-import type { FilterType } from './FilterType';
-import type { MappingScope } from './MappingScope';
+import type { EObject, BasicEObject, EClass, EStructuralFeature } from '@emfts/core';
+import type { FilterType } from './FilterType.js';
+import type { MappingScope } from './MappingScope.js';
 
 /**
  * TreeFilter

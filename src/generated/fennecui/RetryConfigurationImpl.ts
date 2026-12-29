@@ -6,9 +6,10 @@
  */
 
 import { BasicEObject } from '@emfts/core';
-import type { EClass, EStructuralFeature } from '@emfts/core';
-import type { RetryConfiguration } from './RetryConfiguration';
-import { FennecuiPackage } from './FennecuiPackage';
+import { createBasicEList } from '@emfts/core';
+import type { EClass, EStructuralFeature, EList, EReference } from '@emfts/core';
+import type { RetryConfiguration } from './RetryConfiguration.js';
+import { FennecuiPackage } from './FennecuiPackage.js';
 
 /**
  * Implementation of RetryConfiguration
@@ -25,7 +26,7 @@ export class RetryConfigurationImpl extends BasicEObject implements RetryConfigu
   private _maxRetries: number = 3;
   private _retryDelayMs: number = 1000;
   private _backoffMultiplier: number = 2.0;
-  private _retryOnStatus: number[] = [];
+  private _retryOnStatus!: EList<number>;
 
   /**
    * Returns the EClass of this object
@@ -107,28 +108,11 @@ export class RetryConfigurationImpl extends BasicEObject implements RetryConfigu
     }
   }
 
-  get retryOnStatus(): number[] {
-    return this._retryOnStatus;
-  }
-
-  set retryOnStatus(value: number[]) {
-    const oldValue = this._retryOnStatus;
-    this._retryOnStatus = value;
-    if (this.eDeliver()) {
-      this.eNotify({
-        getNotifier: () => this,
-        getEventType: () => 1, // SET
-        getFeature: () => this.eClass().getEStructuralFeature(RetryConfigurationImpl.RETRY_ON_STATUS),
-        getOldValue: () => oldValue,
-        getNewValue: () => value,
-        getPosition: () => -1,
-        wasSet: () => true,
-        isTouch: () => false,
-        isReset: () => false,
-        getFeatureID: () => RetryConfigurationImpl.RETRY_ON_STATUS,
-        merge: () => false
-      });
+  get retryOnStatus(): EList<number> {
+    if (!this._retryOnStatus) {
+      this._retryOnStatus = createBasicEList<any>(this, this.eClass().getEStructuralFeature('retryOnStatus')!);
     }
+    return this._retryOnStatus;
   }
 
   // Reflective API
@@ -171,7 +155,8 @@ export class RetryConfigurationImpl extends BasicEObject implements RetryConfigu
         super.eSet(feature, newValue);
         break;
       case RetryConfigurationImpl.RETRY_ON_STATUS:
-        this.retryOnStatus = newValue as number[];
+        this.retryOnStatus.clear();
+        this.retryOnStatus.addAll(newValue as any[]);
         super.eSet(feature, newValue);
         break;
       default:
@@ -192,7 +177,7 @@ export class RetryConfigurationImpl extends BasicEObject implements RetryConfigu
       case RetryConfigurationImpl.BACKOFF_MULTIPLIER:
         return this._backoffMultiplier !== 2.0;
       case RetryConfigurationImpl.RETRY_ON_STATUS:
-        return this._retryOnStatus !== undefined && this._retryOnStatus.length > 0;
+        return this._retryOnStatus !== undefined && !this._retryOnStatus.isEmpty();
       default:
         return super.eIsSet(feature);
     }
@@ -214,7 +199,7 @@ export class RetryConfigurationImpl extends BasicEObject implements RetryConfigu
         this._backoffMultiplier = 2.0;
         return;
       case RetryConfigurationImpl.RETRY_ON_STATUS:
-        this._retryOnStatus = [];
+        if (this._retryOnStatus) this._retryOnStatus.clear();
         return;
       default:
         super.eUnset(feature);

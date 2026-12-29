@@ -7,10 +7,10 @@
 
 import { BasicEObject } from '@emfts/core';
 import type { EClass, EStructuralFeature } from '@emfts/core';
-import type { FilterType } from './FilterType';
-import { MappingScope } from './MappingScope';
-import type { TreeFilter } from './TreeFilter';
-import { FennecuiPackage } from './FennecuiPackage';
+import { FilterType } from './FilterType.js';
+import { MappingScope } from './MappingScope.js';
+import type { TreeFilter } from './TreeFilter.js';
+import { FennecuiPackage } from './FennecuiPackage.js';
 
 /**
  * Implementation of TreeFilter
@@ -25,7 +25,7 @@ export class TreeFilterImpl extends BasicEObject implements TreeFilter {
   static readonly HIDDEN: number = 4;
 
   // Private fields
-  private _filterType?: FilterType;
+  private _filterType: FilterType = FilterType.ECLASS_TYPE;
   private _targetTypeUri?: string;
   private _scope: MappingScope = MappingScope.TYPE_ONLY;
   private _elementUri?: string;
@@ -220,7 +220,7 @@ export class TreeFilterImpl extends BasicEObject implements TreeFilter {
     const featureID = this.eClass().getFeatureID(feature);
     switch (featureID) {
       case TreeFilterImpl.FILTER_TYPE:
-        return this._filterType !== undefined;
+        return this._filterType !== FilterType.ECLASS_TYPE;
       case TreeFilterImpl.TARGET_TYPE_URI:
         return this._targetTypeUri !== undefined;
       case TreeFilterImpl.SCOPE:
@@ -241,7 +241,7 @@ export class TreeFilterImpl extends BasicEObject implements TreeFilter {
     const featureID = this.eClass().getFeatureID(feature);
     switch (featureID) {
       case TreeFilterImpl.FILTER_TYPE:
-        this._filterType = undefined;
+        this._filterType = FilterType.ECLASS_TYPE;
         return;
       case TreeFilterImpl.TARGET_TYPE_URI:
         this._targetTypeUri = undefined;

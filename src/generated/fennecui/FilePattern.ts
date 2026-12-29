@@ -5,8 +5,8 @@
  * @generated
  */
 
-import type { EObject } from '@emfts/core';
-import type { PatternKind } from './PatternKind';
+import type { EObject, BasicEObject, EClass, EStructuralFeature } from '@emfts/core';
+import type { PatternKind } from './PatternKind.js';
 
 /**
  * FilePattern

@@ -5,8 +5,8 @@
  * @generated
  */
 
-import type { EObject } from '@emfts/core';
-import type { PanelLocation } from './PanelLocation';
+import type { EObject, BasicEObject, EClass, EStructuralFeature } from '@emfts/core';
+import type { PanelLocation } from './PanelLocation.js';
 
 /**
  * PanelPosition

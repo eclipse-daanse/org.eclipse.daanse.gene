@@ -5,8 +5,8 @@
  * @generated
  */
 
-import type { EObject } from '@emfts/core';
-import type { ArtifactMapping } from './ArtifactMapping';
+import type { EObject, EList, BasicEObject, EClass, EStructuralFeature } from '@emfts/core';
+import type { ArtifactMapping } from './ArtifactMapping.js';
 
 /**
  * ResponseMapping
@@ -16,6 +16,6 @@ export interface ResponseMapping extends EObject {
   statusPath?: string;
   dataPath?: string;
   errorPath?: string;
-  artifactMappings: ArtifactMapping[];
+  artifactMappings: EList<ArtifactMapping>;
 
 }

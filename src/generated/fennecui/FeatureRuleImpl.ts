@@ -7,10 +7,10 @@
 
 import { BasicEObject } from '@emfts/core';
 import type { EClass, EStructuralFeature } from '@emfts/core';
-import { MappingScope } from './MappingScope';
-import { Visibility } from './Visibility';
-import type { FeatureRule } from './FeatureRule';
-import { FennecuiPackage } from './FennecuiPackage';
+import { MappingScope } from './MappingScope.js';
+import { Visibility } from './Visibility.js';
+import type { FeatureRule } from './FeatureRule.js';
+import { FennecuiPackage } from './FennecuiPackage.js';
 
 /**
  * Implementation of FeatureRule

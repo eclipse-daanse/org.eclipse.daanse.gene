@@ -5,9 +5,9 @@
  * @generated
  */
 
-import type { EObject } from '@emfts/core';
-import type { PanelPosition } from './PanelPosition';
-import type { OpenEditor } from './OpenEditor';
+import type { EObject, EList, BasicEObject, EClass, EStructuralFeature } from '@emfts/core';
+import type { PanelPosition } from './PanelPosition.js';
+import type { OpenEditor } from './OpenEditor.js';
 
 /**
  * LayoutConfig
@@ -23,7 +23,7 @@ export interface LayoutConfig extends EObject {
   activityBarVisible?: boolean;
   statusBarVisible?: boolean;
   activeActivityId?: string;
-  panelPositions: PanelPosition[];
-  openEditors: OpenEditor[];
+  panelPositions: EList<PanelPosition>;
+  openEditors: EList<OpenEditor>;
 
 }

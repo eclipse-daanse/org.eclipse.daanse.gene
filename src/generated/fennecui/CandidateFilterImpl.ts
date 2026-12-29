@@ -7,8 +7,8 @@
 
 import { BasicEObject } from '@emfts/core';
 import type { EClass, EStructuralFeature } from '@emfts/core';
-import type { CandidateFilter } from './CandidateFilter';
-import { FennecuiPackage } from './FennecuiPackage';
+import type { CandidateFilter } from './CandidateFilter.js';
+import { FennecuiPackage } from './FennecuiPackage.js';
 
 /**
  * Implementation of CandidateFilter

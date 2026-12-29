@@ -7,9 +7,9 @@
 
 import { BasicEObject } from '@emfts/core';
 import type { EClass, EStructuralFeature } from '@emfts/core';
-import { SortDirection } from './SortDirection';
-import type { SortKey } from './SortKey';
-import { FennecuiPackage } from './FennecuiPackage';
+import { SortDirection } from './SortDirection.js';
+import type { SortKey } from './SortKey.js';
+import { FennecuiPackage } from './FennecuiPackage.js';
 
 /**
  * Implementation of SortKey

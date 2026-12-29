@@ -14,6 +14,7 @@ import { useCoclAtlas } from '../composables/useCoclAtlas'
 import ConstraintList from './ConstraintList.vue'
 import ConstraintForm from './ConstraintForm.vue'
 import type { CoclDocument } from '../composables/tabDocuments'
+import { pendingFocus, takeFocus, type FocusRequest } from '../composables/focusRequests'
 
 /*
  * The file this editor shows, handed in by its tab. Nothing is read from a
@@ -300,6 +301,9 @@ onMounted(async () => {
   // Register all loaded metamodel packages with the OCL LSP for autocompletion
   registerPackagesWithOcl()
 
+  // Opened from another view at a class: show its constraints, or add one
+  applyFocus(takeFocus(filePath))
+
   const eb = _tsm?.getService('gene.eventbus')
   eb?.on?.('cocl:new', handleNew)
   eb?.on?.('cocl:save', handleSave)
@@ -352,6 +356,29 @@ function registerPackagesWithOcl() {
 // Re-register when new packages are loaded
 watch(() => modelRegistry.allPackages.value.length, () => {
   registerPackagesWithOcl()
+})
+
+/*
+ * A request of another view (see focusRequests): select the first constraint
+ * on the class or one of its supertypes, or add a new one for the class.
+ * An editor already open takes the request as it comes.
+ */
+function applyFocus(request: FocusRequest | undefined) {
+  if (!request || !constraintSet.value) return
+  if (request.create) {
+    handleAdd()
+    const added = selectedConstraint.value
+    // The update marks the file dirty and takes the class's model into the target models
+    if (added) handleConstraintUpdate({ ...added, contextClass: request.contextClass })
+    return
+  }
+  const names = new Set([request.contextClass, ...(request.matches ?? [])])
+  const hit = constraintSet.value.constraints.find(c => names.has(c.contextClass))
+  if (hit) selectedConstraintName.value = hit.name
+}
+
+watch(() => (filePath ? pendingFocus(filePath) : undefined), request => {
+  if (request && constraintSet.value) applyFocus(takeFocus(filePath))
 })
 
 // Create new empty constraint set

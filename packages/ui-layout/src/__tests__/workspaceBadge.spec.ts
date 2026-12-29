@@ -33,4 +33,11 @@ describe('workspace badge', () => {
   it('a name starting with an umlaut keeps it', () => {
     expect(workspaceBadge('x.wsp', 'übersicht')!.initial).toBe('Ü')
   })
+
+  it('the kind comes from the file: .cws is CWM, otherwise EMF', () => {
+    expect(workspaceBadge('uni/uni.cws', 'uni')!.kind).toBe('cwm')
+    expect(workspaceBadge('uni/uni.wsp', 'uni')!.kind).toBe('emf')
+    expect(workspaceBadge('uni/uni.workspace')!.kind).toBe('emf')
+    expect(workspaceBadge('uni/schule.cws')!.name).toBe('schule')
+  })
 })

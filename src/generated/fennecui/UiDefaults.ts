@@ -5,9 +5,9 @@
  * @generated
  */
 
-import type { EObject } from '@emfts/core';
-import type { LabelMode } from './LabelMode';
-import type { Utf8Icon } from './Utf8Icon';
+import type { EObject, BasicEObject, EClass, EStructuralFeature } from '@emfts/core';
+import type { LabelMode } from './LabelMode.js';
+import type { Utf8Icon } from './Utf8Icon.js';
 
 /**
  * UiDefaults

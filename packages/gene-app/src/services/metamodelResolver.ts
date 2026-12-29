@@ -1,9 +1,9 @@
 /**
  * Resolving metamodels by nsURI - for whoever asks.
  *
- * The instance loader finds a missing metamodel in three places: the package
- * registry, the `.ecore` files of the workspace, the Atlas providers the
- * workspace names. A plugin that opens a model of its own (the SensiNact
+ * The instance loader finds a missing metamodel in the package registry, the
+ * `.ecore` files of the workspace, and the metamodel sources plugins
+ * contribute (`gene.metamodel.sources` - the Atlas plugin, when loaded). A plugin that opens a model of its own (the SensiNact
  * wizard) used to keep a shorter chain and came up empty where the instance
  * editor had long found the model - the sensor model appeared only after the
  * mapping had been opened there once. This is the one chain, published as
@@ -13,7 +13,7 @@
  * stands in the registry *and* in the model list - one instance, as #155 asks.
  */
 import { EPackageRegistry } from '@emfts/core'
-import { collectAtlasProviders } from './atlasResolution'
+import type { MetamodelSource } from 'gene-contracts'
 
 export interface MetamodelResolution {
   /** nsURIs that are in the registry now */
@@ -33,9 +33,8 @@ export interface MetamodelResolverDeps {
   /** The source the open workspace lives in; without one every source is searched */
   workspaceSourceId: () => string | undefined
   modelBrowser: () => any
-  editorConfig: () => any
-  /** The Atlas browser (`gene.atlas.browser`); its connections are asked last */
-  atlasBrowser?: () => any
+  /** The contributed sources, asked in order after the workspace */
+  sources?: () => readonly MetamodelSource[]
 }
 
 /** A package the registry can actually use - it may hold descriptors too */
@@ -97,19 +96,37 @@ export function createMetamodelResolver(deps: MetamodelResolverDeps): MetamodelR
     }
   }
 
-  async function fromAtlas(wanted: Set<string>, searched: string[], resolved: string[], entry: unknown): Promise<void> {
+  async function fromSources(wanted: Set<string>, searched: string[], resolved: string[], entry: unknown): Promise<void> {
     const mb = deps.modelBrowser()
-    if (!mb?.loadEcoreFile || wanted.size === 0) return
-    const { providers, searched: where } = await collectAtlasProviders(entry, deps.editorConfig(), deps.atlasBrowser?.())
-    if (providers.length === 0) return
-    searched.push(...where)
-    const { fetchSchemas } = await import('storage-model-atlas')
-    const found: Map<string, string> = await fetchSchemas([...wanted], providers as never)
-    for (const [nsURI, content] of found) {
-      await mb.loadEcoreFile(content, `atlas:${nsURI}`)
-      if (registered(nsURI)) {
-        resolved.push(nsURI)
-        wanted.delete(nsURI)
+    if (!mb?.loadEcoreFile) return
+    for (const source of deps.sources?.() ?? []) {
+      if (wanted.size === 0) return
+      let result: { found: Map<string, string>; searched: string[] }
+      try {
+        result = await source.fetch([...wanted], entry)
+      } catch (e) {
+        console.warn(`[MetamodelResolver] Quelle ${source.id} fehlgeschlagen:`, e)
+        continue
+      }
+      searched.push(...result.searched)
+      /*
+       * In the order the source gives: a source may bring the metamodels the
+       * wanted ones refer to, before them - those are loaded too, so the
+       * references between them resolve.
+       */
+      for (const [nsURI, content] of result.found) {
+        if (!registered(nsURI)) await mb.loadEcoreFile(content, `${source.id}:${nsURI}`)
+        if (wanted.has(nsURI) && registered(nsURI)) {
+          resolved.push(nsURI)
+          wanted.delete(nsURI)
+        }
+      }
+      // A wanted subpackage came with the package that holds it
+      for (const nsURI of [...wanted]) {
+        if (registered(nsURI)) {
+          resolved.push(nsURI)
+          wanted.delete(nsURI)
+        }
       }
     }
   }
@@ -122,7 +139,7 @@ export function createMetamodelResolver(deps: MetamodelResolverDeps): MetamodelR
       for (const ns of nsURIs) if (!wanted.has(ns)) resolved.push(ns)
       try {
         await fromWorkspace(wanted, searched, resolved)
-        await fromAtlas(wanted, searched, resolved, entry)
+        await fromSources(wanted, searched, resolved, entry)
       } catch (e) {
         console.warn('[MetamodelResolver] Aufloesung abgebrochen:', e)
       }

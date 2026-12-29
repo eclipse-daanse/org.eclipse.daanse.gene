@@ -7,8 +7,8 @@
 
 import { BasicEObject } from '@emfts/core';
 import type { EClass, EStructuralFeature } from '@emfts/core';
-import type { ParameterOverride } from './ParameterOverride';
-import { FennecuiPackage } from './FennecuiPackage';
+import type { ParameterOverride } from './ParameterOverride.js';
+import { FennecuiPackage } from './FennecuiPackage.js';
 
 /**
  * Implementation of ParameterOverride

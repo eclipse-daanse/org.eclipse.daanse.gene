@@ -25,6 +25,7 @@ import {
   alleEditorArten,
   abgeloestePerspektiven,
   setEditorZuordnungen,
+  setWorkspaceKind,
   kandidatenFuer,
   editorFuer,
   wurzelNsUri,
@@ -44,6 +45,8 @@ export interface EditorContextService {
   alleEditorArten: () => EditorArt[]
   abgeloestePerspektiven: () => string[]
   setEditorZuordnungen: (zuordnungen: EditorZuordnung[]) => void
+  /** The kind of the open workspace: views of another kind are not offered, its own come first */
+  setWorkspaceKind: (kind: 'cwm' | 'emf' | null) => void
   kandidatenFuer: (pfad: string, inhalt?: string) => EditorArt[]
   editorFuer: (pfad: string, inhalt?: string) => EditorArt | null
   wurzelNsUri: (inhalt: string) => string | null
@@ -60,6 +63,7 @@ export function getEditorContextService(): EditorContextService {
     alleEditorArten,
     abgeloestePerspektiven,
     setEditorZuordnungen,
+    setWorkspaceKind,
     kandidatenFuer,
     editorFuer,
     wurzelNsUri
@@ -138,6 +142,9 @@ export interface EditorContext {
   selectedNode: Ref<TreeNode | null>
   selectedKeys: Ref<Record<string, boolean>>
   expandedKeys: Ref<Record<string, boolean>>
+
+  /** The view filter of the editor the tree belongs to (instance mode only) */
+  views?: ReturnType<typeof import('../composables/useViews').useViews>
 
   // Selection
   selectObject: (obj: EObject | null) => void

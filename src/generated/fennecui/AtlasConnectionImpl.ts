@@ -7,8 +7,8 @@
 
 import { BasicEObject } from '@emfts/core';
 import type { EClass, EStructuralFeature } from '@emfts/core';
-import type { AtlasConnection } from './AtlasConnection';
-import { FennecuiPackage } from './FennecuiPackage';
+import type { AtlasConnection } from './AtlasConnection.js';
+import { FennecuiPackage } from './FennecuiPackage.js';
 
 /**
  * Implementation of AtlasConnection
@@ -27,8 +27,8 @@ export class AtlasConnectionImpl extends BasicEObject implements AtlasConnection
 
   // Private fields
   private _name?: string;
-  private _baseUrl: string = "";
-  private _scopeName: string = "";
+  private _baseUrl?: string;
+  private _scopeName?: string;
   private _token?: string;
   private _authKind?: string;
   private _user?: string;
@@ -316,9 +316,9 @@ export class AtlasConnectionImpl extends BasicEObject implements AtlasConnection
       case AtlasConnectionImpl.NAME:
         return this._name !== undefined;
       case AtlasConnectionImpl.BASE_URL:
-        return this._baseUrl !== "";
+        return this._baseUrl !== undefined;
       case AtlasConnectionImpl.SCOPE_NAME:
-        return this._scopeName !== "";
+        return this._scopeName !== undefined;
       case AtlasConnectionImpl.TOKEN:
         return this._token !== undefined;
       case AtlasConnectionImpl.AUTH_KIND:
@@ -344,10 +344,10 @@ export class AtlasConnectionImpl extends BasicEObject implements AtlasConnection
         this._name = undefined;
         return;
       case AtlasConnectionImpl.BASE_URL:
-        this._baseUrl = "";
+        this._baseUrl = undefined;
         return;
       case AtlasConnectionImpl.SCOPE_NAME:
-        this._scopeName = "";
+        this._scopeName = undefined;
         return;
       case AtlasConnectionImpl.TOKEN:
         this._token = undefined;

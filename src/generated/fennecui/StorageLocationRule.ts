@@ -5,9 +5,9 @@
  * @generated
  */
 
-import type { EObject } from '@emfts/core';
-import type { MappingScope } from './MappingScope';
-import type { AttributeBinding } from './AttributeBinding';
+import type { EObject, EList, BasicEObject, EClass, EStructuralFeature } from '@emfts/core';
+import type { MappingScope } from './MappingScope.js';
+import type { AttributeBinding } from './AttributeBinding.js';
 
 /**
  * StorageLocationRule
@@ -23,6 +23,6 @@ export interface StorageLocationRule extends EObject {
   condition?: string;
   priority?: number;
   enabled?: boolean;
-  pathBindings: AttributeBinding[];
+  pathBindings: EList<AttributeBinding>;
 
 }

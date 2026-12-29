@@ -5,8 +5,8 @@
  * @generated
  */
 
-import type { EObject } from '@emfts/core';
-import type { PackageResolverKind } from './PackageResolverKind';
+import type { EObject, BasicEObject, EClass, EStructuralFeature } from '@emfts/core';
+import type { PackageResolverKind } from './PackageResolverKind.js';
 
 /**
  * PackageResolver

@@ -6,10 +6,11 @@
  */
 
 import { BasicEObject } from '@emfts/core';
-import type { EClass, EStructuralFeature } from '@emfts/core';
-import type { PackageResolver } from './PackageResolver';
-import type { PackageResolverChain } from './PackageResolverChain';
-import { FennecuiPackage } from './FennecuiPackage';
+import { createContainmentEList } from '@emfts/core';
+import type { EClass, EStructuralFeature, EList, EReference } from '@emfts/core';
+import type { PackageResolver } from './PackageResolver.js';
+import type { PackageResolverChain } from './PackageResolverChain.js';
+import { FennecuiPackage } from './FennecuiPackage.js';
 
 /**
  * Implementation of PackageResolverChain
@@ -24,7 +25,7 @@ export class PackageResolverChainImpl extends BasicEObject implements PackageRes
   // Private fields
   private _autoResolveReferences: boolean = true;
   private _maxResolutionDepth: number = -1;
-  private _resolvers: PackageResolver[] = [];
+  private _resolvers!: EList<PackageResolver>;
 
   /**
    * Returns the EClass of this object
@@ -82,28 +83,11 @@ export class PackageResolverChainImpl extends BasicEObject implements PackageRes
     }
   }
 
-  get resolvers(): PackageResolver[] {
-    return this._resolvers;
-  }
-
-  set resolvers(value: PackageResolver[]) {
-    const oldValue = this._resolvers;
-    this._resolvers = value;
-    if (this.eDeliver()) {
-      this.eNotify({
-        getNotifier: () => this,
-        getEventType: () => 1, // SET
-        getFeature: () => this.eClass().getEStructuralFeature(PackageResolverChainImpl.RESOLVERS),
-        getOldValue: () => oldValue,
-        getNewValue: () => value,
-        getPosition: () => -1,
-        wasSet: () => true,
-        isTouch: () => false,
-        isReset: () => false,
-        getFeatureID: () => PackageResolverChainImpl.RESOLVERS,
-        merge: () => false
-      });
+  get resolvers(): EList<PackageResolver> {
+    if (!this._resolvers) {
+      this._resolvers = createContainmentEList<any>(this, this.eClass().getEStructuralFeature('resolvers') as EReference);
     }
+    return this._resolvers;
   }
 
   // Reflective API
@@ -140,7 +124,8 @@ export class PackageResolverChainImpl extends BasicEObject implements PackageRes
         super.eSet(feature, newValue);
         break;
       case PackageResolverChainImpl.RESOLVERS:
-        this.resolvers = newValue as PackageResolver[];
+        this.resolvers.clear();
+        this.resolvers.addAll(newValue as any[]);
         super.eSet(feature, newValue);
         break;
       default:
@@ -159,7 +144,7 @@ export class PackageResolverChainImpl extends BasicEObject implements PackageRes
       case PackageResolverChainImpl.MAX_RESOLUTION_DEPTH:
         return this._maxResolutionDepth !== -1;
       case PackageResolverChainImpl.RESOLVERS:
-        return this._resolvers !== undefined && this._resolvers.length > 0;
+        return this._resolvers !== undefined && !this._resolvers.isEmpty();
       default:
         return super.eIsSet(feature);
     }
@@ -178,7 +163,7 @@ export class PackageResolverChainImpl extends BasicEObject implements PackageRes
         this._maxResolutionDepth = -1;
         return;
       case PackageResolverChainImpl.RESOLVERS:
-        this._resolvers = [];
+        if (this._resolvers) this._resolvers.clear();
         return;
       default:
         super.eUnset(feature);

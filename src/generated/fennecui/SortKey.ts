@@ -5,8 +5,8 @@
  * @generated
  */
 
-import type { EObject } from '@emfts/core';
-import type { SortDirection } from './SortDirection';
+import type { EObject, BasicEObject, EClass, EStructuralFeature } from '@emfts/core';
+import type { SortDirection } from './SortDirection.js';
 
 /**
  * SortKey

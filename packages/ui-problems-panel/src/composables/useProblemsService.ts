@@ -19,6 +19,7 @@ import type {
   IssueSource
 } from '../types'
 import { isOclAnnotationSource } from './oclUtils'
+import { classifyProxy, fileOf, resolveAgainst, type ProxyKind } from './proxyReferences'
 
 // Lazy-loaded OCL modules (ocl-engine + ocl-langium)
 let oclEngine: any = null  // OclEngine instance
@@ -67,6 +68,42 @@ async function loadOclModules(): Promise<boolean> {
 const parsedDocuments: Map<string, any> = new Map() // key → OclDocument
 const allConstraintDocs: any[] = [] // all parsed OclDocument instances
 
+/*
+ * The constraints that apply to a class, worked out once per class instead
+ * of once per object: without it every object ran through every constraint
+ * document and rebuilt its supertype list each time. Entries are only ever
+ * appended or all dropped (reset), so the length plus a reset counter tells
+ * whether the index is still current.
+ */
+let constraintIndex = new WeakMap<EClass, any[]>()
+let constraintIndexLength = 0
+let constraintDocsGeneration = 0
+let constraintIndexGeneration = 0
+
+function constraintsFor(eClass: EClass): any[] {
+  if (constraintIndexLength !== allConstraintDocs.length || constraintIndexGeneration !== constraintDocsGeneration) {
+    constraintIndex = new WeakMap()
+    constraintIndexLength = allConstraintDocs.length
+    constraintIndexGeneration = constraintDocsGeneration
+  }
+  let entries = constraintIndex.get(eClass)
+  if (!entries) {
+    entries = allConstraintDocs.filter(entry =>
+      !entry.contextClassName || isSubtypeOf(eClass, entry.contextClassName))
+    constraintIndex.set(eClass, entries)
+  }
+  return entries
+}
+
+/** Removes the constraint documents a C-OCL file registered; the index starts anew */
+function dropConstraintDocsOf(filePath: string): void {
+  const kept = allConstraintDocs.filter(entry => entry.sourceFile !== filePath)
+  if (kept.length === allConstraintDocs.length) return
+  allConstraintDocs.length = 0
+  allConstraintDocs.push(...kept)
+  constraintDocsGeneration++
+}
+
 // Derived attribute expressions: "ClassName.attrName" → OCL expression string
 const derivedExpressions = new Map<string, string>()
 
@@ -100,7 +137,9 @@ function isSubtypeOf(eClass: EClass, targetClassName: string): boolean {
 }
 
 // Singleton state
-const issues: Ref<OclValidationIssue[]> = ref([])
+// Shallow: an issue holds its EObject, which Vue must not wrap in a deep proxy;
+// the list is only ever replaced, never changed in place
+const issues: Ref<OclValidationIssue[]> = shallowRef([])
 const isValidating = ref(false)
 const lastValidation: Ref<Date | null> = ref(null)
 const constraintCount = ref(0)
@@ -192,6 +231,9 @@ function emitShowProblemsIfNeeded(oldCount: number, newCount: number): void {
 }
 const defaultDebounceMs = 300
 
+/** How long validation runs before it hands the thread back to the page */
+const VALIDATION_SLICE_MS = 12
+
 // Issue ID counter
 let issueIdCounter = 0
 
@@ -266,28 +308,43 @@ function constraintToIssue(
  * Bewusst ohne OCL: Die Pruefung ist reine Introspektion und muss auch dann
  * laufen, wenn kein Constraint-Dokument geladen ist.
  */
+/** The features of a class with bounds to check, worked out once per class */
+const checkedFeatures = new WeakMap<EClass, Array<{ feature: EStructuralFeature; upper: number; lower: number }>>()
+
+function featuresToCheck(eClass: EClass): Array<{ feature: EStructuralFeature; upper: number; lower: number }> {
+  let entries = checkedFeatures.get(eClass)
+  if (entries) return entries
+  entries = []
+  for (const feature of [...(eClass.getEAllStructuralFeatures() ?? [])] as EStructuralFeature[]) {
+    try {
+      // Derived and transient values are not the model's; they are computed, not stored
+      if (feature.isDerived?.() || feature.isTransient?.()) continue
+      const upper = feature.getUpperBound?.() ?? 1
+      const lower = feature.getLowerBound?.() ?? 0
+      if (upper === 1 && lower === 0) continue   // nothing to check
+      entries.push({ feature, upper, lower })
+    } catch (e) {
+      console.warn('[Kardinalitaet] Feature nicht pruefbar:', feature?.getName?.(), e)
+    }
+  }
+  checkedFeatures.set(eClass, entries)
+  return entries
+}
+
 function pruefeKardinalitaet(obj: EObject): OclValidationIssue[] {
   const issues: OclValidationIssue[] = []
   const eClass = obj.eClass()
   if (!eClass) return issues
 
-  let features: EStructuralFeature[]
+  let features: Array<{ feature: EStructuralFeature; upper: number; lower: number }>
   try {
-    features = [...(eClass.getEAllStructuralFeatures() ?? [])] as EStructuralFeature[]
+    features = featuresToCheck(eClass)
   } catch {
     return issues
   }
 
-  for (const feature of features) {
+  for (const { feature, upper, lower } of features) {
     try {
-      // Abgeleitete und transiente Werte gehoeren dem Modell nicht; sie
-      // werden berechnet und nicht gespeichert.
-      if (feature.isDerived?.() || feature.isTransient?.()) continue
-
-      const upper = feature.getUpperBound?.() ?? 1
-      const lower = feature.getLowerBound?.() ?? 0
-      if (upper === 1 && lower === 0) continue   // nichts zu pruefen
-
       const wert = obj.eGet(feature)
       const anzahl = zaehleWerte(wert)
 
@@ -733,7 +790,13 @@ export function useProblemsService(options: OclServiceOptions = {}) {
   /**
    * Validate a single EObject
    */
-  async function validateObject(obj: EObject): Promise<OclValidationIssue[]> {
+  async function validateObject(object: EObject): Promise<OclValidationIssue[]> {
+    /*
+     * On the raw object: reached through Vue's proxies, every eClass(),
+     * eGet() and feature lookup the constraints make went through reactive
+     * wrappers and array instrumentation - a large share of the validation time.
+     */
+    const obj = toRaw(object)
     // Kardinalitaet zuerst: Sie braucht kein OCL und muss auch dann laufen,
     // wenn kein Constraint-Dokument geladen ist (#139).
     const newIssues: OclValidationIssue[] = pruefeKardinalitaet(obj)
@@ -742,12 +805,7 @@ export function useProblemsService(options: OclServiceOptions = {}) {
 
     const className = obj.eClass().getName()
 
-    for (const entry of allConstraintDocs) {
-      // Filter by context class if available
-      if (entry.contextClassName && entry.contextClassName !== className) {
-        if (!isSubtypeOf(obj.eClass(), entry.contextClassName)) continue
-      }
-
+    for (const entry of constraintsFor(obj.eClass())) {
       try {
         const evalResult = oclEvaluator.evaluate(entry.document, wrapEObjectForOcl(obj), {
           maxDepth: 500,
@@ -781,54 +839,91 @@ export function useProblemsService(options: OclServiceOptions = {}) {
     // auch dann, und die gilt unabhaengig von Constraints.
     const allIssues: OclValidationIssue[] = []
 
+    /*
+     * Hand the thread back every few milliseconds: a large file has thousands
+     * of objects, and without a break loading, drawing and input all waited
+     * until the last one was checked.
+     */
+    let sliceStart = performance.now()
     for (const obj of objects) {
       const objIssues = await validateObject(obj)
       allIssues.push(...objIssues)
+      if (performance.now() - sliceStart > VALIDATION_SLICE_MS) {
+        await new Promise(resolve => setTimeout(resolve, 0))
+        sliceStart = performance.now()
+      }
     }
 
     return allIssues
   }
 
+  /*
+   * One run per resource at a time. A request while it runs - a change, a
+   * second attach - does not start a second pass over the same objects; the
+   * running one is followed by exactly one more, which sees the latest state.
+   */
+  const runningValidations = new Map<Resource, { done: Promise<void>; again: boolean }>()
+
   /**
    * Validate all contents of a resource
    */
-  async function validateResource(resource: Resource): Promise<void> {
+  function validateResource(resource: Resource): Promise<void> {
+    const running = runningValidations.get(resource)
+    if (running) {
+      running.again = true
+      return running.done
+    }
+    const entry = { done: Promise.resolve(), again: false }
+    entry.done = (async () => {
+      try {
+        do {
+          entry.again = false
+          await validateResourceOnce(resource)
+        } while (entry.again)
+      } finally {
+        runningValidations.delete(resource)
+        isValidating.value = runningValidations.size > 0
+      }
+    })()
+    runningValidations.set(resource, entry)
+    return entry.done
+  }
+
+  async function validateResourceOnce(proxy: Resource): Promise<void> {
     isValidating.value = true
 
-    try {
-      const objects: EObject[] = []
+    // Walk the raw model (see validateObject); the tab's list hands in a reactive proxy
+    const resource = toRaw(proxy)
+    const objects: EObject[] = []
 
-      for (const root of resource.getContents()) {
-        objects.push(root)
-        // Get all nested contents
-        for (const content of root.eAllContents()) {
-          objects.push(content)
-        }
+    for (const root of resource.getContents()) {
+      objects.push(root)
+      // Get all nested contents
+      for (const content of root.eAllContents()) {
+        objects.push(content)
       }
-
-      const newIssues = await validateObjects(objects)
-      const oldCount = issues.value.length
-      /*
-       * Replace only what this validation is about: the validation issues of
-       * this resource's objects (and of objects no longer in any resource).
-       * Parser messages and the issues of other documents - other tabs - stay.
-       */
-      const validated = new Set<unknown>(objects.map((o) => toRaw(o)))
-      const replaced = (issue: OclValidationIssue): boolean => {
-        if (!VALIDATION_SOURCES.has(issue.source) || !issue.object) return false
-        const raw = toRaw(issue.object)
-        if (validated.has(raw)) return true
-        const owner = resourceOf(raw)
-        return owner === null || owner === resource
-      }
-      issues.value = [...issues.value.filter((i: OclValidationIssue) => !replaced(i)), ...newIssues]
-      emitShowProblemsIfNeeded(oldCount, issues.value.length)
-      lastValidation.value = new Date()
-
-      console.log(`[OclService] Validated ${objects.length} objects, found ${newIssues.length} issues`)
-    } finally {
-      isValidating.value = false
     }
+
+    const newIssues = await validateObjects(objects)
+    const oldCount = issues.value.length
+    /*
+     * Replace only what this validation is about: the validation issues of
+     * this resource's objects (and of objects no longer in any resource).
+     * Parser messages and the issues of other documents - other tabs - stay.
+     */
+    const validated = new Set<unknown>(objects.map((o) => toRaw(o)))
+    const replaced = (issue: OclValidationIssue): boolean => {
+      if (!VALIDATION_SOURCES.has(issue.source) || !issue.object) return false
+      const raw = toRaw(issue.object)
+      if (validated.has(raw)) return true
+      const owner = resourceOf(raw)
+      return owner === null || owner === resource
+    }
+    issues.value = [...issues.value.filter((i: OclValidationIssue) => !replaced(i)), ...newIssues]
+    emitShowProblemsIfNeeded(oldCount, issues.value.length)
+    lastValidation.value = new Date()
+
+    console.log(`[OclService] Validated ${objects.length} objects, found ${newIssues.length} issues`)
   }
 
   /**
@@ -1288,6 +1383,12 @@ export function useProblemsService(options: OclServiceOptions = {}) {
 
     if (validateImmediately) {
       if ('getContents' in target) {
+        // The immediate run covers a change that is still waiting
+        const pending = debounceTimers.get(target as Resource)
+        if (pending) {
+          clearTimeout(pending)
+          debounceTimers.delete(target as Resource)
+        }
         await validateResource(target as Resource)
       } else if ('eClass' in target) {
         const newIssues = await validateObject(target as EObject)
@@ -1345,8 +1446,10 @@ export function useProblemsService(options: OclServiceOptions = {}) {
   /**
    * Check for unresolved proxy references in a resource and add them as issues
    */
-  async function checkUnresolvedProxies(resource: Resource): Promise<number> {
+  async function checkUnresolvedProxies(proxy: Resource): Promise<number> {
     const proxyIssues: Omit<OclValidationIssue, 'id' | 'timestamp'>[] = []
+    // The raw model, not Vue's proxies of it (see validateObject)
+    const resource = toRaw(proxy)
 
     for (const root of resource.getContents()) {
       checkObjectForProxies(root, proxyIssues)
@@ -1406,6 +1509,26 @@ export function useProblemsService(options: OclServiceOptions = {}) {
     }
   }
 
+  /** The URI of the resource holding the object */
+  function ownerFileOf(owner: EObject): string | null {
+    const uri = (owner as any).eResource?.()?.getURI?.()
+    return uri ? String(uri) : null
+  }
+
+  /** What kind of unresolved reference: into a loaded resource, a missing file or else */
+  function proxyKind(proxyURI: string, owner: EObject): ProxyKind {
+    const resource = (owner as any).eResource?.()
+    const set = resource?.getResourceSet?.()
+    const loaded: string[] = []
+    try {
+      for (const r of set?.getResources?.() ?? []) {
+        const uri = r?.getURI?.()
+        if (uri) loaded.push(String(uri))
+      }
+    } catch { /* no resource set */ }
+    return classifyProxy(proxyURI, ownerFileOf(owner), loaded)
+  }
+
   /**
    * Check if an object is an unresolved external proxy
    * Returns false for:
@@ -1424,12 +1547,12 @@ export function useProblemsService(options: OclServiceOptions = {}) {
 
       const proxyURIStr = String(proxyURI)
 
-      // Skip internal references (same resource, fragment-only URIs)
-      // These look like: "temp-instance.xmi#/0" or "#/0"
-      if (proxyURIStr.startsWith('#') || proxyURIStr.includes('.xmi#/')) {
-        // This is likely an internal reference that will resolve
-        return false
-      }
+      /*
+       * Internal: a fragment only, or into the own resource or one in the
+       * resource set - it resolves. Into a model file that is not loaded is
+       * reported: the file was not found.
+       */
+      if (proxyKind(proxyURIStr, owner) === 'internal') return false
 
       // Check if it's a type reference (to metamodel) - these might be valid
       if (proxyURIStr.includes('#//')) {
@@ -1456,10 +1579,16 @@ export function useProblemsService(options: OclServiceOptions = {}) {
   ): Omit<OclValidationIssue, 'id' | 'timestamp'> {
     const proxyURI = (proxy as any).eProxyURI?.() || 'unknown'
     const indexSuffix = index !== undefined ? `[${index}]` : ''
+    const ownerFile = ownerFileOf(owner)
+    const missing = proxyKind(String(proxyURI), owner) === 'missing-file'
+      ? resolveAgainst(fileOf(String(proxyURI)), ownerFile)
+      : null
 
     return {
       severity: 'error',
-      message: `Unresolved reference in '${featureName}${indexSuffix}': ${proxyURI}`,
+      message: missing
+        ? `Datei nicht gefunden: ${missing} (verwiesen von ${ownerFile ?? 'unbekannt'}, '${featureName}${indexSuffix}')`
+        : `Unresolved reference in '${featureName}${indexSuffix}': ${proxyURI}`,
       object: owner,
       objectLabel: getObjectLabel(owner),
       eClassName: owner.eClass().getName() || 'Unknown',
@@ -1479,6 +1608,7 @@ export function useProblemsService(options: OclServiceOptions = {}) {
     oclLoadPromise = null
     parsedDocuments.clear()
     allConstraintDocs.length = 0
+    constraintDocsGeneration++
     derivedExpressions.clear()
     issues.value = []
     isValidating.value = false
@@ -1594,13 +1724,15 @@ export function useProblemsService(options: OclServiceOptions = {}) {
 
     // Register validation constraints via ocl-langium parsing
     if (await loadOclModules()) {
+      // Loaded again (opened, saved): the file's former constraints go first, else they pile up
+      dropConstraintDocsOf(filePath)
       for (const constraint of constraintSet.constraints) {
         if (constraint.role === 'VALIDATION' && constraint.active) {
           try {
             const fullExpr = `context ${constraint.contextClass} inv ${constraint.name}: ${constraint.expression}`
             const doc = await parseOclExpression(fullExpr)
             if (doc) {
-              allConstraintDocs.push({ document: doc, contextClassName: constraint.contextClass, name: constraint.name })
+              allConstraintDocs.push({ document: doc, contextClassName: constraint.contextClass, name: constraint.name, sourceFile: filePath })
             }
             console.log(`[ProblemsService] Registered C-OCL validation constraint: ${constraint.name}`)
           } catch (e) {

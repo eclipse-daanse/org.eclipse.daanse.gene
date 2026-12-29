@@ -6,12 +6,13 @@
  */
 
 import { BasicEObject } from '@emfts/core';
-import type { EClass, EStructuralFeature } from '@emfts/core';
-import type { FilePattern } from './FilePattern';
-import type { LoadProfile } from './LoadProfile';
-import { ResolutionStrategy } from './ResolutionStrategy';
-import type { ModelRepository } from './ModelRepository';
-import { FennecuiPackage } from './FennecuiPackage';
+import { createContainmentEList } from '@emfts/core';
+import type { EClass, EStructuralFeature, EList, EReference } from '@emfts/core';
+import type { FilePattern } from './FilePattern.js';
+import type { LoadProfile } from './LoadProfile.js';
+import { ResolutionStrategy } from './ResolutionStrategy.js';
+import type { ModelRepository } from './ModelRepository.js';
+import { FennecuiPackage } from './FennecuiPackage.js';
 
 /**
  * Implementation of ModelRepository
@@ -35,7 +36,7 @@ export class ModelRepositoryImpl extends BasicEObject implements ModelRepository
   private _resolution: ResolutionStrategy = ResolutionStrategy.RELATIVE_TO_CONFIG;
   private _recursive: boolean = true;
   private _enabled: boolean = true;
-  private _patterns: FilePattern[] = [];
+  private _patterns!: EList<FilePattern>;
   private _loadProfile?: LoadProfile;
 
   /**
@@ -190,28 +191,11 @@ export class ModelRepositoryImpl extends BasicEObject implements ModelRepository
     }
   }
 
-  get patterns(): FilePattern[] {
-    return this._patterns;
-  }
-
-  set patterns(value: FilePattern[]) {
-    const oldValue = this._patterns;
-    this._patterns = value;
-    if (this.eDeliver()) {
-      this.eNotify({
-        getNotifier: () => this,
-        getEventType: () => 1, // SET
-        getFeature: () => this.eClass().getEStructuralFeature(ModelRepositoryImpl.PATTERNS),
-        getOldValue: () => oldValue,
-        getNewValue: () => value,
-        getPosition: () => -1,
-        wasSet: () => true,
-        isTouch: () => false,
-        isReset: () => false,
-        getFeatureID: () => ModelRepositoryImpl.PATTERNS,
-        merge: () => false
-      });
+  get patterns(): EList<FilePattern> {
+    if (!this._patterns) {
+      this._patterns = createContainmentEList<any>(this, this.eClass().getEStructuralFeature('patterns') as EReference);
     }
+    return this._patterns;
   }
 
   get loadProfile(): LoadProfile {
@@ -298,7 +282,8 @@ export class ModelRepositoryImpl extends BasicEObject implements ModelRepository
         super.eSet(feature, newValue);
         break;
       case ModelRepositoryImpl.PATTERNS:
-        this.patterns = newValue as FilePattern[];
+        this.patterns.clear();
+        this.patterns.addAll(newValue as any[]);
         super.eSet(feature, newValue);
         break;
       case ModelRepositoryImpl.LOAD_PROFILE:
@@ -329,7 +314,7 @@ export class ModelRepositoryImpl extends BasicEObject implements ModelRepository
       case ModelRepositoryImpl.ENABLED:
         return this._enabled !== true;
       case ModelRepositoryImpl.PATTERNS:
-        return this._patterns !== undefined && this._patterns.length > 0;
+        return this._patterns !== undefined && !this._patterns.isEmpty();
       case ModelRepositoryImpl.LOAD_PROFILE:
         return this._loadProfile !== undefined;
       default:
@@ -362,7 +347,7 @@ export class ModelRepositoryImpl extends BasicEObject implements ModelRepository
         this._enabled = true;
         return;
       case ModelRepositoryImpl.PATTERNS:
-        this._patterns = [];
+        if (this._patterns) this._patterns.clear();
         return;
       case ModelRepositoryImpl.LOAD_PROFILE:
         this._loadProfile = undefined;

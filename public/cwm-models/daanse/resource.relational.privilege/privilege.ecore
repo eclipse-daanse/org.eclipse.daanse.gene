@@ -1,0 +1,193 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+/*********************************************************************
+* Copyright (c) 2026 Contributors to the Eclipse Foundation.
+*
+* This program and the accompanying materials are made
+* available under the terms of the Eclipse Public License 2.0
+* which is available at https://www.eclipse.org/legal/epl-2.0/
+*
+* SPDX-License-Identifier: EPL-2.0
+**********************************************************************/
+-->
+<ecore:EPackage xmi:version="2.0" xmlns:xmi="http://www.omg.org/XMI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xmlns:ecore="http://www.eclipse.org/emf/2002/Ecore" name="privilege" nsURI="https://www.daanse.org/spec/org.eclipse.daanse.cwm.model.daanse.resource.relational.privilege"
+    nsPrefix="privilege">
+  <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+    <details key="documentation" value="Common core of database grants as a Daanse extension (CWM 1.1 has no security package): the holder of a grant is directly a businessinformation::ResponsibleParty (the spec names an individual and a role as examples) owning its privileges as ownedElement (grantee = namespace) — without a dedicated root container. A database user and a database role hold privileges alike; the stereotype databaseUser or databaseRole tells them apart, and PUBLIC carries neither. Privileges are catalog rows (information_schema.table_privileges shape) on relational::NamedColumnSet (TablePrivilege with an action enum), relational::Procedure (ProcedurePrivilege, implicitly EXECUTE) or another ResponsibleParty (RolePrivilege, implicitly membership: GRANT role TO grantee)."/>
+    <details key="caption" value="Privilege"/>
+    <details key="basePackage" value="org.eclipse.daanse.cwm.model.daanse.resource.relational"/>
+    <details key="prefix" value="Privilege"/>
+    <details key="oSGiCompatible" value="true"/>
+    <details key="fileExtensions" value="cwmprivilege"/>
+    <details key="copyrightText" value="Copyright (c) 2026 Contributors to the Eclipse Foundation.&#xA;&#xA;This program and the accompanying materials are made&#xA;available under the terms of the Eclipse Public License 2.0&#xA;which is available at https://www.eclipse.org/legal/epl-2.0/&#xA;&#xA;SPDX-License-Identifier: EPL-2.0"/>
+  </eAnnotations>
+  <eAnnotations source="http://www.eclipse.org/emf/2002/Ecore">
+    <details key="validationDelegates" value="http://www.eclipse.org/emf/2002/Ecore/OCL"/>
+  </eAnnotations>
+  <eAnnotations source="http://www.eclipse.org/emf/2002/Ecore/OCL">
+    <details key="hiddenOpposites" value="true"/>
+  </eAnnotations>
+  <eClassifiers xsi:type="ecore:EEnum" name="TablePrivilegeAction">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="Common core of table actions (all dialects). Dialect specifics (TRUNCATE, TRIGGER, ALTER, ...) are deliberately not part of the core. EXECUTE and membership need no enum — there the privilege subclass itself is the action."/>
+    </eAnnotations>
+    <eLiterals name="SELECT" literal="SELECT"/>
+    <eLiterals name="INSERT" value="1" literal="INSERT"/>
+    <eLiterals name="UPDATE" value="2" literal="UPDATE"/>
+    <eLiterals name="DELETE" value="3" literal="DELETE"/>
+    <eLiterals name="REFERENCES" value="4" literal="REFERENCES"/>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="Privilege" abstract="true">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="One grant row as all databases keep it (information_schema.table_privileges, ALL_TAB_PRIVS, SYSCAT.TABAUTH, JDBC getTablePrivileges): target, optional grantor and WITH GRANT OPTION. The grantee is the owning ResponsibleParty (namespace), a user or a role; PUBLIC is an ordinary ResponsibleParty named PUBLIC."/>
+      <details key="caption" value="Privilege"/>
+    </eAnnotations>
+    <eAnnotations source="http://www.eclipse.org/emf/2002/Ecore">
+      <details key="constraints" value="P1 P6"/>
+    </eAnnotations>
+    <eAnnotations source="http://www.eclipse.org/emf/2002/Ecore/OCL">
+      <details key="P1" value="not self.namespace.oclIsUndefined() and self.namespace.oclIsKindOf(businessinformation::ResponsibleParty)"/>
+      <details key="P6" value="self.namespace.oclIsUndefined() or self.namespace.stereotype->select(s | s.name = 'databaseUser' or s.name = 'databaseRole')->collect(s | s.name)->asSet()->size() &lt; 2"/>
+    </eAnnotations>
+    <eAnnotations source="https://www.daanse.org/spec/org.eclipse.daanse.cwm.model.daanse.resource.relational.privilege/constraints">
+      <details key="P1.name" value="GranteeIsAParty"/>
+      <details key="P1.description" value="A privilege is owned by its grantee, a party."/>
+      <details key="P1.level" value="error"/>
+      <details key="P6.name" value="UserOrRole"/>
+      <details key="P6.description" value="The grantee of a privilege is a database user or a database role, not both."/>
+      <details key="P6.level" value="error"/>
+    </eAnnotations>
+    <eSuperTypes href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//ModelElement"/>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="grantable">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="WITH GRANT OPTION (for memberships: WITH ADMIN OPTION); null = unknown (empty information_schema is_grantable)."/>
+      </eAnnotations>
+      <eType xsi:type="ecore:EDataType" href="http://www.eclipse.org/emf/2002/Ecore#//EBooleanObject"/>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="grantor">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Granting ResponsibleParty; empty when the catalog does not report it."/>
+      </eAnnotations>
+      <eAnnotations source="http://schema.omg.org/spec/MOF/2.0/emof.xml">
+        <details key="Property.oppositeRoleName" value="grantedPrivilege"/>
+      </eAnnotations>
+      <eAnnotations source="http://schema.omg.org/spec/MOF/2.0/emof.xml#Property.oppositeRoleName">
+        <details key="body" value="grantedPrivilege"/>
+      </eAnnotations>
+      <eType xsi:type="ecore:EClass" href="http://www.omg.org/spec/CWM/1.1/foundation/businessinformation#//ResponsibleParty"/>
+    </eStructuralFeatures>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="TablePrivilege" eSuperTypes="//Privilege">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="Privilege on a table or view (SELECT/INSERT/UPDATE/DELETE/REFERENCES), optionally restricted to columns (GRANT UPDATE (a, b) ...; empty = whole table). H2 and Snowflake have no column privileges."/>
+      <details key="caption" value="Table Privilege"/>
+    </eAnnotations>
+    <eAnnotations source="http://www.eclipse.org/emf/2002/Ecore">
+      <details key="constraints" value="P2"/>
+    </eAnnotations>
+    <eAnnotations source="http://www.eclipse.org/emf/2002/Ecore/OCL">
+      <details key="P2" value="not self.table.oclIsUndefined() and self.column->forAll(c | self.table.feature->includes(c))"/>
+    </eAnnotations>
+    <eAnnotations source="https://www.daanse.org/spec/org.eclipse.daanse.cwm.model.daanse.resource.relational.privilege/constraints">
+      <details key="P2.name" value="TableAndItsColumns"/>
+      <details key="P2.description" value="A table privilege names its table, and its columns belong to that table."/>
+      <details key="P2.level" value="error"/>
+    </eAnnotations>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="action" lowerBound="1" eType="//TablePrivilegeAction">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Canonical table action."/>
+      </eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="table" lowerBound="1">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Target table/view as CWM reference (NamedColumnSet covers Table and View)."/>
+      </eAnnotations>
+      <eAnnotations source="http://schema.omg.org/spec/MOF/2.0/emof.xml">
+        <details key="Property.oppositeRoleName" value="tablePrivilege"/>
+      </eAnnotations>
+      <eAnnotations source="http://schema.omg.org/spec/MOF/2.0/emof.xml#Property.oppositeRoleName">
+        <details key="body" value="tablePrivilege"/>
+      </eAnnotations>
+      <eType xsi:type="ecore:EClass" href="http://www.omg.org/spec/CWM/1.1/resource/relational#//NamedColumnSet"/>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="column" upperBound="-1">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Column restriction of the privilege; empty = whole table. The columns must belong to the target table."/>
+      </eAnnotations>
+      <eAnnotations source="http://schema.omg.org/spec/MOF/2.0/emof.xml">
+        <details key="Property.oppositeRoleName" value="columnPrivilege"/>
+      </eAnnotations>
+      <eAnnotations source="http://schema.omg.org/spec/MOF/2.0/emof.xml#Property.oppositeRoleName">
+        <details key="body" value="columnPrivilege"/>
+      </eAnnotations>
+      <eType xsi:type="ecore:EClass" href="http://www.omg.org/spec/CWM/1.1/resource/relational#//Column"/>
+    </eStructuralFeatures>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="ProcedurePrivilege" eSuperTypes="//Privilege">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="Privilege on a function or procedure — the action is implicitly EXECUTE (relational::Procedure distinguishes function/procedure via type)."/>
+      <details key="caption" value="Procedure Privilege"/>
+    </eAnnotations>
+    <eAnnotations source="http://www.eclipse.org/emf/2002/Ecore">
+      <details key="constraints" value="P4"/>
+    </eAnnotations>
+    <eAnnotations source="http://www.eclipse.org/emf/2002/Ecore/OCL">
+      <details key="P4" value="not self.procedure.oclIsUndefined()"/>
+    </eAnnotations>
+    <eAnnotations source="https://www.daanse.org/spec/org.eclipse.daanse.cwm.model.daanse.resource.relational.privilege/constraints">
+      <details key="P4.name" value="ItsProcedure"/>
+      <details key="P4.description" value="A procedure privilege names its procedure."/>
+      <details key="P4.level" value="error"/>
+    </eAnnotations>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="procedure" lowerBound="1">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Target function/procedure as CWM reference."/>
+      </eAnnotations>
+      <eAnnotations source="http://schema.omg.org/spec/MOF/2.0/emof.xml">
+        <details key="Property.oppositeRoleName" value="procedurePrivilege"/>
+      </eAnnotations>
+      <eAnnotations source="http://schema.omg.org/spec/MOF/2.0/emof.xml#Property.oppositeRoleName">
+        <details key="body" value="procedurePrivilege"/>
+      </eAnnotations>
+      <eType xsi:type="ecore:EClass" href="http://www.omg.org/spec/CWM/1.1/resource/relational#//Procedure"/>
+    </eStructuralFeatures>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="RolePrivilege" eSuperTypes="//Privilege">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+      <details key="documentation" value="Role membership as a privilege row, as the databases keep it (pg_auth_members, mysql.role_edges, DBA_ROLE_PRIVS, sys.database_role_members): GRANT role TO grantee — the action is implicitly the membership. The grantee (owning ResponsibleParty), a user or a role, holds the referenced role's privileges besides its own; grantable=true corresponds to WITH ADMIN OPTION. The role is a database role: only PostgreSQL, where users are roles, and MySQL, where both are accounts, grant a user like a role."/>
+      <details key="caption" value="Role Privilege"/>
+    </eAnnotations>
+    <eAnnotations source="http://www.eclipse.org/emf/2002/Ecore">
+      <details key="constraints" value="P3 P5 P7"/>
+    </eAnnotations>
+    <eAnnotations source="http://www.eclipse.org/emf/2002/Ecore/OCL">
+      <details key="P3" value="not self.role.oclIsUndefined() and self.role &lt;> self.namespace"/>
+      <details key="P5" value="self.role.oclIsUndefined() or self.role = self.namespace or self.role->closure(r | r.ownedElement->select(e | e.oclIsKindOf(RolePrivilege) and not e.oclAsType(RolePrivilege).role.oclIsUndefined())->collect(e | e.oclAsType(RolePrivilege).role))->excludes(self.namespace)"/>
+      <details key="P7" value="self.role.oclIsUndefined() or self.role.stereotype->forAll(s | s.name &lt;> 'databaseUser')"/>
+    </eAnnotations>
+    <eAnnotations source="https://www.daanse.org/spec/org.eclipse.daanse.cwm.model.daanse.resource.relational.privilege/constraints">
+      <details key="P3.name" value="RoleOtherThanItsMember"/>
+      <details key="P3.description" value="A membership names its role, which is not the member itself."/>
+      <details key="P3.level" value="error"/>
+      <details key="P5.name" value="NoCycle"/>
+      <details key="P5.description" value="The memberships form no cycle: no party is a member of itself through others."/>
+      <details key="P5.level" value="error"/>
+      <details key="P7.name" value="MemberOfARole"/>
+      <details key="P7.description" value="A membership names a database role, not a database user: only PostgreSQL, where users are roles, and MySQL, where both are accounts, grant a user like a role."/>
+      <details key="P7.level" value="warning"/>
+    </eAnnotations>
+    <eStructuralFeatures xsi:type="ecore:EReference" name="role" lowerBound="1">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+        <details key="documentation" value="Granted role (ResponsibleParty) whose privileges the grantee holds besides its own."/>
+      </eAnnotations>
+      <eAnnotations source="http://schema.omg.org/spec/MOF/2.0/emof.xml">
+        <details key="Property.oppositeRoleName" value="rolePrivilege"/>
+      </eAnnotations>
+      <eAnnotations source="http://schema.omg.org/spec/MOF/2.0/emof.xml#Property.oppositeRoleName">
+        <details key="body" value="rolePrivilege"/>
+      </eAnnotations>
+      <eType xsi:type="ecore:EClass" href="http://www.omg.org/spec/CWM/1.1/foundation/businessinformation#//ResponsibleParty"/>
+    </eStructuralFeatures>
+  </eClassifiers>
+</ecore:EPackage>

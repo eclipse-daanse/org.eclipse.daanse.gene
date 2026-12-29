@@ -7,8 +7,8 @@
 
 import { BasicEObject } from '@emfts/core';
 import type { EClass, EStructuralFeature } from '@emfts/core';
-import type { OclFilter } from './OclFilter';
-import { FennecuiPackage } from './FennecuiPackage';
+import type { OclFilter } from './OclFilter.js';
+import { FennecuiPackage } from './FennecuiPackage.js';
 
 /**
  * Implementation of OclFilter

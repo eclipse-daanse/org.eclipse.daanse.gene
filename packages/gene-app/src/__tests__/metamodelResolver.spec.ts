@@ -1,6 +1,6 @@
 /**
  * The metamodel resolver looks where the instance loader looks: registry first,
- * then the workspace's .ecore files, then the Atlas providers.
+ * then the workspace's .ecore files, then the sources plugins contribute.
  */
 import { describe, it, expect, beforeEach } from 'vitest'
 import { EPackageRegistry, BasicEPackage } from '@emfts/core'
@@ -42,8 +42,7 @@ describe('Metamodell-Aufloesung des Hosts', () => {
     const resolver = createMetamodelResolver({
       fileSystem: () => fakeWorkspace([{ path: 'model/sensor.ecore', content: ECORE }, { path: 'model/other.ecore', content: ECORE.replace(NS, 'http://test/other') }]),
       workspaceSourceId: () => 'ws',
-      modelBrowser: () => modelBrowser,
-      editorConfig: () => null
+      modelBrowser: () => modelBrowser
     })
     const result = await resolver.resolve([NS])
     expect(result.resolved).toEqual([NS])
@@ -59,8 +58,7 @@ describe('Metamodell-Aufloesung des Hosts', () => {
     const resolver = createMetamodelResolver({
       fileSystem: () => fakeWorkspace([{ path: 'model/sensor.ecore', content: ECORE }]),
       workspaceSourceId: () => 'ws',
-      modelBrowser: () => modelBrowser,
-      editorConfig: () => null
+      modelBrowser: () => modelBrowser
     })
     const result = await resolver.resolve([NS])
     expect(result.resolved).toEqual([NS])
@@ -71,11 +69,112 @@ describe('Metamodell-Aufloesung des Hosts', () => {
     const resolver = createMetamodelResolver({
       fileSystem: () => fakeWorkspace([]),
       workspaceSourceId: () => 'ws',
-      modelBrowser: () => modelBrowser,
-      editorConfig: () => null
+      modelBrowser: () => modelBrowser
     })
     const result = await resolver.resolve(['http://test/nowhere'])
     expect(result.resolved).toEqual([])
     expect(result.missing).toEqual(['http://test/nowhere'])
+  })
+
+  describe('beigetragene Quellen (Atlas-Plugin)', () => {
+    it('ohne geladenes Plugin wird nur Registry und Workspace gefragt', async () => {
+      const resolver = createMetamodelResolver({
+        fileSystem: () => fakeWorkspace([]),
+        workspaceSourceId: () => 'ws',
+        modelBrowser: () => modelBrowser,
+        sources: () => []
+      })
+      const result = await resolver.resolve([NS])
+      expect(result.missing).toEqual([NS])
+      expect(result.searched).toEqual([])
+      expect(loaded).toEqual([])
+    })
+
+    it('mit einer Quelle laedt sie, was der Workspace nicht hat - unter <id>:<nsURI>', async () => {
+      const asked: string[][] = []
+      const resolver = createMetamodelResolver({
+        fileSystem: () => fakeWorkspace([]),
+        workspaceSourceId: () => 'ws',
+        modelBrowser: () => modelBrowser,
+        sources: () => [{
+          id: 'atlas',
+          async fetch(nsURIs: string[]) {
+            asked.push(nsURIs)
+            return { found: new Map([[NS, ECORE]]), searched: ['main@release'] }
+          }
+        }]
+      })
+      const result = await resolver.resolve([NS])
+      expect(asked).toEqual([[NS]])
+      expect(result.resolved).toEqual([NS])
+      expect(result.searched).toEqual(['main@release'])
+      expect(loaded).toEqual([`atlas:${NS}`])
+    })
+
+    it('fragt eine Quelle nicht nach dem, was der Workspace schon fand', async () => {
+      const asked: string[][] = []
+      const resolver = createMetamodelResolver({
+        fileSystem: () => fakeWorkspace([{ path: 'model/sensor.ecore', content: ECORE }]),
+        workspaceSourceId: () => 'ws',
+        modelBrowser: () => modelBrowser,
+        sources: () => [{ id: 'atlas', async fetch(n: string[]) { asked.push(n); return { found: new Map(), searched: [] } } }]
+      })
+      await resolver.resolve([NS])
+      expect(asked).toEqual([])
+    })
+
+    it('eine fehlschlagende Quelle haelt die naechste nicht auf', async () => {
+      const resolver = createMetamodelResolver({
+        fileSystem: () => fakeWorkspace([]),
+        workspaceSourceId: () => 'ws',
+        modelBrowser: () => modelBrowser,
+        sources: () => [
+          { id: 'broken', async fetch() { throw new Error('offline') } },
+          { id: 'atlas', async fetch() { return { found: new Map([[NS, ECORE]]), searched: ['x'] } } }
+        ]
+      })
+      const result = await resolver.resolve([NS])
+      expect(result.resolved).toEqual([NS])
+    })
+
+    it('what a source brings along - the metamodels the wanted one needs - is loaded too, first', async () => {
+      const CORE = 'http://test/resolver/core'
+      const coreEcore = `<ecore:EPackage xmlns:ecore="http://www.eclipse.org/emf/2002/Ecore" name="core" nsURI="${CORE}" nsPrefix="core"/>`
+      EPackageRegistry.INSTANCE.delete?.(CORE)
+      const resolver = createMetamodelResolver({
+        fileSystem: () => fakeWorkspace([]),
+        workspaceSourceId: () => 'ws',
+        modelBrowser: () => modelBrowser,
+        sources: () => [{ id: 'cwm', async fetch() { return { found: new Map([[CORE, coreEcore], [NS, ECORE]]), searched: ['bundle'] } } }]
+      })
+      const result = await resolver.resolve([NS])
+      expect(loaded).toEqual([`cwm:${CORE}`, `cwm:${NS}`])
+      expect(result.resolved).toEqual([NS])
+      expect(result.missing).toEqual([])
+      EPackageRegistry.INSTANCE.delete?.(CORE)
+    })
+
+    it('a wanted subpackage counts as found once the package holding it is loaded', async () => {
+      const SUB = `${NS}/catalog`
+      EPackageRegistry.INSTANCE.delete?.(SUB)
+      const browser = {
+        async loadEcoreFile(content: string, sourceFile: string) {
+          await modelBrowser.loadEcoreFile(content, sourceFile)
+          const sub = new BasicEPackage()
+          sub.setName('catalog'); sub.setNsURI(SUB)
+          EPackageRegistry.INSTANCE.set(SUB, sub)
+        }
+      }
+      const resolver = createMetamodelResolver({
+        fileSystem: () => fakeWorkspace([]),
+        workspaceSourceId: () => 'ws',
+        modelBrowser: () => browser,
+        sources: () => [{ id: 'cwm', async fetch() { return { found: new Map([[NS, ECORE]]), searched: ['bundle'] } } }]
+      })
+      const result = await resolver.resolve([SUB])
+      expect(result.resolved).toEqual([SUB])
+      expect(result.missing).toEqual([])
+      EPackageRegistry.INSTANCE.delete?.(SUB)
+    })
   })
 })

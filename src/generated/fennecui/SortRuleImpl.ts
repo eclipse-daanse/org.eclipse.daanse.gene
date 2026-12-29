@@ -6,11 +6,12 @@
  */
 
 import { BasicEObject } from '@emfts/core';
-import type { EClass, EStructuralFeature } from '@emfts/core';
-import type { SortKey } from './SortKey';
-import { MappingScope } from './MappingScope';
-import type { SortRule } from './SortRule';
-import { FennecuiPackage } from './FennecuiPackage';
+import { createContainmentEList } from '@emfts/core';
+import type { EClass, EStructuralFeature, EList, EReference } from '@emfts/core';
+import type { SortKey } from './SortKey.js';
+import { MappingScope } from './MappingScope.js';
+import type { SortRule } from './SortRule.js';
+import { FennecuiPackage } from './FennecuiPackage.js';
 
 /**
  * Implementation of SortRule
@@ -29,7 +30,7 @@ export class SortRuleImpl extends BasicEObject implements SortRule {
   private _scope: MappingScope = MappingScope.TYPE_ONLY;
   private _containmentFeature?: string;
   private _priority: number = 0;
-  private _keys: SortKey[] = [];
+  private _keys!: EList<SortKey>;
 
   /**
    * Returns the EClass of this object
@@ -135,28 +136,11 @@ export class SortRuleImpl extends BasicEObject implements SortRule {
     }
   }
 
-  get keys(): SortKey[] {
-    return this._keys;
-  }
-
-  set keys(value: SortKey[]) {
-    const oldValue = this._keys;
-    this._keys = value;
-    if (this.eDeliver()) {
-      this.eNotify({
-        getNotifier: () => this,
-        getEventType: () => 1, // SET
-        getFeature: () => this.eClass().getEStructuralFeature(SortRuleImpl.KEYS),
-        getOldValue: () => oldValue,
-        getNewValue: () => value,
-        getPosition: () => -1,
-        wasSet: () => true,
-        isTouch: () => false,
-        isReset: () => false,
-        getFeatureID: () => SortRuleImpl.KEYS,
-        merge: () => false
-      });
+  get keys(): EList<SortKey> {
+    if (!this._keys) {
+      this._keys = createContainmentEList<any>(this, this.eClass().getEStructuralFeature('keys') as EReference);
     }
+    return this._keys;
   }
 
   // Reflective API
@@ -205,7 +189,8 @@ export class SortRuleImpl extends BasicEObject implements SortRule {
         super.eSet(feature, newValue);
         break;
       case SortRuleImpl.KEYS:
-        this.keys = newValue as SortKey[];
+        this.keys.clear();
+        this.keys.addAll(newValue as any[]);
         super.eSet(feature, newValue);
         break;
       default:
@@ -228,7 +213,7 @@ export class SortRuleImpl extends BasicEObject implements SortRule {
       case SortRuleImpl.PRIORITY:
         return this._priority !== 0;
       case SortRuleImpl.KEYS:
-        return this._keys !== undefined && this._keys.length > 0;
+        return this._keys !== undefined && !this._keys.isEmpty();
       default:
         return super.eIsSet(feature);
     }
@@ -253,7 +238,7 @@ export class SortRuleImpl extends BasicEObject implements SortRule {
         this._priority = 0;
         return;
       case SortRuleImpl.KEYS:
-        this._keys = [];
+        if (this._keys) this._keys.clear();
         return;
       default:
         super.eUnset(feature);

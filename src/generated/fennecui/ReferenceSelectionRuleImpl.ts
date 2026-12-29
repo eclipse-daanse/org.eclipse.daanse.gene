@@ -7,12 +7,12 @@
 
 import { BasicEObject } from '@emfts/core';
 import type { EClass, EStructuralFeature } from '@emfts/core';
-import type { CandidateFilter } from './CandidateFilter';
-import type { CandidatePresentation } from './CandidatePresentation';
-import { MappingScope } from './MappingScope';
-import { SelectionMode } from './SelectionMode';
-import type { ReferenceSelectionRule } from './ReferenceSelectionRule';
-import { FennecuiPackage } from './FennecuiPackage';
+import type { CandidateFilter } from './CandidateFilter.js';
+import type { CandidatePresentation } from './CandidatePresentation.js';
+import { MappingScope } from './MappingScope.js';
+import { SelectionMode } from './SelectionMode.js';
+import type { ReferenceSelectionRule } from './ReferenceSelectionRule.js';
+import { FennecuiPackage } from './FennecuiPackage.js';
 
 /**
  * Implementation of ReferenceSelectionRule

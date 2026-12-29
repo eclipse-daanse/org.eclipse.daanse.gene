@@ -1,0 +1,6 @@
+export { default as EcoreDiagramPreview } from './components/EcoreDiagramPreview.vue'
+export { default as DiagramRenderer } from './components/DiagramRenderer.vue'
+export { useElkLayout, layoutInWorker, type ElkLayout } from './diagram/useElkLayout'
+export { nodeId, interpret, HEADER_H, type InterpretResult, type NodeRef, type EdgeMeta } from './diagram/interpret'
+export { bindingFor, presetsOf } from './diagram/query'
+export { default as diagrammodelEcore } from './assets/diagrammodel.ecore?raw'
