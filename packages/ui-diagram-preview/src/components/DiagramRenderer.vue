@@ -68,6 +68,22 @@ function onAdd(node: RNode, rowId: string | null, e: MouseEvent): void {
 let measureCtx: CanvasRenderingContext2D | null | undefined
 const fitCache = new Map<string, string>()
 
+const widthCache = new Map<string, number>()
+
+/** The text's width in the font, in px; null where there is nothing to measure with */
+function measureText(text: string, font: string): number | null {
+  const key = `${font}|${text}`
+  const hit = widthCache.get(key)
+  if (hit !== undefined) return hit
+  if (measureCtx === undefined) measureCtx = document.createElement('canvas').getContext('2d')
+  if (!measureCtx) return null
+  measureCtx.font = font
+  const w = measureCtx.measureText(text).width
+  if (widthCache.size > 5000) widthCache.clear()
+  widthCache.set(key, w)
+  return w
+}
+
 /** text, as long as it fits into maxW in the given font, else shortened and ended with "…" */
 function fitText(text: string, maxW: number, font: string): string {
   if (!text || maxW <= 0) return text
@@ -753,9 +769,15 @@ const edges = computed(() => {
 type Pt = { x: number; y: number }
 type Box = { x0: number; y0: number; x1: number; y1: number }
 
-/** The width of an edge's name tag - 10px sans-serif, about 5.5px a glyph, 6px either side */
+/**
+ * The width of an edge's name tag: the text measured in its font (10px
+ * sans-serif), 6px either side. An estimate per glyph was too small for
+ * capitals and underscores (FK_ORDER_LINE_PRODUCT): the text ran out of the
+ * tag, and tags placed as if narrower lay on one another.
+ */
 function tagW(text: string): number {
-  return text.length * 5.5 + 12
+  const measured = measureText(text, '10px sans-serif')
+  return (measured ?? text.length * 6.5) + 12
 }
 
 /** How many stretches of the paths run through the box, with a little room around it */
@@ -1115,18 +1137,21 @@ defineExpose({ fitToContent, view })
           :marker-start="edge.start || undefined" :marker-end="edge.end || undefined" />
         <text v-if="edge.sourceLabel" :x="edge.sl.x" :y="edge.sl.y" :text-anchor="edge.sl.anchor" class="end-label">{{ edge.sourceLabel }}</text>
         <text v-if="edge.targetLabel" :x="edge.tl.x" :y="edge.tl.y" :text-anchor="edge.tl.anchor" class="end-label">{{ edge.targetLabel }}</text>
-        <g v-if="edge.sourceCard" :transform="`translate(${edge.sc.x}, ${edge.sc.y})`" class="card">
-          <rect :x="-cardW(edge.sourceCard) / 2" y="-6" :width="cardW(edge.sourceCard)" height="12" rx="6" />
-          <text y="3" text-anchor="middle">{{ edge.sourceCard }}</text>
-        </g>
-        <g v-if="edge.targetCard" :transform="`translate(${edge.tc.x}, ${edge.tc.y})`" class="card">
-          <rect :x="-cardW(edge.targetCard) / 2" y="-6" :width="cardW(edge.targetCard)" height="12" rx="6" />
-          <text y="3" text-anchor="middle">{{ edge.targetCard }}</text>
-        </g>
       </g>
 
-      <!-- The edges' names as tags on their lines, above every line: the line's colour as border and text, white inside -->
+      <!-- The edges' names as tags on their lines and their multiplicities, above every line: the line's colour as border and text, white inside -->
       <template v-for="edge in edges" :key="`tag:${edge.id}`">
+        <g v-if="edge.sourceCard || edge.targetCard" class="edge-cards" :class="{ dimmed: edgeDimmed(edge.id), related: edgeRelated(edge.id) }"
+          @mouseenter="hoveredEdgeId = edge.id" @mouseleave="hoveredEdgeId = null">
+          <g v-if="edge.sourceCard" :transform="`translate(${edge.sc.x}, ${edge.sc.y})`" class="card">
+            <rect :x="-cardW(edge.sourceCard) / 2" y="-6" :width="cardW(edge.sourceCard)" height="12" rx="6" />
+            <text y="3" text-anchor="middle">{{ edge.sourceCard }}</text>
+          </g>
+          <g v-if="edge.targetCard" :transform="`translate(${edge.tc.x}, ${edge.tc.y})`" class="card">
+            <rect :x="-cardW(edge.targetCard) / 2" y="-6" :width="cardW(edge.targetCard)" height="12" rx="6" />
+            <text y="3" text-anchor="middle">{{ edge.targetCard }}</text>
+          </g>
+        </g>
         <g v-if="edge.label" :transform="`translate(${edge.lx}, ${edge.ly})`" class="edge-tag"
           :class="{ dimmed: edgeDimmed(edge.id), related: edgeRelated(edge.id) }"
           @mouseenter="hoveredEdgeId = edge.id" @mouseleave="hoveredEdgeId = null">
@@ -1363,7 +1388,7 @@ defineExpose({ fitToContent, view })
 
 /* Hovering a node: its edges and neighbours stay, everything else steps back */
 .node, .edge { transition: opacity 0.15s ease-out; }
-.node.dimmed, .edge.dimmed, .edge-tag.dimmed { opacity: 0.18; }
+.node.dimmed, .edge.dimmed, .edge-tag.dimmed, .edge-cards.dimmed { opacity: 0.18; }
 .edge.related .edge-line { stroke-width: 2.2; }
 .edge-hit { fill: none; stroke: transparent; stroke-width: 12; pointer-events: stroke; }
 .row-hit { fill: transparent; pointer-events: all; }
