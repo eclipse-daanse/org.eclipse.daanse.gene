@@ -5,11 +5,18 @@
  * action bar for a new child or sibling, with the classes it offers at once;
  * then the content as cards in a grid that fills the width - fields,
  * references, columns, privileges, "Siehe auch" and what the element holds.
+ * With a diagram (schema, table, package … - or a column, key … in one) the
+ * details move to the left and the diagram takes the right. It stays while
+ * the picked element lies inside it: a click on a node or row picks that
+ * element - marked in the diagram, its details on the left to edit, the
+ * action bar for its children and siblings below. A double click, or the
+ * path above the diagram, opens an element's own diagram.
  *
  * Test id: `cwm.Editor.ElementDetail`.
  */
-import { computed, inject, nextTick, ref, toRaw } from 'tsm:vue'
+import { computed, inject, nextTick, ref, shallowRef, toRaw, watch } from 'tsm:vue'
 import { CWM_EDITING } from '../composables/editing'
+import { hasDiagram } from '../composables/diagrams'
 import { displayName, parentOf, pathTo, shownByTable } from '../composables/contextView'
 import { attr, className, isTable, many, remarks, tableView } from '../composables/documentation'
 import { setColumnDescription } from '../composables/columnsEdit'
@@ -20,6 +27,7 @@ import { CWM_PREFERRED_CLASS, containmentFeatures, createChild, suggestedClasses
 import type { ClassSuggestion } from '../composables/childCreation'
 import ColumnsTable from './ColumnsTable.vue'
 import CreateChildDialog from './CreateChildDialog.vue'
+import CwmDiagram from './CwmDiagram.vue'
 import ReferencesTable from './ReferencesTable.vue'
 import RowFields from './RowFields.vue'
 import RowPrivileges from './RowPrivileges.vue'
@@ -84,6 +92,79 @@ function finishRename(): void {
   editing.validate(o.value)
 }
 
+/* ── tabs: details, diagram ───────────────────────────────────────── */
+
+/** The element whose diagram shows x: x itself, or its nearest container with a diagram */
+function diagramOf(x: any): any {
+  for (let y = toRaw(x); y; y = toRaw(y.eContainer?.())) if (typeof y.eClass === 'function' && hasDiagram(y)) return y
+  return null
+}
+
+/** Whether x is root or lies inside it */
+function within(x: any, root: any): boolean {
+  for (let y = toRaw(x); y; y = toRaw(y.eContainer?.())) if (y === root) return true
+  return false
+}
+
+const drawable = computed(() => {
+  void props.version
+  return !!diagramOf(o.value)
+})
+
+/** The element whose diagram is drawn: kept while the picked element lies inside it */
+const diagramRoot = shallowRef<any>(null)
+watch([o, () => props.version], () => {
+  if (!diagramRoot.value || !within(o.value, diagramRoot.value)) diagramRoot.value = diagramOf(o.value)
+}, { immediate: true })
+
+/** From the outermost element with a diagram down to the one drawn: the way back out */
+const diagramPath = computed(() => {
+  void props.version
+  const out: { object: any; name: string }[] = []
+  for (let y = diagramRoot.value; y; y = toRaw(y.eContainer?.())) {
+    if (typeof y.eClass === 'function' && hasDiagram(y)) out.unshift({ object: y, name: displayName(y) || className(y) })
+  }
+  return out
+})
+
+function pickInDiagram(x: any): void {
+  if (x) editing.select(x)
+}
+
+/** Into the element's own diagram (or its container's) */
+function openInDiagram(x: any): void {
+  if (!x) return
+  diagramRoot.value = diagramOf(x) ?? diagramRoot.value
+  editing.select(x)
+}
+
+/** The picked element has a diagram of its own, other than the one drawn: offered to open */
+const ownDiagram = computed(() => {
+  void props.version
+  return o.value !== diagramRoot.value && hasDiagram(o.value) ? o.value : null
+})
+
+function nameFeatureOf(x: any): any {
+  return toRaw(x)?.eClass?.()?.getEStructuralFeature?.(headAttributeName(x)) ?? null
+}
+
+/** The name the diagram edits in place with a double click */
+function nameOf(x: any): string | null {
+  const f = nameFeatureOf(x)
+  return f ? String(fieldFor(toRaw(x), f).value ?? '') : null
+}
+
+function renameInDiagram(x: any, value: string): void {
+  const f = nameFeatureOf(x)
+  const v = value.trim()
+  if (!f || v === nameOf(x)) return
+  editing.change(() => setAttributeFromText(toRaw(x), f, v))
+  editing.validate(toRaw(x))
+}
+/** Hidden by hand, the diagram stays hidden for the next elements too */
+const diagramHidden = ref(false)
+const showsDiagram = computed(() => drawable.value && !diagramHidden.value && !!diagramRoot.value)
+
 /* ── new child, new sibling ───────────────────────────────────────── */
 
 interface InsertTarget {
@@ -93,18 +174,28 @@ interface InsertTarget {
   like?: any
 }
 
+/** Where a new child of x goes: its containment features */
+function childTargetOf(x: any): InsertTarget | null {
+  const features = containmentFeatures(x)
+  return features.length ? { parent: x, features } : null
+}
+
+/** Where a new sibling of x goes: right after it, in its list */
+function siblingTargetOf(x: any): InsertTarget | null {
+  const parent = parentOf(x)
+  const feature = x?.eContainingFeature?.()
+  if (!parent || !feature?.isMany?.()) return null
+  return { parent, features: [feature], index: parent.eGet(feature).indexOf(x) + 1, like: x }
+}
+
 const childTarget = computed<InsertTarget | null>(() => {
   void props.version
-  const features = containmentFeatures(o.value)
-  return features.length ? { parent: o.value, features } : null
+  return childTargetOf(o.value)
 })
 
 const siblingTarget = computed<InsertTarget | null>(() => {
   void props.version
-  const parent = parentOf(o.value)
-  const feature = o.value?.eContainingFeature?.()
-  if (!parent || !feature?.isMany?.()) return null
-  return { parent, features: [feature], index: parent.eGet(feature).indexOf(o.value) + 1, like: o.value }
+  return siblingTargetOf(o.value)
 })
 
 const suggest = (t: InsertTarget | null): ClassSuggestion[] =>
@@ -152,6 +243,64 @@ const creating = ref<{ parent: any; feature?: any; index?: number } | null>(null
 function openDialog(t: InsertTarget | null, sibling: boolean): void {
   if (!t) return
   creating.value = sibling ? { parent: t.parent, feature: t.features[0], index: t.index } : { parent: t.parent }
+}
+
+/* ── the diagram's plus: the same shortcuts at the node or row ───────── */
+
+interface AddMenu {
+  x: number
+  y: number
+  object: any
+  child: InsertTarget | null
+  sibling: InsertTarget | null
+  children: ClassSuggestion[]
+  siblings: ClassSuggestion[]
+  /** A column: its remark can be written */
+  column: boolean
+}
+
+const addMenu = ref<AddMenu | null>(null)
+
+/** A node's plus offers its children; a row's plus (a column …) its siblings, its children and its remark */
+function openAddMenu(x: any, row: boolean, cx: number, cy: number): void {
+  const object = toRaw(x)
+  const child = childTargetOf(object)
+  const sibling = row ? siblingTargetOf(object) : null
+  const parent = object?.eContainer?.()
+  addMenu.value = {
+    x: cx,
+    y: cy,
+    object,
+    child,
+    sibling,
+    children: suggest(child),
+    siblings: suggest(sibling),
+    column: row && !!parent && isTable(parent) && object.eContainingFeature?.()?.getName?.() === 'feature'
+  }
+}
+
+function addFromMenu(t: InsertTarget | null, s: ClassSuggestion): void {
+  addMenu.value = null
+  quickCreate(t, s)
+}
+
+function moreFromMenu(t: InsertTarget | null, sibling: boolean): void {
+  addMenu.value = null
+  openDialog(t, sibling)
+}
+
+const remarkInput = ref<HTMLInputElement | null>(null)
+
+/** The column's remark: pick the column, then write it in its field on the left */
+async function remarkFromMenu(): Promise<void> {
+  const column = addMenu.value?.object
+  addMenu.value = null
+  if (!column) return
+  editing.select(column)
+  for (let i = 0; i < 5 && !(remarkTable.value && o.value === column); i++) await nextTick()
+  await nextTick()
+  remarkInput.value?.focus()
+  remarkInput.value?.scrollIntoView({ block: 'nearest' })
 }
 
 /* ── content ──────────────────────────────────────────────────────── */
@@ -212,7 +361,7 @@ const contents = computed(() => {
 </script>
 
 <template>
-  <div class="element-detail" :data-testid="id">
+  <div class="element-detail" :class="{ split: showsDiagram }" :data-testid="id">
     <header class="head">
       <div class="head-icon" :title="kind">
         <img v-if="icon?.iconDataUrl" :src="icon.iconDataUrl" alt="" />
@@ -246,50 +395,76 @@ const contents = computed(() => {
       </div>
     </header>
 
-    <div class="cards">
-      <section class="card" :data-testid="`${id}.Fields`">
-        <button
-          v-if="hiddenCount || showAll"
-          type="button"
-          class="icon-btn card-tool"
-          :title="showAll ? 'Nur gefüllte Felder' : `Alle Felder (+${hiddenCount})`"
-          @click="showAll = !showAll"
-        ><i :class="showAll ? 'pi pi-eye-slash' : 'pi pi-eye'"></i></button>
-        <RowFields :object="o" :test-id="`${id}.Fields.Body`" :version="version" :show-all="showAll" />
-        <RowTextView :object="o" :test-id="`${id}.Text`" :version="version" />
-        <!-- A column's remark: the table keeps it as a Description; shown and edited here as well -->
-        <label v-if="remarkTable" class="remark">
-          <span class="remark-label">Remark</span>
-          <input :value="remark" placeholder="–" aria-label="Remark" :data-testid="`${id}.Remark`" @change="onRemark($event)" />
-        </label>
-      </section>
+    <!-- Details on the left; with a diagram, the diagram on the right: picking in it opens the element on the left -->
+    <div class="body" :class="{ split: showsDiagram }">
+      <div class="cards">
+        <section class="card" :data-testid="`${id}.Fields`">
+          <button
+            v-if="hiddenCount || showAll"
+            type="button"
+            class="icon-btn card-tool"
+            :title="showAll ? 'Nur gefüllte Felder' : `Alle Felder (+${hiddenCount})`"
+            @click="showAll = !showAll"
+          ><i :class="showAll ? 'pi pi-eye-slash' : 'pi pi-eye'"></i></button>
+          <RowFields :object="o" :test-id="`${id}.Fields.Body`" :version="version" :show-all="showAll" />
+          <RowTextView :object="o" :test-id="`${id}.Text`" :version="version" />
+          <!-- A column's remark: the table keeps it as a Description; shown and edited here as well -->
+          <label v-if="remarkTable" class="remark">
+            <span class="remark-label">Remark</span>
+            <input ref="remarkInput" :value="remark" placeholder="–" aria-label="Remark" :data-testid="`${id}.Remark`" @change="onRemark($event)" />
+          </label>
+        </section>
 
-      <section class="card refs" :data-testid="`${id}.References`">
-        <RowReferenceFields :object="o" :shown="shown" :show-all="showAll" :test-id="`${id}.References.Body`" :version="version" />
-        <ReferencesTable :object="o" :shown="shown" :test-id="`${id}.SeeAlso`" :version="version" />
-      </section>
+        <section class="card refs" :data-testid="`${id}.References`">
+          <RowReferenceFields :object="o" :shown="shown" :show-all="showAll" :test-id="`${id}.References.Body`" :version="version" />
+          <ReferencesTable :object="o" :shown="shown" :test-id="`${id}.SeeAlso`" :version="version" />
+        </section>
 
-      <section v-if="table" class="card wide" :data-testid="`${id}.Columns`">
-        <header class="card-head"><span>Spalten</span></header>
-        <ColumnsTable :table="table" :test-id="`${id}.Columns.Body`" />
-      </section>
+        <section v-if="table" class="card wide" :data-testid="`${id}.Columns`">
+          <header class="card-head"><span>Spalten</span></header>
+          <ColumnsTable :table="table" :test-id="`${id}.Columns.Body`" />
+        </section>
 
-      <section class="card" :data-testid="`${id}.Privileges`">
-        <RowPrivileges :object="o" :test-id="`${id}.Privileges.Body`" :version="version" />
-      </section>
+        <section class="card" :data-testid="`${id}.Privileges`">
+          <RowPrivileges :object="o" :test-id="`${id}.Privileges.Body`" :version="version" />
+        </section>
 
-      <section v-if="contents.length" class="card" :data-testid="`${id}.Contents`">
-        <header class="card-head"><span>Enthält</span></header>
-        <div v-for="g in contents" :key="g.name" class="group">
-          <div class="group-name">{{ g.name }} <span class="count">{{ g.items.length }}</span></div>
-          <button v-for="(it, n) in g.items" :key="n" type="button" class="item" @click="emit('select', it.object)">
-            <img v-if="editing.iconFor(it.object)?.iconDataUrl" :src="editing.iconFor(it.object)!.iconDataUrl" class="s-icon" alt="" />
-            <i v-else :class="editing.iconFor(it.object)?.iconClass || 'pi pi-file'" class="s-icon"></i>
-            <span class="item-name">{{ it.name }}</span>
-            <span class="item-kind">{{ it.kind }}</span>
+        <section v-if="contents.length" class="card" :data-testid="`${id}.Contents`">
+          <header class="card-head"><span>Enthält</span></header>
+          <div v-for="g in contents" :key="g.name" class="group">
+            <div class="group-name">{{ g.name }} <span class="count">{{ g.items.length }}</span></div>
+            <button v-for="(it, n) in g.items" :key="n" type="button" class="item" @click="emit('select', it.object)">
+              <img v-if="editing.iconFor(it.object)?.iconDataUrl" :src="editing.iconFor(it.object)!.iconDataUrl" class="s-icon" alt="" />
+              <i v-else :class="editing.iconFor(it.object)?.iconClass || 'pi pi-file'" class="s-icon"></i>
+              <span class="item-name">{{ it.name }}</span>
+              <span class="item-kind">{{ it.kind }}</span>
+            </button>
+          </div>
+        </section>
+      </div>
+
+      <section v-if="showsDiagram" class="diagram-panel" :data-testid="`${id}.Diagram`">
+        <nav class="diagram-path" aria-label="Diagramm">
+          <i class="pi pi-sitemap"></i>
+          <template v-for="(p, n) in diagramPath" :key="n">
+            <i v-if="n" class="pi pi-angle-right sep"></i>
+            <button
+              type="button"
+              class="diagram-crumb"
+              :class="{ current: p.object === diagramRoot, picked: p.object === o }"
+              title="Dieses Element wählen - sein Diagramm zeigen"
+              @click="openInDiagram(p.object)"
+            >{{ p.name }}</button>
+          </template>
+          <button v-if="ownDiagram" type="button" class="diagram-crumb open-own" :data-testid="`${id}.Diagram.OpenOwn`" @click="openInDiagram(ownDiagram)">
+            <i class="pi pi-arrow-right"></i> Diagramm von {{ name }}
           </button>
-        </div>
+          <span class="diagram-hint">Klick wählt · Doppelklick benennt um</span>
+          <button type="button" class="icon-btn" title="Diagramm ausblenden" :data-testid="`${id}.Diagram.Hide`" @click="diagramHidden = true"><i class="pi pi-times"></i></button>
+        </nav>
+        <CwmDiagram :object="diagramRoot" :highlight="o" fill selectable-rows :name-of="nameOf" addable @add="openAddMenu" @select="pickInDiagram" @open="openInDiagram" @rename="renameInDiagram" />
       </section>
+      <button v-else-if="drawable" type="button" class="diagram-show" :data-testid="`${id}.Diagram.Show`" @click="diagramHidden = false"><i class="pi pi-sitemap"></i> Diagramm</button>
     </div>
 
     <div v-if="childTarget || siblingTarget" class="actions" :data-testid="`${id}.Actions`">
@@ -337,6 +512,65 @@ const contents = computed(() => {
       </div>
     </div>
 
+    <!-- The diagram's plus: the shortcuts of the action bar, for that node or row -->
+    <Teleport to="body">
+      <div v-if="addMenu" class="add-menu-backdrop" @pointerdown.self="addMenu = null" @keydown.esc="addMenu = null">
+        <div
+          class="add-menu"
+          role="menu"
+          :style="{ left: `${addMenu.x + 8}px`, top: `${addMenu.y - 8}px` }"
+          :data-testid="`${id}.Diagram.AddMenu`"
+        >
+          <template v-if="addMenu.child">
+            <div class="add-menu-head">In {{ displayName(addMenu.object) || className(addMenu.object) }}</div>
+            <template v-for="g in byFeature(addMenu.children)" :key="`c-${g.name}`">
+              <div class="add-menu-feature">{{ g.name }}</div>
+              <button
+                v-for="sg in g.items"
+                :key="`c-${g.name}-${sg.eClass.getName()}`"
+                type="button"
+                role="menuitem"
+                class="add-menu-item"
+                @click="addFromMenu(addMenu.child, sg)"
+              >
+                <img v-if="classIcon(sg.eClass)?.iconDataUrl" :src="classIcon(sg.eClass)!.iconDataUrl" class="s-icon" alt="" />
+                <i v-else :class="classIcon(sg.eClass)?.iconClass || 'pi pi-file'" class="s-icon"></i>
+                {{ sg.eClass.getName() }}
+              </button>
+            </template>
+            <button type="button" role="menuitem" class="add-menu-item more" @click="moreFromMenu(addMenu.child, false)">
+              <i class="pi pi-ellipsis-h s-icon"></i> Weitere Kinder …
+            </button>
+          </template>
+          <template v-if="addMenu.sibling">
+            <div class="add-menu-head">Danach</div>
+            <button
+              v-for="sg in addMenu.siblings"
+              :key="`s-${sg.eClass.getName()}`"
+              type="button"
+              role="menuitem"
+              class="add-menu-item"
+              @click="addFromMenu(addMenu.sibling, sg)"
+            >
+              <img v-if="classIcon(sg.eClass)?.iconDataUrl" :src="classIcon(sg.eClass)!.iconDataUrl" class="s-icon" alt="" />
+              <i v-else :class="classIcon(sg.eClass)?.iconClass || 'pi pi-file'" class="s-icon"></i>
+              {{ sg.eClass.getName() }}
+            </button>
+            <button type="button" role="menuitem" class="add-menu-item more" @click="moreFromMenu(addMenu.sibling, true)">
+              <i class="pi pi-ellipsis-h s-icon"></i> Weitere …
+            </button>
+          </template>
+          <template v-if="addMenu.column">
+            <div class="add-menu-head">Spalte</div>
+            <button type="button" role="menuitem" class="add-menu-item" :data-testid="`${id}.Diagram.AddMenu.Remark`" @click="remarkFromMenu">
+              <i class="pi pi-comment s-icon"></i> Remark
+            </button>
+          </template>
+          <div v-if="!addMenu.child && !addMenu.sibling && !addMenu.column" class="add-menu-empty">Hier lässt sich nichts anlegen.</div>
+        </div>
+      </div>
+    </Teleport>
+
     <CreateChildDialog
       v-if="creating"
       :parent="creating.parent"
@@ -356,6 +590,12 @@ const contents = computed(() => {
   /* Fills the rest of the pane below the header, so the action bar lands at its foot */
   flex: 1 0 auto;
   box-sizing: border-box;
+}
+
+/* Side by side: exactly the pane's height, the two sides scroll on their own */
+.element-detail.split {
+  flex: 1 1 0;
+  min-height: 0;
 }
 
 /* ── head ── */
@@ -477,6 +717,180 @@ const contents = computed(() => {
 .icon-btn:hover {
   color: var(--primary-color);
   background: color-mix(in srgb, var(--primary-color) 10%, transparent);
+}
+
+/* ── body: details, and with a diagram the diagram on the right ── */
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+/* Side by side, each scrolling on its own; the pane no longer scrolls as a whole */
+.body.split {
+  flex-direction: row;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.body.split > .cards {
+  flex: 1 1 0;
+  min-width: 18rem;
+  overflow: auto;
+  padding-right: 0.25rem;
+}
+
+.diagram-panel {
+  flex: 1.4 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding-bottom: 0.75rem;
+}
+
+.diagram-panel > :deep(.cwm-diagram) {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 16rem;
+}
+
+.diagram-path {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: var(--cwm-fs-small, 0.72rem);
+  color: var(--text-color-secondary);
+}
+
+.diagram-path .sep {
+  font-size: 0.6rem;
+}
+
+.diagram-crumb {
+  padding: 0.05rem 0.35rem;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.diagram-crumb:hover {
+  color: var(--primary-color);
+  background: color-mix(in srgb, var(--primary-color) 8%, transparent);
+}
+
+.diagram-crumb.current {
+  font-weight: 600;
+  color: var(--text-color);
+}
+
+.diagram-crumb.picked {
+  color: var(--primary-color);
+  background: color-mix(in srgb, var(--primary-color) 12%, transparent);
+}
+
+.open-own {
+  margin-left: 0.5rem;
+  color: var(--primary-color);
+}
+
+.open-own i {
+  font-size: 0.6rem;
+}
+
+.diagram-hint {
+  margin-left: auto;
+  font-style: italic;
+}
+
+/* ── the diagram's plus menu (teleported to the page) ── */
+.add-menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+}
+
+.add-menu {
+  position: fixed;
+  min-width: 12rem;
+  max-height: 60vh;
+  overflow: auto;
+  padding: 0.3rem;
+  border: 1px solid var(--surface-border, #dee2e6);
+  border-radius: 8px;
+  background: var(--surface-overlay, var(--surface-card, #fff));
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.18);
+  font-size: var(--cwm-fs-text, 0.85rem);
+}
+
+.add-menu-head {
+  padding: 0.35rem 0.5rem 0.15rem;
+  font-size: var(--cwm-fs-small, 0.72rem);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-color-secondary);
+}
+
+.add-menu-feature {
+  padding: 0.15rem 0.5rem 0.05rem 0.75rem;
+  font-size: var(--cwm-fs-small, 0.72rem);
+  font-style: italic;
+  color: var(--text-color-secondary);
+}
+
+.add-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  width: 100%;
+  padding: 0.3rem 0.6rem 0.3rem 1rem;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  font: inherit;
+  color: var(--text-color);
+  text-align: left;
+  cursor: pointer;
+}
+
+.add-menu-item:hover {
+  color: var(--primary-color);
+  background: color-mix(in srgb, var(--primary-color) 8%, transparent);
+}
+
+.add-menu-item.more {
+  color: var(--text-color-secondary);
+}
+
+.add-menu-empty {
+  padding: 0.4rem 0.6rem;
+  color: var(--text-color-secondary);
+  font-style: italic;
+}
+
+.diagram-show {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.15rem 0.6rem;
+  border: 1px solid var(--surface-border, #dee2e6);
+  border-radius: 999px;
+  background: var(--surface-card, #fff);
+  font: inherit;
+  font-size: var(--cwm-fs-small, 0.72rem);
+  color: var(--text-color-secondary);
+  cursor: pointer;
+}
+
+.diagram-show:hover {
+  color: var(--primary-color);
+  border-color: var(--primary-color);
 }
 
 /* ── actions: at the foot of the pane, staying in sight while it scrolls ── */

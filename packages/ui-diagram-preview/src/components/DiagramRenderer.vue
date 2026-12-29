@@ -3,7 +3,7 @@
  * Read-only SVG diagram renderer with Pan/Zoom.
  * Simplified copy of DiagramViewComposer.vue — no node dragging.
  */
-import { ref, computed } from 'tsm:vue'
+import { ref, computed, nextTick } from 'tsm:vue'
 import type { EObject } from '@emfts/core'
 import type { ElkNode } from 'elkjs/lib/elk.bundled.js'
 import { usePanZoom } from '../diagram/usePanZoom'
@@ -26,6 +26,16 @@ const props = defineProps<{
   editable?: boolean
   /** The editor's tool: 'select' drags nodes, 'connect' draws a band from node to node, anything else reports clicks */
   tool?: string
+  /** Rows take clicks of their own (`navigateRow`, `openRow`); a row whose object is `highlightId` is marked */
+  selectableRows?: boolean
+  /**
+   * Names editable in place: the name of a node (rowObjId null) or row to
+   * edit, null where there is none. With it a double click edits the name
+   * (`rename`) instead of opening the object.
+   */
+  renameValue?: (nodeObj: EObject, rowObjId: string | null) => string | null
+  /** A small plus at a node's header and at each row, on hover: `add` */
+  addable?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -38,7 +48,66 @@ const emit = defineEmits<{
   (e: 'place', x: number, y: number, obj: EObject | null): void
   /** The connect tool was dragged from one node to another */
   (e: 'connect', source: EObject, target: EObject): void
+  /** With `selectableRows`: a click on a row - its row object id and the node's object */
+  (e: 'navigateRow', rowObjId: string, nodeObj: EObject): void
+  /** With `selectableRows`: a double click on a row */
+  (e: 'openRow', rowObjId: string, nodeObj: EObject): void
+  /** With `renameValue`: the new name of a node (rowObjId null) or row */
+  (e: 'rename', nodeObj: EObject, rowObjId: string | null, value: string): void
+  /** With `addable`: the plus of a node (rowObjId null) or row was clicked, at this point of the page */
+  (e: 'add', nodeObj: EObject, rowObjId: string | null, clientX: number, clientY: number): void
 }>()
+
+function onAdd(node: RNode, rowId: string | null, e: MouseEvent): void {
+  const ref = props.nodeIndex.get(node.id)
+  if (ref) emit('add', ref.obj, rowId, e.clientX, e.clientY)
+}
+
+/** The name being edited in place: over the node's header or the row, in diagram units */
+const renaming = ref<{ nodeId: string; rowId: string | null; x: number; y: number; w: number; h: number; value: string } | null>(null)
+const renameInput = ref<HTMLInputElement | null>(null)
+
+/** Starts editing the name of a node or one of its rows; false where there is nothing to edit */
+function startRename(node: RNode, rowId: string | null): boolean {
+  if (!props.renameValue || props.editable) return false
+  const ref = props.nodeIndex.get(node.id)
+  if (!ref) return false
+  const value = props.renameValue(ref.obj, rowId)
+  if (value == null) return false
+  let y = node.y
+  let h = HEADER_H
+  if (rowId) {
+    const item = node.items.find(i => i.type === 'row' && i.row.rowObjId === rowId)
+    if (!item) return false
+    y = node.y + HEADER_H + item.y
+    h = item.h
+  }
+  renaming.value = { nodeId: node.id, rowId, x: node.x, y, w: node.w, h, value }
+  nextTick(() => {
+    renameInput.value?.focus()
+    renameInput.value?.select()
+  })
+  return true
+}
+
+function finishRename(commit: boolean): void {
+  const r = renaming.value
+  if (!r) return
+  renaming.value = null
+  if (!commit) return
+  const ref = props.nodeIndex.get(r.nodeId)
+  if (ref) emit('rename', ref.obj, r.rowId, r.value)
+}
+
+function onRowClick(node: RNode, item: LayoutItem, open: boolean): void {
+  if (item.type !== 'row') return
+  if (suppressClick) { suppressClick = false; return }
+  const ref = props.nodeIndex.get(node.id)
+  if (!ref) return
+  if (open && startRename(node, item.row.rowObjId)) return
+  if (open) emit('openRow', item.row.rowObjId, ref.obj)
+  else emit('navigateRow', item.row.rowObjId, ref.obj)
+}
 
 function onNodeClick(node: RNode, e?: MouseEvent) {
   if (suppressClick) { suppressClick = false; return }
@@ -54,6 +123,7 @@ function onNodeClick(node: RNode, e?: MouseEvent) {
 }
 
 function onNodeOpen(node: RNode) {
+  if (startRename(node, null)) return
   const ref = props.nodeIndex.get(node.id)
   if (ref) emit('open', ref.obj)
 }
@@ -110,7 +180,11 @@ function onNodePointerDown(node: RNode, e: PointerEvent): void {
   capturePointer(e)
 }
 
+/** What the pointer went down on - the pan captures the pointer, so the click lands on the svg, not there */
+let downTarget: Element | null = null
+
 function onSvgPointerDown(e: PointerEvent): void {
+  downTarget = e.target instanceof Element ? e.target : null
   if (e.button === 0 || e.button === 1) panStart = { x: e.clientX, y: e.clientY }
   onPanStart(e)
 }
@@ -180,9 +254,34 @@ function onSvgPointerCancel(): void {
 }
 
 /** A click on the ground, or on a node while a tool other than select is active */
+/**
+ * A click the pan's pointer capture took from a node or row: hand it to
+ * them as if it had reached them. True when there was one.
+ */
+function clickOnDownTarget(open: boolean, e?: MouseEvent): boolean {
+  const nodeEl = downTarget?.closest?.('[data-node-id]')
+  if (!nodeEl) return false
+  const node = nodes.value.find(n => n.id === nodeEl.getAttribute('data-node-id'))
+  if (!node) return false
+  const rowId = downTarget?.closest?.('[data-row-id]')?.getAttribute('data-row-id')
+  // The plus: a click adds, a double click does nothing more
+  if (downTarget?.closest?.('[data-add]')) {
+    if (!open && e) onAdd(node, rowId ?? null, e)
+    return true
+  }
+  const item = rowId ? node.items.find(i => i.type === 'row' && i.row.rowObjId === rowId) : undefined
+  if (item && props.selectableRows) onRowClick(node, item, open)
+  else if (open) onNodeOpen(node)
+  else onNodeClick(node)
+  return true
+}
+
 function onSvgClick(e: MouseEvent): void {
   if (suppressClick) { suppressClick = false; return }
-  if (!props.editable) return
+  if (!props.editable) {
+    clickOnDownTarget(false, e)
+    return
+  }
   const p = diagramPoint(e)
   const n = nodeAt(p.x, p.y)
   emit('place', p.x, p.y, n ? props.nodeIndex.get(n.id)?.obj ?? null : null)
@@ -761,7 +860,9 @@ const hoverRelated = computed(() => {
 
 /** Whether the row (by its object) in the node is an end of the hovered edge */
 function rowHighlighted(nodeId: string, rowObjId: string | undefined): boolean {
-  return !!rowObjId && !!hoverRelated.value?.rows.has(`${nodeId}|${rowObjId}`)
+  if (!rowObjId) return false
+  if (props.selectableRows && props.highlightId && rowObjId === props.highlightId) return true
+  return !!hoverRelated.value?.rows.has(`${nodeId}|${rowObjId}`)
 }
 
 const NOTE_COLS = 36
@@ -870,6 +971,7 @@ defineExpose({ fitToContent, view })
     @pointercancel="onSvgPointerCancel"
     @lostpointercapture="onSvgPointerCancel"
     @click="onSvgClick"
+    @dblclick="!editable && clickOnDownTarget(true)"
   >
     <defs>
       <marker id="mk-inherit" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="14"
@@ -920,6 +1022,13 @@ defineExpose({ fitToContent, view })
         <rect class="header" x="0" y="0" :width="node.w" :height="HEADER_H" rx="4" ry="4"
           :style="{ fill: node.headerColor, fillOpacity: 0.16 }" />
         <line x1="0" :y1="HEADER_H" :x2="node.w" :y2="HEADER_H" class="header-rule" :style="{ stroke: node.headerColor }" />
+        <!-- The plus: what can go into the node -->
+        <g v-if="addable && !editable" class="add-btn" data-add="" :transform="`translate(${node.w}, ${HEADER_H / 2})`"
+          @click.stop="onAdd(node, null, $event)" @dblclick.stop>
+          <title>Hinzufügen …</title>
+          <circle r="8" />
+          <text y="4" text-anchor="middle">+</text>
+        </g>
         <text v-if="node.icon" x="11" y="22" class="type-icon" :style="{ fill: node.headerColor }">{{ node.icon }}</text>
         <template v-if="node.subtitle">
           <text :x="node.icon ? 28 : 10" y="15" class="title-dark" :class="{ italic: node.italic }">{{ node.name }}</text>
@@ -986,6 +1095,13 @@ defineExpose({ fitToContent, view })
         <rect class="header" x="0" y="0" :width="node.w" :height="HEADER_H" rx="4" ry="4"
           :style="{ fill: node.headerColor, fillOpacity: 0.16 }" />
         <line x1="0" :y1="HEADER_H" :x2="node.w" :y2="HEADER_H" class="header-rule" :style="{ stroke: node.headerColor }" />
+        <!-- The plus: what can go into the node -->
+        <g v-if="addable && !editable" class="add-btn" data-add="" :transform="`translate(${node.w}, ${HEADER_H / 2})`"
+          @click.stop="onAdd(node, null, $event)" @dblclick.stop>
+          <title>Hinzufügen …</title>
+          <circle r="8" />
+          <text y="4" text-anchor="middle">+</text>
+        </g>
         <!-- A dot where a note hangs: the node has a remark -->
         <circle v-if="node.note" :cx="node.w" cy="0" r="3.5" class="note-dot" />
         <text v-if="node.icon" x="11" y="22" class="type-icon" :style="{ fill: node.headerColor }">{{ node.icon }}</text>
@@ -1009,7 +1125,7 @@ defineExpose({ fitToContent, view })
           <text x="-13" y="2" text-anchor="middle">main</text>
         </g>
 
-        <g v-for="(item, idx) in node.items" :key="idx" :transform="`translate(0, ${HEADER_H + item.y})`">
+        <g v-for="(item, idx) in node.items" :key="idx" class="item" :transform="`translate(0, ${HEADER_H + item.y})`">
           <template v-if="item.type === 'title'">
             <line v-if="item.sep" x1="0" y1="0" :x2="node.w" y2="0" class="compartment-sep" />
             <rect x="1" y="0" :width="node.w - 2" :height="item.h" class="section-band"
@@ -1046,6 +1162,20 @@ defineExpose({ fitToContent, view })
               <text :x="nodeColsMap.get(node.id)!.badgeStart + bi * 13 + 5.5" y="13" text-anchor="middle" class="flag-text">{{ b }}</text>
             </g>
             <text v-if="item.row.marker" :x="nodeColsMap.get(node.id)!.markerX" y="15" text-anchor="middle" class="ref-marker">{{ item.row.marker === 'diamond' ? '\u25C6' : '\u203A' }}</text>
+            <!-- Selectable rows: over the row's texts, so a click anywhere on it picks the row's object -->
+            <rect v-if="selectableRows && item.row.rowObjId" x="1" y="0" :width="node.w - 2" :height="item.h" class="row-hit row-select" :data-row-id="item.row.rowObjId"
+              @click.stop="onRowClick(node, item, false)" @dblclick.stop="onRowClick(node, item, true)"
+              @mouseenter="item.row.note && enterRow(node, item)" @mouseleave="hoveredRow = null" />
+            <!-- The plus of a row: what can go beside it (or into it); right of the node, clear of the remark dot on its edge -->
+            <g v-if="addable && !editable && item.row.rowObjId" class="add-btn row-add"
+              data-add="" :data-row-id="item.row.rowObjId" :transform="`translate(${node.w + 12}, ${item.h / 2})`"
+              @click.stop="onAdd(node, item.row.rowObjId, $event)" @dblclick.stop>
+              <title>Hinzufügen …</title>
+              <!-- Bridges the gap to the row, so the plus stays while the mouse moves over to it -->
+              <rect x="-12" :y="-item.h / 2" width="20" :height="item.h" class="add-bridge" />
+              <circle r="7" />
+              <text y="3.5" text-anchor="middle">+</text>
+            </g>
           </template>
         </g>
 
@@ -1083,6 +1213,23 @@ defineExpose({ fitToContent, view })
           </text>
         </g>
       </g>
+
+      <!-- A name edited in place, over the node's header or the row -->
+      <foreignObject v-if="renaming" :x="renaming.x" :y="renaming.y" :width="Math.max(renaming.w, 160)" :height="renaming.h" class="rename">
+        <input
+          ref="renameInput"
+          v-model="renaming.value"
+          class="rename-input"
+          aria-label="Name"
+          @keydown.enter.prevent="finishRename(true)"
+          @keydown.esc.prevent="finishRename(false)"
+          @blur="finishRename(true)"
+          @pointerdown.stop
+          @click.stop
+          @dblclick.stop
+          @wheel.stop
+        />
+      </foreignObject>
 
       <!-- the connect tool's band, from the node it started at to the pointer -->
       <line v-if="connecting && bandStart" :x1="bandStart.x" :y1="bandStart.y" :x2="connecting.x" :y2="connecting.y" class="connect-band" />
@@ -1161,6 +1308,30 @@ defineExpose({ fitToContent, view })
 .edge.related .edge-line { stroke-width: 2.2; }
 .edge-hit { fill: none; stroke: transparent; stroke-width: 12; pointer-events: stroke; }
 .row-hit { fill: transparent; pointer-events: all; }
+.row-select { cursor: pointer; }
+/* The plus: only on hover of its node or row */
+.add-btn { cursor: pointer; opacity: 0; transition: opacity 0.12s; }
+.node:hover > .add-btn,
+.item:hover > .add-btn { opacity: 1; }
+.add-btn circle { fill: var(--diagram-highlight); stroke: var(--diagram-surface, #fff); stroke-width: 1.5; }
+.add-bridge { fill: transparent; }
+.add-btn text { fill: #fff; font-size: 12px; font-weight: 700; pointer-events: none; }
+.add-btn:hover circle { filter: brightness(1.15); }
+.rename-input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: 0 8px;
+  border: 2px solid var(--diagram-highlight);
+  border-radius: 4px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--diagram-text, inherit);
+  background: var(--diagram-surface, #fff);
+  outline: none;
+}
+.row-select:hover { fill: color-mix(in srgb, var(--diagram-highlight) 10%, transparent); }
 /* Marks an element with a remark, where its note will hang */
 .note-dot { fill: #f59e0b; stroke: var(--diagram-surface); stroke-width: 1; pointer-events: none; }
 .note { pointer-events: none; }

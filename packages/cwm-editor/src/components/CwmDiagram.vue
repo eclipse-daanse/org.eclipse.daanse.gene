@@ -15,9 +15,25 @@ const props = defineProps<{
   fill?: boolean
   /** The object marked as main object; none = the diagram's own object */
   highlight?: any
+  /** Rows (columns, attributes …) are picked on their own and marked when they are `highlight` */
+  selectableRows?: boolean
+  /** The name of an object to edit in place with a double click; null where it has none */
+  nameOf?: (object: any) => string | null
+  /** A plus at each node and row: `add` with its object and where it was clicked */
+  addable?: boolean
 }>()
 
-const emit = defineEmits<{ select: [object: any]; open: [object: any] }>()
+const emit = defineEmits<{ select: [object: any]; open: [object: any]; rename: [object: any, value: string]; add: [object: any, row: boolean, x: number, y: number] }>()
+
+/** The object a row stands for: found under the node's object by its id; the node's own row stands for the node */
+function rowObject(rowObjId: string, nodeObj: any): any {
+  const owner = toRaw(nodeObj)
+  if (!rowObjId.includes('::')) {
+    const all = owner?.eAllContents?.()
+    for (const x of all ? [...all] : []) if (nodeId(x) === rowObjId) return x
+  }
+  return owner
+}
 
 const definition = shallowRef<any | null>(null)
 const loading = ref(true)
@@ -137,8 +153,15 @@ onBeforeUnmount(() => resizeObserver?.disconnect())
       :port-node-map="portNodeMap"
       :highlight-id="highlightId"
       :wheel-zoom-needs-modifier="!fill"
+      :selectable-rows="selectableRows"
+      :rename-value="nameOf ? (n: any, id: string | null) => nameOf!(id ? rowObject(id, n) : toRaw(n)) : undefined"
       @navigate="o => emit('select', o)"
       @open="o => emit('open', o)"
+      @navigate-row="(id: string, n: any) => emit('select', rowObject(id, n))"
+      @open-row="(id: string, n: any) => emit('open', rowObject(id, n))"
+      :addable="addable"
+      @add="(n: any, id: string | null, x: number, y: number) => emit('add', id ? rowObject(id, n) : toRaw(n), !!id, x, y)"
+      @rename="(n: any, id: string | null, v: string) => emit('rename', id ? rowObject(id, n) : toRaw(n), v)"
     />
   </div>
 </template>
