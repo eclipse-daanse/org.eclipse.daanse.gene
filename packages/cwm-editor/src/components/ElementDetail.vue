@@ -14,7 +14,7 @@
  *
  * Test id: `cwm.Editor.ElementDetail`.
  */
-import { computed, inject, nextTick, ref, shallowRef, toRaw, watch } from 'tsm:vue'
+import { computed, inject, nextTick, onBeforeUnmount, ref, shallowRef, toRaw, watch } from 'tsm:vue'
 import { CWM_EDITING } from '../composables/editing'
 import { hasDiagram } from '../composables/diagrams'
 import { displayName, parentOf, pathTo, shownByTable } from '../composables/contextView'
@@ -161,6 +161,21 @@ function renameInDiagram(x: any, value: string): void {
   editing.change(() => setAttributeFromText(toRaw(x), f, v))
   editing.validate(toRaw(x))
 }
+/** The diagram over the whole window; Esc returns it beside the details */
+const diagramFull = ref(false)
+function onFullKey(e: KeyboardEvent): void {
+  if (e.key === 'Escape' && !addMenu.value && !renamingInDiagram()) diagramFull.value = false
+}
+/** An in-place name editor takes its own Esc */
+function renamingInDiagram(): boolean {
+  return !!document.activeElement?.classList?.contains('rename-input')
+}
+watch(diagramFull, full => {
+  if (full) document.addEventListener('keydown', onFullKey)
+  else document.removeEventListener('keydown', onFullKey)
+})
+onBeforeUnmount(() => document.removeEventListener('keydown', onFullKey))
+
 /** Hidden by hand, the diagram stays hidden for the next elements too */
 const diagramHidden = ref(false)
 const showsDiagram = computed(() => drawable.value && !diagramHidden.value && !!diagramRoot.value)
@@ -443,7 +458,9 @@ const contents = computed(() => {
         </section>
       </div>
 
-      <section v-if="showsDiagram" class="diagram-panel" :data-testid="`${id}.Diagram`">
+      <!-- Vollbild leaves the pane for the page, as the rows' diagrams do -->
+      <Teleport to="body" :disabled="!diagramFull">
+      <section v-if="showsDiagram" class="diagram-panel" :class="{ full: diagramFull }" :data-testid="`${id}.Diagram`">
         <nav class="diagram-path" aria-label="Diagramm">
           <i class="pi pi-sitemap"></i>
           <template v-for="(p, n) in diagramPath" :key="n">
@@ -460,11 +477,20 @@ const contents = computed(() => {
             <i class="pi pi-arrow-right"></i> Diagramm von {{ name }}
           </button>
           <span class="diagram-hint">Klick wählt · Doppelklick benennt um</span>
-          <button type="button" class="icon-btn" title="Diagramm ausblenden" :data-testid="`${id}.Diagram.Hide`" @click="diagramHidden = true"><i class="pi pi-times"></i></button>
+          <button
+            type="button"
+            class="icon-btn"
+            :title="diagramFull ? 'Zurück neben die Details (Esc)' : 'Auf das ganze Fenster vergrößern'"
+            :aria-pressed="diagramFull"
+            :data-testid="`${id}.Diagram.Full`"
+            @click="diagramFull = !diagramFull"
+          ><i :class="diagramFull ? 'pi pi-window-minimize' : 'pi pi-window-maximize'"></i></button>
+          <button v-if="!diagramFull" type="button" class="icon-btn" title="Diagramm ausblenden" :data-testid="`${id}.Diagram.Hide`" @click="diagramHidden = true"><i class="pi pi-times"></i></button>
         </nav>
-        <CwmDiagram :object="diagramRoot" :highlight="o" fill selectable-rows :name-of="nameOf" addable @add="openAddMenu" @select="pickInDiagram" @open="openInDiagram" @rename="renameInDiagram" />
+        <CwmDiagram :object="diagramRoot" :highlight="o" fill navigator selectable-rows :name-of="nameOf" addable @add="openAddMenu" @select="pickInDiagram" @open="openInDiagram" @rename="renameInDiagram" />
       </section>
-      <button v-else-if="drawable" type="button" class="diagram-show" :data-testid="`${id}.Diagram.Show`" @click="diagramHidden = false"><i class="pi pi-sitemap"></i> Diagramm</button>
+      </Teleport>
+      <button v-if="drawable && !showsDiagram" type="button" class="diagram-show" :data-testid="`${id}.Diagram.Show`" @click="diagramHidden = false"><i class="pi pi-sitemap"></i> Diagramm</button>
     </div>
 
     <div v-if="childTarget || siblingTarget" class="actions" :data-testid="`${id}.Actions`">
@@ -811,7 +837,18 @@ const contents = computed(() => {
 .add-menu-backdrop {
   position: fixed;
   inset: 0;
+  /* Above the diagram in Vollbild */
+  z-index: 1100;
+}
+
+/* Vollbild: over the whole window, path on top, the diagram fills the rest */
+.diagram-panel.full {
+  position: fixed;
+  inset: 0;
   z-index: 1000;
+  padding: 0.5rem 0.75rem 0.75rem;
+  background: var(--surface-ground, #f8f9fa);
+  font-size: 0.85rem;
 }
 
 .add-menu {

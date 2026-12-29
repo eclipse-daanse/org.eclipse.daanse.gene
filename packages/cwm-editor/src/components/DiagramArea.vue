@@ -57,7 +57,7 @@ function select(o: any): void {
       >{{ shown ? 'ausblenden' : 'anzeigen' }}</button>
     </div>
     <div v-if="drawing" class="canvas">
-      <CwmDiagram :object="object" :fill="expanded" @select="select" />
+      <CwmDiagram :object="object" :fill="expanded" :navigator="expanded" @select="select" />
     </div>
     <button
       type="button"

@@ -21,6 +21,8 @@ const props = defineProps<{
   nameOf?: (object: any) => string | null
   /** A plus at each node and row: `add` with its object and where it was clicked */
   addable?: boolean
+  /** Zoom buttons and an overview map of where the view is in the diagram (Vollbild) */
+  navigator?: boolean
 }>()
 
 const emit = defineEmits<{ select: [object: any]; open: [object: any]; rename: [object: any, value: string]; add: [object: any, row: boolean, x: number, y: number] }>()
@@ -73,45 +75,121 @@ const sizeStyle = computed(() => {
   return { aspectRatio: `${g.width} / ${g.height}`, height: 'auto' }
 })
 
+/** Every node of the laid-out graph in diagram units, containers before what they hold */
+const nodeRects = computed(() => {
+  const out: { x: number; y: number; w: number; h: number; depth: number }[] = []
+  const walk = (parent: any, offX: number, offY: number, depth: number) => {
+    for (const c of parent.children ?? []) {
+      const x = offX + (c.x ?? 0)
+      const y = offY + (c.y ?? 0)
+      out.push({ x, y, w: c.width ?? 0, h: c.height ?? 0, depth })
+      walk(c, x, y, depth + 1)
+    }
+  }
+  if (laidOut.value) walk(laidOut.value, 0, 0, 0)
+  return out
+})
+
+/** The graph's extent with a margin all round, so nothing touches the edge */
+const bounds = computed(() => {
+  const list = nodeRects.value
+  if (!list.length) return null
+  const pad = 24
+  const minX = Math.min(...list.map(r => r.x))
+  const minY = Math.min(...list.map(r => r.y))
+  const maxX = Math.max(...list.map(r => r.x + r.w))
+  const maxY = Math.max(...list.map(r => r.y + r.h))
+  return { x: minX - pad, y: minY - pad, w: maxX - minX + 2 * pad, h: maxY - minY + 2 * pad }
+})
+
 /* Fit the whole graph into the area - once it is laid out and shown, and again when the area changes size (Vollbild) */
 async function fit(): Promise<void> {
   if (!laidOut.value || layoutPending.value) return
   await nextTick()
   // Wait until the renderer has drawn the graph and the area has its size
   await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-  const g = laidOut.value
-  if (!g || layoutPending.value) return
+  if (!laidOut.value || layoutPending.value) return
   const r = renderer.value
   const el = container.value
-  if (!r || !el || el.clientWidth === 0) return
-  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity
-  const walk = (parent: any, offX: number, offY: number) => {
-    for (const c of parent.children ?? []) {
-      const x = offX + (c.x ?? 0)
-      const y = offY + (c.y ?? 0)
-      minX = Math.min(minX, x)
-      minY = Math.min(minY, y)
-      maxX = Math.max(maxX, x + (c.width ?? 0))
-      maxY = Math.max(maxY, y + (c.height ?? 0))
-      walk(c, x, y)
-    }
-  }
-  walk(g, 0, 0)
-  if (minX === Infinity) return
-  // A margin all round, so nothing touches the edge
-  const pad = 24
-  r.fitToContent(
-    { x: minX - pad, y: minY - pad, w: maxX - minX + 2 * pad, h: maxY - minY + 2 * pad },
-    el.clientWidth,
-    el.clientHeight
-  )
+  const b = bounds.value
+  if (!r || !el || el.clientWidth === 0 || !b) return
+  r.fitToContent(b, el.clientWidth, el.clientHeight)
+}
+
+/* ── navigator: zoom buttons and the overview map ── */
+
+/** The area's size, for the view's frame in the map */
+const areaSize = ref({ w: 0, h: 0 })
+
+/** The renderer's view (pan and scale) - reactive */
+const view = computed<{ x: number; y: number; scale: number } | null>(() => renderer.value?.view ?? null)
+
+const zoomPercent = computed(() => Math.round((view.value?.scale ?? 1) * 100))
+
+/** Zoom around the area's centre */
+function zoomTo(scale: number): void {
+  const v = view.value
+  if (!v) return
+  const s = Math.max(0.1, Math.min(5, scale))
+  const cx = areaSize.value.w / 2
+  const cy = areaSize.value.h / 2
+  v.x = cx - (cx - v.x) * (s / v.scale)
+  v.y = cy - (cy - v.y) * (s / v.scale)
+  v.scale = s
+}
+
+/** The part of the diagram in sight, in diagram units */
+const viewFrame = computed(() => {
+  const v = view.value
+  if (!v || !areaSize.value.w) return null
+  return { x: -v.x / v.scale, y: -v.y / v.scale, w: areaSize.value.w / v.scale, h: areaSize.value.h / v.scale }
+})
+
+/** The map only helps while part of the diagram is out of sight */
+const allInSight = computed(() => {
+  const f = viewFrame.value
+  const b = bounds.value
+  if (!f || !b) return true
+  const tol = 2
+  return f.x <= b.x + tol && f.y <= b.y + tol && f.x + f.w >= b.x + b.w - tol && f.y + f.h >= b.y + b.h - tol
+})
+
+const minimap = ref<SVGSVGElement | null>(null)
+let mapDragging = false
+
+/** Centres the view on the point of the map under the pointer */
+function centreOnMap(e: PointerEvent): void {
+  const svg = minimap.value
+  const v = view.value
+  const m = svg?.getScreenCTM()
+  if (!svg || !v || !m) return
+  const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse())
+  v.x = areaSize.value.w / 2 - p.x * v.scale
+  v.y = areaSize.value.h / 2 - p.y * v.scale
+}
+
+function onMapDown(e: PointerEvent): void {
+  mapDragging = true
+  ;(e.currentTarget as Element).setPointerCapture?.(e.pointerId)
+  centreOnMap(e)
+}
+
+function onMapMove(e: PointerEvent): void {
+  if (mapDragging) centreOnMap(e)
+}
+
+function onMapUp(): void {
+  mapDragging = false
 }
 
 watch([laidOut, layoutPending, renderVersion], () => { void fit() })
 
 let resizeObserver: ResizeObserver | null = null
 onMounted(() => {
-  resizeObserver = new ResizeObserver(() => { void fit() })
+  resizeObserver = new ResizeObserver(() => {
+    if (container.value) areaSize.value = { w: container.value.clientWidth, h: container.value.clientHeight }
+    void fit()
+  })
   if (container.value) resizeObserver.observe(container.value)
 })
 onBeforeUnmount(() => resizeObserver?.disconnect())
@@ -163,10 +241,112 @@ onBeforeUnmount(() => resizeObserver?.disconnect())
       @add="(n: any, id: string | null, x: number, y: number) => emit('add', id ? rowObject(id, n) : toRaw(n), !!id, x, y)"
       @rename="(n: any, id: string | null, v: string) => emit('rename', id ? rowObject(id, n) : toRaw(n), v)"
     />
+    <!-- Bottom right: the overview map (while part of the diagram is out of sight), the zoom buttons below it -->
+    <div v-if="navigator && !loading && !layoutPending && !layoutError && bounds" class="navigator" data-testid="cwm.Editor.Diagram.Navigator">
+      <svg
+        v-if="!allInSight"
+        ref="minimap"
+        class="minimap"
+        :viewBox="`${bounds.x} ${bounds.y} ${bounds.w} ${bounds.h}`"
+        preserveAspectRatio="xMidYMid meet"
+        aria-label="Übersicht - klicken oder ziehen verschiebt die Ansicht"
+        data-testid="cwm.Editor.Diagram.Minimap"
+        @pointerdown="onMapDown"
+        @pointermove="onMapMove"
+        @pointerup="onMapUp"
+        @pointercancel="onMapUp"
+      >
+        <rect v-for="(r, i) in nodeRects" :key="i" :x="r.x" :y="r.y" :width="r.w" :height="r.h" class="map-node" :class="{ inner: r.depth > 0 }" />
+        <rect v-if="viewFrame" :x="viewFrame.x" :y="viewFrame.y" :width="viewFrame.w" :height="viewFrame.h" class="map-view" vector-effect="non-scaling-stroke" />
+      </svg>
+      <div class="zoom" role="group" aria-label="Zoom">
+        <button type="button" title="Verkleinern" data-testid="cwm.Editor.Diagram.ZoomOut" @click="zoomTo((view?.scale ?? 1) / 1.25)"><i class="pi pi-minus"></i></button>
+        <button type="button" class="percent" title="Auf 100 %" data-testid="cwm.Editor.Diagram.Zoom100" @click="zoomTo(1)">{{ zoomPercent }} %</button>
+        <button type="button" title="Vergrößern" data-testid="cwm.Editor.Diagram.ZoomIn" @click="zoomTo((view?.scale ?? 1) * 1.25)"><i class="pi pi-plus"></i></button>
+        <button type="button" title="Alles zeigen" data-testid="cwm.Editor.Diagram.Fit" @click="fit()"><i class="pi pi-expand"></i></button>
+      </div>
+    </div>
   </div>
 </template>
 
 <style scoped>
+.navigator {
+  position: absolute;
+  right: 0.75rem;
+  bottom: 0.75rem;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.4rem;
+}
+
+.zoom {
+  display: flex;
+  border: 1px solid var(--surface-border);
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--surface-card, var(--surface-ground));
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.12);
+}
+
+.zoom button {
+  min-width: 1.9rem;
+  height: 1.7rem;
+  padding: 0 0.4rem;
+  border: none;
+  border-right: 1px solid var(--surface-border);
+  background: none;
+  font: inherit;
+  font-size: 0.72rem;
+  color: var(--text-color);
+  cursor: pointer;
+}
+
+.zoom button:last-child {
+  border-right: none;
+}
+
+.zoom button:hover {
+  color: var(--primary-color);
+  background: color-mix(in srgb, var(--primary-color) 8%, transparent);
+}
+
+.zoom button i {
+  font-size: 0.7rem;
+}
+
+.zoom .percent {
+  min-width: 3.2rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.minimap {
+  width: 200px;
+  height: 130px;
+  border: 1px solid var(--surface-border);
+  border-radius: 6px;
+  background: var(--surface-card, var(--surface-ground));
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.12);
+  cursor: pointer;
+  touch-action: none;
+}
+
+.map-node {
+  fill: color-mix(in srgb, var(--text-color) 14%, transparent);
+  stroke: none;
+}
+
+.map-node.inner {
+  fill: color-mix(in srgb, var(--text-color) 22%, transparent);
+}
+
+.map-view {
+  fill: color-mix(in srgb, var(--primary-color) 12%, transparent);
+  stroke: var(--primary-color);
+  stroke-width: 1.5;
+}
+
 .cwm-diagram {
   position: relative;
   width: 100%;
