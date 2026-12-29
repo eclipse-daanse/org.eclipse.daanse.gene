@@ -385,26 +385,6 @@
           </steps>
         </links>
       </compartments>
-      <compartments title="TRIGGERS" color="#22c55e">
-        <when kind="SWITCH" switch="triggers" value="INLINE,BOTH"/>
-        <rowsFrom>
-          <steps inverse="true">
-            <feature href="http://www.omg.org/spec/CWM/1.1/resource/relational#//Trigger/table"/>
-          </steps>
-        </rowsFrom>
-        <labelFeature href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//ModelElement/name"/>
-        <detail upperCase="true">
-          <parts>
-            <feature href="http://www.omg.org/spec/CWM/1.1/resource/relational#//Trigger/conditionTiming"/>
-          </parts>
-          <parts>
-            <feature href="http://www.omg.org/spec/CWM/1.1/resource/relational#//Trigger/eventManipulation"/>
-          </parts>
-          <parts>
-            <feature href="http://www.omg.org/spec/CWM/1.1/resource/relational#//Trigger/actionOrientation"/>
-          </parts>
-        </detail>
-      </compartments>
       <compartments title="DEFAULTS" color="#94a3b8">
         <when kind="SWITCH" switch="defaults"/>
         <rowsFrom>
@@ -425,6 +405,26 @@
           <feature href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//Expression/body"/>
         </label>
         <detailFeature href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//ModelElement/name"/>
+      </compartments>
+      <compartments title="TRIGGERS" color="#22c55e">
+        <when kind="SWITCH" switch="triggers" value="INLINE,BOTH"/>
+        <rowsFrom>
+          <steps inverse="true">
+            <feature href="http://www.omg.org/spec/CWM/1.1/resource/relational#//Trigger/table"/>
+          </steps>
+        </rowsFrom>
+        <labelFeature href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//ModelElement/name"/>
+        <detail upperCase="true">
+          <parts>
+            <feature href="http://www.omg.org/spec/CWM/1.1/resource/relational#//Trigger/conditionTiming"/>
+          </parts>
+          <parts>
+            <feature href="http://www.omg.org/spec/CWM/1.1/resource/relational#//Trigger/eventManipulation"/>
+          </parts>
+          <parts>
+            <feature href="http://www.omg.org/spec/CWM/1.1/resource/relational#//Trigger/actionOrientation"/>
+          </parts>
+        </detail>
       </compartments>
     </children>
     <children name="ViewNode" stereotype="View" icon="◫">
@@ -873,26 +873,6 @@
             </steps>
           </links>
         </compartments>
-        <compartments title="TRIGGERS" color="#22c55e">
-          <when kind="SWITCH" switch="triggers" value="INLINE,BOTH"/>
-          <rowsFrom>
-            <steps inverse="true">
-              <feature href="http://www.omg.org/spec/CWM/1.1/resource/relational#//Trigger/table"/>
-            </steps>
-          </rowsFrom>
-          <labelFeature href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//ModelElement/name"/>
-          <detail upperCase="true">
-            <parts>
-              <feature href="http://www.omg.org/spec/CWM/1.1/resource/relational#//Trigger/conditionTiming"/>
-            </parts>
-            <parts>
-              <feature href="http://www.omg.org/spec/CWM/1.1/resource/relational#//Trigger/eventManipulation"/>
-            </parts>
-            <parts>
-              <feature href="http://www.omg.org/spec/CWM/1.1/resource/relational#//Trigger/actionOrientation"/>
-            </parts>
-          </detail>
-        </compartments>
         <compartments title="DEFAULTS" color="#94a3b8">
           <when kind="SWITCH" switch="defaults"/>
           <rowsFrom>
@@ -913,6 +893,26 @@
             <feature href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//Expression/body"/>
           </label>
           <detailFeature href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//ModelElement/name"/>
+        </compartments>
+        <compartments title="TRIGGERS" color="#22c55e">
+          <when kind="SWITCH" switch="triggers" value="INLINE,BOTH"/>
+          <rowsFrom>
+            <steps inverse="true">
+              <feature href="http://www.omg.org/spec/CWM/1.1/resource/relational#//Trigger/table"/>
+            </steps>
+          </rowsFrom>
+          <labelFeature href="http://www.omg.org/spec/CWM/1.1/objectmodel/core#//ModelElement/name"/>
+          <detail upperCase="true">
+            <parts>
+              <feature href="http://www.omg.org/spec/CWM/1.1/resource/relational#//Trigger/conditionTiming"/>
+            </parts>
+            <parts>
+              <feature href="http://www.omg.org/spec/CWM/1.1/resource/relational#//Trigger/eventManipulation"/>
+            </parts>
+            <parts>
+              <feature href="http://www.omg.org/spec/CWM/1.1/resource/relational#//Trigger/actionOrientation"/>
+            </parts>
+          </detail>
         </compartments>
       </children>
       <children name="ViewNode" stereotype="View" icon="◫">
