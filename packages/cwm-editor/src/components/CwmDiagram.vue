@@ -182,7 +182,17 @@ function onMapUp(): void {
   mapDragging = false
 }
 
-watch([laidOut, layoutPending, renderVersion], () => { void fit() })
+/*
+ * Fitted once per diagram: an edit (a new name, a new column) lays the graph
+ * out anew but keeps the zoom and place the user chose
+ */
+let fitted = false
+watch(() => [toRaw(props.object), definition.value, chosen.value], () => { fitted = false })
+watch([laidOut, layoutPending], () => {
+  if (fitted || !laidOut.value || layoutPending.value) return
+  fitted = true
+  void fit()
+})
 
 let resizeObserver: ResizeObserver | null = null
 onMounted(() => {

@@ -70,6 +70,12 @@ export interface ElkLayout {
   layoutError: Ref<string>
 }
 
+/** Whether the notification changed an attribute - its text may need more or less room */
+function changesText(notification: Notification): boolean {
+  const feature = notification.getFeature?.() as { eClass?: () => { getName?: () => string } } | null
+  return feature?.eClass?.()?.getName?.() === 'EAttribute'
+}
+
 export function useElkLayout(
   model: Ref<EObject | null>,
   /** The diagram root - or several, for a focus diagram spanning top-level containers */
@@ -97,7 +103,8 @@ export function useElkLayout(
     notifyChanged(notification: Notification): void {
       super.notifyChanged(notification)
       if (notification.isTouch()) return
-      if (STRUCTURAL.has(notification.getEventType())) layoutVersion.value++
+      // A changed attribute (a name, a type) can change a node's width: laid out anew, not only redrawn
+      if (STRUCTURAL.has(notification.getEventType()) || changesText(notification)) layoutVersion.value++
       else renderVersion.value++
     }
   }

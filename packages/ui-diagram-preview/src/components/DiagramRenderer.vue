@@ -63,6 +63,43 @@ function onAdd(node: RNode, rowId: string | null, e: MouseEvent): void {
   if (ref) emit('add', ref.obj, rowId, e.clientX, e.clientY)
 }
 
+/* ── long names: cut with "…" to the node's width (the full name in the tooltip) ── */
+
+let measureCtx: CanvasRenderingContext2D | null | undefined
+const fitCache = new Map<string, string>()
+
+/** text, as long as it fits into maxW in the given font, else shortened and ended with "…" */
+function fitText(text: string, maxW: number, font: string): string {
+  if (!text || maxW <= 0) return text
+  const key = `${font}|${maxW}|${text}`
+  const hit = fitCache.get(key)
+  if (hit !== undefined) return hit
+  if (measureCtx === undefined) measureCtx = document.createElement('canvas').getContext('2d')
+  const ctx = measureCtx
+  if (!ctx) return text
+  ctx.font = font
+  let out = text
+  if (ctx.measureText(text).width > maxW) {
+    let lo = 0
+    let hi = text.length - 1
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1
+      if (ctx.measureText(text.slice(0, mid) + '…').width <= maxW) lo = mid
+      else hi = mid - 1
+    }
+    out = text.slice(0, lo).trimEnd() + '…'
+  }
+  if (fitCache.size > 2000) fitCache.clear()
+  fitCache.set(key, out)
+  return out
+}
+
+/** A node's name in its header, cut to the node's width */
+function fitTitle(node: RNode): string {
+  const x = node.icon ? 28 : 10
+  return fitText(node.name, node.w - x - 8, `${node.italic ? 'italic ' : ''}600 13px sans-serif`)
+}
+
 /** The name being edited in place: over the node's header or the row, in diagram units */
 const renaming = ref<{ nodeId: string; rowId: string | null; x: number; y: number; w: number; h: number; value: string } | null>(null)
 const renameInput = ref<HTMLInputElement | null>(null)
@@ -1031,14 +1068,14 @@ defineExpose({ fitToContent, view })
         </g>
         <text v-if="node.icon" x="11" y="22" class="type-icon" :style="{ fill: node.headerColor }">{{ node.icon }}</text>
         <template v-if="node.subtitle">
-          <text :x="node.icon ? 28 : 10" y="15" class="title-dark" :class="{ italic: node.italic }">{{ node.name }}</text>
+          <text :x="node.icon ? 28 : 10" y="15" class="title-dark" :class="{ italic: node.italic }"><title>{{ node.name }}</title>{{ fitTitle(node) }}</text>
           <text :x="node.icon ? 28 : 10" y="27" class="subtitle-dim">{{ node.subtitle }}</text>
         </template>
         <template v-else-if="node.stereotype">
           <text :x="node.icon ? 28 : 10" y="14" class="kind">{{ node.stereotype }}</text>
-          <text :x="node.icon ? 28 : 10" y="27" class="title-dark" :class="{ italic: node.italic }">{{ node.name }}</text>
+          <text :x="node.icon ? 28 : 10" y="27" class="title-dark" :class="{ italic: node.italic }"><title>{{ node.name }}</title>{{ fitTitle(node) }}</text>
         </template>
-        <text v-else :x="node.icon ? 28 : 10" y="21" class="title-dark" :class="{ italic: node.italic }">{{ node.name }}</text>
+        <text v-else :x="node.icon ? 28 : 10" y="21" class="title-dark" :class="{ italic: node.italic }"><title>{{ node.name }}</title>{{ fitTitle(node) }}</text>
         <g v-for="(b, bi) in node.headerBadges" :key="`hb-${bi}`" class="header-badge"
           :transform="`translate(${node.w - 8 - headerBadgeOffset(node.headerBadges, bi)}, 9)`">
           <rect :x="-headerBadgeW(b.icon)" y="0" :width="headerBadgeW(b.icon)" height="15" rx="7.5"
@@ -1106,14 +1143,14 @@ defineExpose({ fitToContent, view })
         <circle v-if="node.note" :cx="node.w" cy="0" r="3.5" class="note-dot" />
         <text v-if="node.icon" x="11" y="22" class="type-icon" :style="{ fill: node.headerColor }">{{ node.icon }}</text>
         <template v-if="node.subtitle">
-          <text :x="node.icon ? 28 : 10" y="15" class="title-dark" :class="{ italic: node.italic }">{{ node.name }}</text>
+          <text :x="node.icon ? 28 : 10" y="15" class="title-dark" :class="{ italic: node.italic }"><title>{{ node.name }}</title>{{ fitTitle(node) }}</text>
           <text :x="node.icon ? 28 : 10" y="27" class="subtitle-dim">{{ node.subtitle }}</text>
         </template>
         <template v-else-if="node.stereotype">
           <text :x="node.icon ? 28 : 10" y="14" class="kind">{{ node.stereotype }}</text>
-          <text :x="node.icon ? 28 : 10" y="27" class="title-dark" :class="{ italic: node.italic }">{{ node.name }}</text>
+          <text :x="node.icon ? 28 : 10" y="27" class="title-dark" :class="{ italic: node.italic }"><title>{{ node.name }}</title>{{ fitTitle(node) }}</text>
         </template>
-        <text v-else :x="node.icon ? 28 : 10" y="21" class="title-dark" :class="{ italic: node.italic }">{{ node.name }}</text>
+        <text v-else :x="node.icon ? 28 : 10" y="21" class="title-dark" :class="{ italic: node.italic }"><title>{{ node.name }}</title>{{ fitTitle(node) }}</text>
         <g v-for="(b, bi) in node.headerBadges" :key="`hb-${bi}`" class="header-badge"
           :transform="`translate(${node.w - 8 - headerBadgeOffset(node.headerBadges, bi)}, 9)`">
           <rect :x="-headerBadgeW(b.icon)" y="0" :width="headerBadgeW(b.icon)" height="15" rx="7.5"

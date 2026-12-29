@@ -381,7 +381,8 @@ function textWidth(text: string, fontSize: number, mono = false): number {
 /** Compute the minimum node width to fit all content. */
 export function computeNodeWidth(view: NodeView): number {
   // Header: icon(18) + stereotype/title
-  const titleW = textWidth(view.title, 13) + (view.icon ? 28 : 10) + 10
+  // The title is bold: wider than the average glyph
+  const titleW = textWidth(view.title, 13) * 1.12 + (view.icon ? 28 : 10) + 10
   const subtitleW = view.subtitle ? textWidth(view.subtitle, 9, true) + (view.icon ? 28 : 10) + 10 : 0
   // Badge, key and glyph columns are laid out for the whole node, not per row
   const rowsAll = view.compartments.flatMap(c => c.rows)
